@@ -1,0 +1,38 @@
+diff --git a/NOTICE-MMUSIC.md b/NOTICE-MMUSIC.md
+index 6a854a63..8ee236dd 100644
+--- a/NOTICE-MMUSIC.md
++++ b/NOTICE-MMUSIC.md
+@@ -2,7 +2,7 @@
+ 
+ M Music is a modified version of BitChord.
+ 
+-Modified by Dev, based on BitChord by Kushagra Singh
++Modified by Mayank, based on BitChord by Kushagra Singh
+ (https://github.com/kushagrasinghx/BitChord).
+ 
+ Licensed under the GNU General Public License v3.0. See LICENSE.
+diff --git a/README.md b/README.md
+index 56346877..92cd853d 100644
+--- a/README.md
++++ b/README.md
+@@ -1,4 +1,4 @@
+-> **M Music** is a modified version of BitChord. Modified by Dev, based on BitChord by Kushagra Singh (https://github.com/kushagrasinghx/BitChord). Licensed under GPLv3, see LICENSE.
++> **M Music** is a modified version of BitChord. Modified by Mayank, based on BitChord by Kushagra Singh (https://github.com/kushagrasinghx/BitChord). Licensed under GPLv3, see LICENSE.
+ 
+ <div align="center">
+ 
+diff --git a/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt b/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt
+index cf32151d..4a5ef593 100644
+--- a/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt
++++ b/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt
+@@ -1988,6 +1988,10 @@ fun SettingsScreen(
+                     append("Website")
+                 }
+                 append("\n~YouTube Music & Listen Together Backend")
++                append("\n\nMADE WITH LOVE by ")
++                withLink(LinkAnnotation.Url("https://github.com/unitymayank", linkStyles)) {
++                    append("MAYANK")
++                }
+             },
+             style = MaterialTheme.typography.labelSmall,
+             color = MaterialTheme.colorScheme.onSurfaceVariant,
