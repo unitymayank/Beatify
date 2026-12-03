@@ -1,4 +1,4 @@
-name: M Music Release
+name: Beatify Release
 
 # Manual only: run it from the Actions tab and give it a tag such as v1.0.
 on:
@@ -46,13 +46,13 @@ jobs:
       run: |
         mkdir out
         for f in app/build/outputs/apk/prod/release/*.apk; do
-          cp "$f" "out/MMusic-${TAG}.apk"
+          cp "$f" "out/Beatify-${TAG}.apk"
           break
         done
-        gh release create "$TAG" --draft --prerelease out/*.apk --title "M Music $TAG" --notes "M Music $TAG. Based on BitChord by Kushagra Singh (GPLv3)."
+        gh release create "$TAG" --draft --prerelease out/*.apk --title "Beatify $TAG" --notes "Beatify $TAG. Based on BitChord by Kushagra Singh (GPLv3)."
 
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: MMusic-apk
+        name: Beatify-apk
         path: out/*.apk

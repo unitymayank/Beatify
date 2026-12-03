@@ -82,7 +82,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.dev.mmusic"
+        applicationId = "com.dev.beatify"
         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
@@ -108,7 +108,7 @@ android {
         // Which release assets are this app's: the phone and TV APKs ship in
         // the same GitHub release, told apart by file name. See
         // AppUpdateChecker.apkAssetUrl.
-        buildConfigField("String", "UPDATE_APK_PREFIX", "\"MMusic-\"")
+        buildConfigField("String", "UPDATE_APK_PREFIX", "\"Beatify-\"")
     }
 
     splits {
@@ -141,7 +141,7 @@ android {
         create("dev") {
             dimension = "env"
             applicationId = "com.dev.bitchord"
-            resValue("string", "app_name", "M Music Dev")
+            resValue("string", "app_name", "Beatify Dev")
         }
         create("prod") {
             dimension = "env"

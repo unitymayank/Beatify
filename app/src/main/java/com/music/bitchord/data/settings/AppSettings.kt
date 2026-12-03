@@ -462,7 +462,7 @@ object AppSettings {
      */
     val repeatSongTimes = MutableStateFlow(0)
 
-    /** Settings switch: ON = the original BitChord look, OFF (default) = M Music glass. */
+    /** Settings switch: ON = the original BitChord look, OFF (default) = Beatify glass. */
     val classicTheme = MutableStateFlow(false)
 
     /** Extra plays still to go in the current repeat-one run. Not persisted. */

@@ -120,7 +120,7 @@ class Presence(
     }
 
     companion object {
-        /** Empty in M Music: no usage pings are sent anywhere. */
+        /** Empty in Beatify: no usage pings are sent anywhere. */
         const val ENDPOINT = ""
         private const val TAG = "Presence"
         private const val DEFAULT_INTERVAL_SEC = 300

@@ -47,14 +47,14 @@ private val LightColors = lightColorScheme(
     outline = Color(0xFFE5E5EA),
 )
 
-// M Music glass palette: deep blue, translucent surfaces, purple accent.
-val MMusicPurple = Color(0xFF9B30FF)
-val MMusicDeepBlue = Color(0xFF071B3A)
+// Beatify glass palette: deep blue, translucent surfaces, purple accent.
+val BeatifyPurple = Color(0xFF9B30FF)
+val BeatifyDeepBlue = Color(0xFF071B3A)
 
 private val GlassColors = darkColorScheme(
-    primary = MMusicPurple,
+    primary = BeatifyPurple,
     onPrimary = Color.White,
-    background = MMusicDeepBlue,
+    background = BeatifyDeepBlue,
     onBackground = Color.White,
     surface = Color(0x2EFFFFFF),
     onSurface = Color.White,
@@ -162,7 +162,7 @@ fun BitChordTheme(
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (!classic) GlassColors else if (darkTheme) DarkColors else LightColors,
+        colorScheme = if (!classic) (if (darkTheme) GlassColors else GlassLightColors) else if (darkTheme) DarkColors else LightColors,
         typography = when (font) {
             AppFont.DEFAULT -> BitChordTypography
             AppFont.LEGACY -> LegacyTypography
@@ -194,3 +194,4 @@ fun SystemBarIcons(dark: Boolean) {
     }
 }
 
+private val GlassLightColors = lightColorScheme(primary = BeatifyPurple, onPrimary = Color.White, background = Color(0xFFF4F1FA), onBackground = Color(0xFF1B1530), surface = Color(0xCCFFFFFF), onSurface = Color(0xFF1B1530), surfaceVariant = Color(0x33FFFFFF), onSurfaceVariant = Color(0xFF5E5675), outline = Color(0x401B1530))

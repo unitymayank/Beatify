@@ -647,7 +647,7 @@ fun SettingsScreen(
                     title = exportDownloadsTitle,
                     checked = exportDownloads,
                     onCheckedChange = AppSettings::setExportDownloads,
-                    subtitle = "Music/BitChord".takeIf { exportDownloads },
+                    subtitle = "Beatify".takeIf { exportDownloads },
                 )
             }
             val syncPlaylistsTitle = stringResource(R.string.sync_downloaded_playlists)
@@ -1041,22 +1041,6 @@ fun SettingsScreen(
                     onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
                 )
             }
-            val classicThemeTitle = "Original BitChord design"
-            row(classicThemeTitle, "theme", "design", "glass", "classic", "look") {
-                val classicTheme by AppSettings.classicTheme.collectAsStateWithLifecycle()
-                SettingsRow(
-                    icon = SfIcons.VisibilityOff,
-                    title = classicThemeTitle,
-                    subtitle = "Off: M Music glass design. On: original BitChord look.",
-                    trailing = {
-                        IosSwitch(
-                            checked = classicTheme,
-                            onCheckedChange = AppSettings::setClassicTheme,
-                        )
-                    },
-                    onClick = { AppSettings.setClassicTheme(!classicTheme) },
-                )
-            }
             val hideRecentsTitle = stringResource(R.string.hide_recents)
             row(hideRecentsTitle, "recents", "recent", "history", "feed", "home") {
                 SettingsRow(
@@ -1132,6 +1116,22 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
+            val classicThemeTitle = "Original Beatify design"
+            row(classicThemeTitle, "theme", "design", "glass", "classic", "look") {
+                val classicTheme by AppSettings.classicTheme.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = SfIcons.VisibilityOff,
+                    title = classicThemeTitle,
+                    subtitle = "Off: Beatify glass design. On: original Beatify look.",
+                    trailing = {
+                        IosSwitch(
+                            checked = classicTheme,
+                            onCheckedChange = AppSettings::setClassicTheme,
+                        )
+                    },
+                    onClick = { AppSettings.setClassicTheme(!classicTheme) },
+                )
+            }
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
@@ -1965,29 +1965,14 @@ fun SettingsScreen(
         if (section == null && searchQuery.isBlank()) {
         Text(
             text = buildAnnotatedString {
-                append("bitchord $version  ")
+                append("Beatify $version  ")
                 val linkStyles = TextLinkStyles(
                     style = SpanStyle(
                         color = MaterialTheme.colorScheme.primary,
                         textDecoration = TextDecoration.Underline,
                     ),
                 )
-                withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx/BitChord", linkStyles)) {
-                    append("GitHub")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx", linkStyles)) {
-                    append("Developer")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://discord.gg/pDdKfrdHY6", linkStyles)) {
-                    append("Discord")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://bitchord.kushagrasingh.in/", linkStyles)) {
-                    append("Website")
-                }
-                append("\n~YouTube Music & Listen Together Backend")
+                append("\nBased on an open-source project (GPLv3)")
                 append("\n\nMADE WITH LOVE by ")
                 withLink(LinkAnnotation.Url("https://github.com/unitymayank", linkStyles)) {
                     append("MAYANK")
