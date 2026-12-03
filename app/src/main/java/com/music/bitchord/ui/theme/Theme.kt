@@ -198,13 +198,13 @@ fun SystemBarIcons(dark: Boolean) {
 
 private val GlassLightColors = lightColorScheme(primary = BeatifyPurple, onPrimary = Color.White, background = Color(0xFFF4F1FA), onBackground = Color(0xFF1B1530), surface = Color(0xCCFFFFFF), onSurface = Color(0xFF1B1530), surfaceVariant = Color(0x33FFFFFF), onSurfaceVariant = Color(0xFF5E5675), outline = Color(0x401B1530))
 private fun nothingTypography(t: Typography): Typography {
-    val m = FontFamily.Monospace
+    val m = FontFamily(androidx.compose.ui.text.font.Font(R.font.doto)); val mono = FontFamily.Monospace
     return t.copy(
         displayLarge = t.displayLarge.copy(fontFamily = m),
         headlineLarge = t.headlineLarge.copy(fontFamily = m),
         headlineMedium = t.headlineMedium.copy(fontFamily = m),
-        headlineSmall = t.headlineSmall.copy(fontFamily = m),
-        titleLarge = t.titleLarge.copy(fontFamily = m),
-        labelSmall = t.labelSmall.copy(fontFamily = m),
+        headlineSmall = t.headlineSmall.copy(fontFamily = mono),
+        titleLarge = t.titleLarge.copy(fontFamily = mono),
+        labelSmall = t.labelSmall.copy(fontFamily = mono),
     )
 }
