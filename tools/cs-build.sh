@@ -11,7 +11,7 @@ rm -rf sdk/cmdline-tools/latest
 mv cmdline-tools sdk/cmdline-tools/latest
 export ANDROID_HOME=/tmp/sdk
 yes | sdk/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
-cd /work
+cd /workspaces/MMusic
 git pull -q
 echo sdk.dir=/tmp/sdk > local.properties
 keytool -genkeypair -keystore /tmp/t.jks -alias t -keyalg RSA -keysize 2048 -validity 9999 -storepass testpass1 -keypass testpass1 -dname CN=T

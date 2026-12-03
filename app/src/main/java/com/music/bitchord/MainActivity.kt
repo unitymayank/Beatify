@@ -2750,7 +2750,7 @@ private fun BitChordApp(
                     if (next == Player.REPEAT_MODE_ONE) {
                         AppSettings.setRepeatSongTimes(nextTimes)
                         android.widget.Toast.makeText(
-                            this@MainActivity,
+                            context,
                             if (nextTimes == 0) "Repeat this song forever"
                             else "Repeat this song $nextTimes more times",
                             android.widget.Toast.LENGTH_SHORT,
