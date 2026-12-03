@@ -89,6 +89,7 @@ class Presence(
     }
 
     private fun send(open: Boolean, timeoutSec: Long = 15) {
+        if (endpoint.isBlank()) return
         val body = buildJsonObject {
             put("id", installId)
             put("platform", platform.wire)
@@ -119,7 +120,8 @@ class Presence(
     }
 
     companion object {
-        const val ENDPOINT = "https://api.bitchord.kushagrasingh.in/api/presence"
+        /** Empty in M Music: no usage pings are sent anywhere. */
+        const val ENDPOINT = ""
         private const val TAG = "Presence"
         private const val DEFAULT_INTERVAL_SEC = 300
         private const val MIN_INTERVAL_SEC = 60
