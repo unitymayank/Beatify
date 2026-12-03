@@ -2,7 +2,7 @@
 
 M Music is a modified version of BitChord.
 
-Modified by Dev, based on BitChord by Kushagra Singh
+Modified by Mayank, based on BitChord by Kushagra Singh
 (https://github.com/kushagrasinghx/BitChord).
 
 Licensed under the GNU General Public License v3.0. See LICENSE.

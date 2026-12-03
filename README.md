@@ -1,4 +1,4 @@
-> **M Music** is a modified version of BitChord. Modified by Dev, based on BitChord by Kushagra Singh (https://github.com/kushagrasinghx/BitChord). Licensed under GPLv3, see LICENSE.
+> **M Music** is a modified version of BitChord. Modified by Mayank, based on BitChord by Kushagra Singh (https://github.com/kushagrasinghx/BitChord). Licensed under GPLv3, see LICENSE.
 
 <div align="center">
 

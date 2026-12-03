@@ -1988,6 +1988,10 @@ fun SettingsScreen(
                     append("Website")
                 }
                 append("\n~YouTube Music & Listen Together Backend")
+                append("\n\nMADE WITH LOVE by ")
+                withLink(LinkAnnotation.Url("https://github.com/unitymayank", linkStyles)) {
+                    append("MAYANK")
+                }
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
