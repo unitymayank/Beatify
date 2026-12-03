@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppFont
 
@@ -163,6 +164,7 @@ fun BitChordTheme(
 ) {
     MaterialTheme(
         colorScheme = if (!classic) (if (darkTheme) GlassColors else GlassLightColors) else if (darkTheme) DarkColors else LightColors,
+        shapes = if (classic) androidx.compose.material3.Shapes() else androidx.compose.material3.Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(32.dp), extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(40.dp)),
         typography = when (font) {
             AppFont.DEFAULT -> if (classic) BitChordTypography else nothingTypography(BitChordTypography)
             AppFont.LEGACY -> LegacyTypography
