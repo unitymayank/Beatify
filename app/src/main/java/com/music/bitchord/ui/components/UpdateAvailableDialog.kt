@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.springPress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -103,7 +104,7 @@ fun UpdateAvailableDialog(
             // about this update is mandatory, so backing out of it should be as
             // easy as getting into it. Mid-download it only closes the sheet;
             // the download keeps going and the top-bar icon reopens this.
-            .clickable(
+            .springPress().clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onDismiss,
@@ -126,7 +127,7 @@ fun UpdateAvailableDialog(
                 )
                 // Swallows the tap before it reaches the scrim behind, so
                 // touching the card itself never dismisses it.
-                .clickable(
+                .springPress().clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = {},
@@ -292,7 +293,7 @@ internal fun AlertAction(
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
             )
-            .clickable(
+            .springPress().clickable(
                 enabled = enabled,
                 indication = null,
                 interactionSource = interactionSource,

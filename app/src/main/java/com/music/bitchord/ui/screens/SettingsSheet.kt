@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.springPress
 import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.wear.WatchInstaller
 import android.content.Context
@@ -1347,7 +1348,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(onClick = onSpotifyCanvasAuth)
+                            .springPress().clickable(onClick = onSpotifyCanvasAuth)
                             .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1384,7 +1385,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(onClick = onEditSignatureApi)
+                            .springPress().clickable(onClick = onEditSignatureApi)
                             .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -2367,8 +2368,8 @@ internal fun AccountCard(
             )
             .then(
                 when {
-                    signedIn && onClick != null -> Modifier.clickable(onClick = onClick)
-                    !signedIn -> Modifier.clickable(onClick = onSignIn)
+                    signedIn && onClick != null -> Modifier.springPress().clickable(onClick = onClick)
+                    !signedIn -> Modifier.springPress().clickable(onClick = onSignIn)
                     else -> Modifier
                 },
             )
@@ -2782,7 +2783,7 @@ internal fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null && enabled) Modifier.springPress().clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = 52.dp)
             .padding(horizontal = ROW_INSET, vertical = 12.dp),
@@ -2879,7 +2880,7 @@ internal fun SettingsSubRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .springPress().clickable(enabled = enabled) { onCheckedChange(!checked) }
             .alpha(if (enabled) 1f else 0.45f)
             .padding(
                 start = ROW_INSET + indent,
@@ -3024,7 +3025,7 @@ internal fun DestructiveRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick)
+            .springPress().clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 15.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -3265,7 +3266,7 @@ internal fun <T> ChoiceGroup(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = available) {
+                    .springPress().clickable(enabled = available) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(option)
                     }

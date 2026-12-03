@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.springPress
 import com.music.bitchord.ui.icons.SfIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -197,7 +198,7 @@ private fun ActionPill(text: String, onClick: () -> Unit) {
         modifier = Modifier
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick)
+            .springPress().clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Text(
@@ -334,7 +335,7 @@ internal fun PrimaryButton(text: String, enabled: Boolean, onClick: () -> Unit) 
             .alpha(if (enabled) 1f else 0.35f)
             .clip(RoundedCornerShape(25.dp))
             .background(MaterialTheme.colorScheme.primary)
-            .clickable(enabled = enabled, onClick = onClick),
+            .springPress().clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(

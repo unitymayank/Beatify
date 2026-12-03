@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.springPress
 import com.music.bitchord.R
 
 import androidx.compose.foundation.background
@@ -93,7 +94,7 @@ fun LyricsSourcesDialog(
         modifier = modifier
             .fillMaxSize()
             .background(SCRIM_COLOR)
-            .clickable(
+            .springPress().clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onDismiss,
@@ -118,7 +119,7 @@ fun LyricsSourcesDialog(
                 )
                 // Swallows the tap before it reaches the scrim behind, so
                 // touching the card itself never dismisses it.
-                .clickable(
+                .springPress().clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = {},
@@ -212,7 +213,7 @@ private fun SyllableSyncToggle(checked: Boolean, onToggle: () -> Unit) {
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
             )
-            .clickable(
+            .springPress().clickable(
                 indication = null,
                 interactionSource = interactionSource,
                 onClick = onToggle,
@@ -445,7 +446,7 @@ private fun ReorderableSourceList(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = ACTION_HEIGHT)
-                            .clickable(
+                            .springPress().clickable(
                                 enabled = toggleable,
                                 indication = null,
                                 interactionSource = remember { MutableInteractionSource() },

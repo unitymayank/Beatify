@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.springPress
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -200,7 +201,7 @@ fun <T : Any> HeldContextMenu(
                     )
                     .graphicsLayer { alpha = backdropAlpha() }
                     .background(scrimColor)
-                    .clickable(
+                    .springPress().clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         enabled = open,
@@ -218,7 +219,7 @@ fun <T : Any> HeldContextMenu(
                     .border(0.5.dp, hairline, cardShape)
                     .then(
                         if (onPreviewClick != null) {
-                            Modifier.clickable(enabled = open) { onPreviewClick(menuItem) }
+                            Modifier.springPress().clickable(enabled = open) { onPreviewClick(menuItem) }
                         } else {
                             Modifier
                         },

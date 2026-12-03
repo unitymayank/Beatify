@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.springPress
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -133,7 +134,7 @@ fun AppLanguageDialog(
         modifier = modifier
             .fillMaxSize()
             .background(SCRIM_COLOR)
-            .clickable(
+            .springPress().clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onDismiss,
@@ -156,7 +157,7 @@ fun AppLanguageDialog(
                 )
                 // Swallows the tap before it reaches the scrim behind, so
                 // touching the card itself never dismisses it.
-                .clickable(
+                .springPress().clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = {},
@@ -170,7 +171,7 @@ fun AppLanguageDialog(
             ) {
                 Text(
                     text = stringResource(R.string.app_language),
-                    modifier = Modifier.clickable(
+                    modifier = Modifier.springPress().clickable(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() },
                     ) {
@@ -232,7 +233,7 @@ private fun LanguageRow(language: AppLanguage, selected: Boolean, onClick: () ->
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
             )
-            .clickable(
+            .springPress().clickable(
                 indication = null,
                 interactionSource = interactionSource,
                 onClick = onClick,

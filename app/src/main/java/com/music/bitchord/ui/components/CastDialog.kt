@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.springPress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -128,7 +129,7 @@ private fun CastDeviceRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (pressed) Color.White.copy(alpha = 0.09f) else Color.Transparent)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .springPress().clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -217,7 +218,7 @@ private fun CastActionRow(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .background(if (pressed) Color.White.copy(alpha = 0.09f) else Color.Transparent)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .springPress().clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

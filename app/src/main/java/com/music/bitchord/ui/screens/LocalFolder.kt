@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.springPress
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -420,7 +421,7 @@ private fun NewPlaylistRow(palette: ArtworkPalette, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .springPress().clickable(onClick = onClick)
             .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -900,7 +901,7 @@ private fun RowDownloadButton(song: Song, palette: ArtworkPalette, onDownload: (
         modifier = Modifier
             .size(36.dp)
             .clip(CircleShape)
-            .clickable(enabled = !done) {
+            .springPress().clickable(enabled = !done) {
                 when (state) {
                     is DownloadState.Queued, is DownloadState.Running -> Downloads.cancel(song.videoId)
                     else -> onDownload()

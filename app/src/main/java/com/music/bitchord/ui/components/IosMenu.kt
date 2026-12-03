@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.springPress
 import android.provider.Settings
 import com.music.bitchord.ui.player.PlayerBackHandler
 import com.music.bitchord.ui.player.additiveChrome
@@ -286,7 +287,7 @@ fun RowScope.IosMenuQuickAction(
             .fillMaxHeight()
             .clip(RoundedCornerShape(16.dp))
             .background(if (pressed) colors.pressed else Color.Transparent)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .springPress().clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -345,7 +346,7 @@ fun IosMenuRow(
             .background(if (pressed) colors.pressed else Color.Transparent)
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(
+                    Modifier.springPress().clickable(
                         interactionSource = interaction,
                         indication = null,
                         enabled = enabled,
@@ -512,7 +513,7 @@ fun <T : Any> IosMenuPopover(
                     .fillMaxSize()
                     .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
                     .background(scrim)
-                    .clickable(
+                    .springPress().clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         enabled = open,

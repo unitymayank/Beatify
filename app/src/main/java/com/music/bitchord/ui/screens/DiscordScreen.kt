@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.springPress
 import com.music.bitchord.ui.icons.SfIcons
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
@@ -419,7 +420,7 @@ private fun DiscordAccountCard(
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
             .background(cardColor)
-            .then(if (connected) Modifier else Modifier.clickable(onClick = onConnect))
+            .then(if (connected) Modifier else Modifier.springPress().clickable(onClick = onConnect))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -526,7 +527,7 @@ private fun NoticeCard(text: String, onDismiss: () -> Unit) {
                 modifier = Modifier
                     .align(Alignment.End)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onDismiss)
+                    .springPress().clickable(onClick = onDismiss)
                     .padding(horizontal = 8.dp, vertical = 10.dp),
             )
         }
@@ -662,7 +663,7 @@ private fun PresenceButton(label: String, enabled: Boolean, onClick: () -> Unit)
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.9f else 0.4f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .springPress().clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.springPress
 import com.music.bitchord.R
 
 import androidx.compose.foundation.background
@@ -847,7 +848,7 @@ private fun ChoiceRow(
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
             )
-            .clickable(
+            .springPress().clickable(
                 indication = null,
                 interactionSource = interactionSource,
                 onClick = onClick,
@@ -902,7 +903,7 @@ internal fun AlertScaffold(
         modifier = Modifier
             .fillMaxSize()
             .background(SCRIM_COLOR)
-            .clickable(
+            .springPress().clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onDismiss,
@@ -923,7 +924,7 @@ internal fun AlertScaffold(
                         )
                     },
                 )
-                .clickable(
+                .springPress().clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = {},

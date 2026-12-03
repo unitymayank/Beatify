@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.springPress
 import android.media.AudioFormat
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
@@ -937,7 +938,7 @@ internal fun PipelineDoneAction(label: String, onClick: () -> Unit) {
             .background(
                 if (pressed) Color.White.copy(alpha = 0.09f) else Color.Transparent,
             )
-            .clickable(
+            .springPress().clickable(
                 indication = null,
                 interactionSource = interactionSource,
                 onClick = onClick,

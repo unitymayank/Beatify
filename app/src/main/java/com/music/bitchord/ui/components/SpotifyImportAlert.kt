@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.springPress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -214,7 +215,7 @@ fun SpotifyImportAlert(
                                     if (selected) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.surfaceVariant,
                                 )
-                                .clickable(enabled = !working) {
+                                .springPress().clickable(enabled = !working) {
                                     selectedLanguage = lang
                                 }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -262,7 +263,7 @@ fun SpotifyImportAlert(
                                         if (selected) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.surfaceVariant,
                                     )
-                                    .clickable(enabled = !working) { privacy = option }
+                                    .springPress().clickable(enabled = !working) { privacy = option }
                                     .padding(vertical = 7.dp),
                                 contentAlignment = Alignment.Center,
                             ) {

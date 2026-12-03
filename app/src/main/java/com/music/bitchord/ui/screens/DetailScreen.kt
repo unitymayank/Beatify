@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.springPress
 import com.music.bitchord.ui.components.trackArtSize
 import android.os.Build
 import com.music.bitchord.R
@@ -1806,7 +1807,7 @@ private fun CircleIconButton(
             // only: over the page's flat tint a blurred fill would look the same.
             .liquidGlassRim(CircleShape)
             .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
-            .clickable(enabled = enabled) {
+            .springPress().clickable(enabled = enabled) {
                 haptics.play(haptic)
                 onClick()
             },
@@ -2053,7 +2054,7 @@ private fun SectionHeading(
                 style = MaterialTheme.typography.titleSmall,
                 color = palette.accent,
                 modifier = Modifier
-                    .clickable(onClick = onShowAll)
+                    .springPress().clickable(onClick = onShowAll)
                     .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
             )
         }
@@ -2182,7 +2183,7 @@ private fun SuggestedSongRow(
                 .size(36.dp)
                 .clip(CircleShape)
                 .background(palette.accent.copy(alpha = 0.16f))
-                .clickable(onClick = onAdd),
+                .springPress().clickable(onClick = onAdd),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

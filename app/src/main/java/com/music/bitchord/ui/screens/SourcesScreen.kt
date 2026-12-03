@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.springPress
 import com.music.bitchord.ui.icons.SfIcons
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -647,7 +648,7 @@ private fun AddSourceRow(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .springPress().clickable(onClick = onClick)
             .heightIn(min = 60.dp)
             .padding(horizontal = ROW_INSET, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -788,7 +789,7 @@ private fun SourceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = onClick != null) { onClick?.invoke() }
+            .springPress().clickable(enabled = onClick != null) { onClick?.invoke() }
             .heightIn(min = 60.dp)
             .padding(horizontal = ROW_INSET, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -837,7 +838,7 @@ private fun SourceRow(
             if (config.kind == SourceKind.ADDON && config.isComplete && quality != null) {
                 Row(
                     modifier = Modifier
-                        .clickable(
+                        .springPress().clickable(
                             onClickLabel = stringResource(R.string.audio_quality),
                             onClick = onChooseQuality,
                         )

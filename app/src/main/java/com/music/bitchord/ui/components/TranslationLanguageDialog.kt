@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.springPress
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -107,7 +108,7 @@ fun TranslationLanguageDialog(
         modifier = modifier
             .fillMaxSize()
             .background(SCRIM_COLOR)
-            .clickable(
+            .springPress().clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onDismiss,
@@ -128,7 +129,7 @@ fun TranslationLanguageDialog(
                         )
                     },
                 )
-                .clickable(
+                .springPress().clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = {},
@@ -283,7 +284,7 @@ private fun LanguageChoiceRow(
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
             )
-            .clickable(
+            .springPress().clickable(
                 indication = null,
                 interactionSource = interactionSource,
                 onClick = onClick,
