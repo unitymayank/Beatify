@@ -49,4 +49,10 @@ jobs:
           cp "$f" "out/MMusic-${TAG}.apk"
           break
         done
-        gh release create "$TAG" out/*.apk --title "M Music $TAG" --notes "M Music $TAG. Based on BitChord by Kushagra Singh (GPLv3)."
+        gh release create "$TAG" --draft --prerelease out/*.apk --title "M Music $TAG" --notes "M Music $TAG. Based on BitChord by Kushagra Singh (GPLv3)."
+
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: MMusic-apk
+        path: out/*.apk
