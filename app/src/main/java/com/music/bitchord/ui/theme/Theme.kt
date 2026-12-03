@@ -47,20 +47,20 @@ private val LightColors = lightColorScheme(
     outline = Color(0xFFE5E5EA),
 )
 
-// Beatify glass palette: deep blue, translucent surfaces, purple accent.
-val BeatifyPurple = Color(0xFF9B30FF)
-val BeatifyDeepBlue = Color(0xFF071B3A)
+// Beatify glass palette: Nothing-style: black, flat surfaces, red accent.
+val BeatifyPurple = Color(0xFFD71921)
+val BeatifyDeepBlue = Color(0xFF000000)
 
 private val GlassColors = darkColorScheme(
     primary = BeatifyPurple,
     onPrimary = Color.White,
     background = BeatifyDeepBlue,
     onBackground = Color.White,
-    surface = Color(0x2EFFFFFF),
+    surface = Color(0x26FFFFFF),
     onSurface = Color.White,
     surfaceVariant = Color(0x33FFFFFF),
     onSurfaceVariant = Color(0xFFB8C4DA),
-    outline = Color(0x40FFFFFF),
+    outline = Color(0x4DFFFFFF),
 )
 
 /**
