@@ -1,0 +1,1146 @@
+diff --git a/.github/workflows/android.yml b/.github/workflows/android.yml
+index 7c538b5c..f2482435 100644
+--- a/.github/workflows/android.yml
++++ b/.github/workflows/android.yml
+@@ -1,65 +1,52 @@
+-name: Android Release APK
++name: M Music Release APK
+ 
++# Manual only: run it from the Actions tab and give it a tag such as v1.0.
+ on:
+-  push:
+-    branches: [main]
+   workflow_dispatch:
++    inputs:
++      tag:
++        description: 'Release tag, for example v1.0'
++        required: true
++
++permissions:
++  contents: write
+ 
+ jobs:
+   build-prod-release:
+     runs-on: ubuntu-latest
+-
+     steps:
+-    - name: Checkout Repository
+-      uses: actions/checkout@v4
++    - uses: actions/checkout@v4
+ 
+-    - name: Set up JDK 17
+-      uses: actions/setup-java@v4
++    - uses: actions/setup-java@v4
+       with:
+         java-version: '17'
+         distribution: 'temurin'
+         cache: gradle
+ 
+-    - name: Setup Secrets (Keystore & local.properties)
++    - name: Setup keystore and local.properties
+       run: |
+-        echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
+-        echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
+-        echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
+-
+-        echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > bitchord-release.jks
++        : > local.properties
++        echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > mmusic-release.jks
+         {
+-          echo "storeFile=bitchord-release.jks"
++          echo "storeFile=mmusic-release.jks"
+           echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
+           echo "keyAlias=${{ secrets.KEY_ALIAS }}"
+           echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
+         } > keystore.properties
+ 
+-    - name: Grant execute permission for gradlew
+-      run: chmod +x gradlew
++    - run: chmod +x gradlew
+ 
+-    - name: Build Signed Prod Release APK
+-      run: ./gradlew assembleProdRelease
+-
+-    - name: Upload APK Artifact
+-      uses: actions/upload-artifact@v4
+-      with:
+-        name: bitchord-prod-release-signed
+-        path: app/build/outputs/apk/prod/release/*.apk
++    - name: Build signed prod release APK
++      run: ./gradlew :app:assembleProdRelease
+ 
+-    # Built by the same assembleProdRelease, with the same key. The watch app
+-    # only pairs with a phone app signed by the same key, so a prod watch APK
+-    # for these phone builds can only come from here, never a local build.
+-    - name: Upload Wear OS APK Artifact
+-      uses: actions/upload-artifact@v4
+-      with:
+-        name: bitchord-wear-prod-release-signed
+-        path: wearos/build/outputs/apk/prod/release/*.apk
+-
+-    # The same assembleProdRelease builds the TV app too, with the same key, so
+-    # release TV APKs come from this run instead of a local machine.
+-    - name: Upload Android TV APK Artifact
+-      uses: actions/upload-artifact@v4
+-      with:
+-        name: bitchord-tv-prod-release-signed
+-        path: tv/build/outputs/apk/prod/release/*.apk
+-        if-no-files-found: error
++    - name: Rename and publish
++      env:
++        GH_TOKEN: ${{ github.token }}
++        TAG: ${{ github.event.inputs.tag }}
++      run: |
++        mkdir out
++        for f in app/build/outputs/apk/prod/release/*.apk; do
++          cp "$f" "out/MMusic-${TAG}.apk"
++          break
++        done
++        gh release create "$TAG" out/*.apk --title "M Music $TAG" --notes "M Music $TAG. Based on BitChord by Kushagra Singh (GPLv3)."
+diff --git a/.github/workflows/check.yml b/.github/workflows/check.yml
+deleted file mode 100644
+index 1a6be328..00000000
+--- a/.github/workflows/check.yml
++++ /dev/null
+@@ -1,80 +0,0 @@
+-name: Check
+-
+-on:
+-  push:
+-    branches: [main]
+-  pull_request:
+-
+-concurrency:
+-  group: check-${{ github.workflow }}-${{ github.ref }}
+-  cancel-in-progress: true
+-
+-jobs:
+-  android:
+-    name: Android
+-    runs-on: ubuntu-latest
+-    steps:
+-      - uses: actions/checkout@v4
+-
+-      - name: Set up JDK 17
+-        uses: actions/setup-java@v4
+-        with:
+-          java-version: '17'
+-          distribution: 'temurin'
+-
+-      - uses: gradle/actions/setup-gradle@v4
+-
+-      - name: Write local.properties
+-        run: |
+-          echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
+-          echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
+-          echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
+-
+-      # The local debug key, so this APK installs over a local dev build and
+-      # back. Fork PRs get no secrets; AGP then makes a throwaway key itself.
+-      - name: Write the debug keystore
+-        env:
+-          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+-        run: |
+-          [ -n "$DEBUG_KEYSTORE_BASE64" ] || exit 0
+-          mkdir -p ~/.android
+-          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+-
+-      - run: chmod +x gradlew
+-
+-      - name: Tests
+-        run: ./gradlew testDevDebugUnitTest
+-
+-      - name: Build the dev APK
+-        run: ./gradlew assembleDevDebug
+-
+-      - name: Upload the dev APK
+-        uses: actions/upload-artifact@v4
+-        with:
+-          name: bitchord-dev-debug
+-          path: app/build/outputs/apk/dev/debug/*.apk
+-
+-      - name: Upload test reports
+-        if: failure()
+-        uses: actions/upload-artifact@v4
+-        with:
+-          name: android-test-reports
+-          path: app/build/reports/tests/
+-
+-  backend:
+-    name: Backend · Go
+-    runs-on: ubuntu-latest
+-    defaults:
+-      run:
+-        working-directory: backend
+-    steps:
+-      - uses: actions/checkout@v4
+-
+-      - uses: actions/setup-go@v5
+-        with:
+-          go-version-file: backend/go.mod
+-          cache-dependency-path: backend/go.sum
+-
+-      - run: go build ./...
+-      - run: go vet ./...
+-      - run: go test ./...
+diff --git a/.github/workflows/close-issue.yml b/.github/workflows/close-issue.yml
+deleted file mode 100644
+index df90d6e8..00000000
+--- a/.github/workflows/close-issue.yml
++++ /dev/null
+@@ -1,23 +0,0 @@
+-name: Close issue on /close
+-
+-on:
+-  issue_comment:
+-    types: [created]
+-
+-permissions:
+-  issues: write
+-
+-jobs:
+-  close:
+-    if: >-
+-      !github.event.issue.pull_request &&
+-      startsWith(github.event.comment.body, '/close') &&
+-      contains(fromJSON('["kushagrasinghx", "Galaxyyss"]'), github.event.comment.user.login)
+-    runs-on: ubuntu-latest
+-    steps:
+-      - name: Close the issue
+-        env:
+-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-          GH_REPO: ${{ github.repository }}
+-          ISSUE: ${{ github.event.issue.number }}
+-        run: gh issue close "$ISSUE" --reason completed
+diff --git a/.github/workflows/contributors-image.yml b/.github/workflows/contributors-image.yml
+deleted file mode 100644
+index 8dfc171e..00000000
+--- a/.github/workflows/contributors-image.yml
++++ /dev/null
+@@ -1,51 +0,0 @@
+-name: Contributors Image
+-
+-# Redraws the README's contributor grid. The image lives on its own
+-# `contributors` branch because main only takes pull requests, so a bot
+-# commit there is rejected.
+-on:
+-  workflow_dispatch:
+-  push:
+-    branches: [main]
+-  schedule:
+-    - cron: '0 3 * * *'
+-
+-permissions:
+-  contents: write
+-
+-concurrency:
+-  group: contributors-image
+-  cancel-in-progress: true
+-
+-jobs:
+-  draw:
+-    runs-on: ubuntu-latest
+-    steps:
+-      - name: Checkout repository
+-        uses: actions/checkout@v4
+-
+-      - name: Draw contributor grid
+-        env:
+-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-          REPO: ${{ github.repository }}
+-        run: |
+-          mkdir out
+-          python3 .github/scripts/contributors_svg.py out/contributors.svg
+-
+-      - name: Publish to the contributors branch if changed
+-        env:
+-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-          REPO: ${{ github.repository }}
+-        run: |
+-          if git fetch -q --depth=1 origin contributors 2>/dev/null \
+-             && git show FETCH_HEAD:contributors.svg 2>/dev/null | cmp -s - out/contributors.svg; then
+-            echo "Unchanged."
+-            exit 0
+-          fi
+-          cd out
+-          git init -q -b contributors
+-          git add contributors.svg
+-          git -c user.name="github-actions[bot]" \
+-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+-              commit -q -m "Update contributors image"
+-          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" contributors
+diff --git a/.github/workflows/deploy-backend.yml b/.github/workflows/deploy-backend.yml
+deleted file mode 100644
+index ec3b6ab9..00000000
+--- a/.github/workflows/deploy-backend.yml
++++ /dev/null
+@@ -1,46 +0,0 @@
+-name: Deploy backend
+-
+-on:
+-  push:
+-    branches: [main]
+-    paths: ['backend/**', '.github/workflows/deploy-backend.yml']
+-  workflow_dispatch:
+-
+-concurrency:
+-  group: deploy-backend
+-  cancel-in-progress: false
+-
+-jobs:
+-  test:
+-    runs-on: ubuntu-latest
+-    steps:
+-      - uses: actions/checkout@v4
+-      - uses: actions/setup-go@v5
+-        with:
+-          go-version-file: backend/go.mod
+-          cache-dependency-path: backend/go.sum
+-      - run: go vet ./... && go test ./...
+-        working-directory: backend
+-
+-  deploy:
+-    needs: test
+-    runs-on: ubuntu-latest
+-    steps:
+-      - name: Deploy to the Oracle VM
+-        env:
+-          KEY: ${{ secrets.ORACLE_DEPLOY_KEY }}
+-          HOST: ${{ secrets.ORACLE_HOST }}
+-          KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+-        run: |
+-          install -m 700 -d ~/.ssh
+-          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+-          # The key is pinned to /usr/local/sbin/bitchord-deploy on the VM.
+-          ssh -i ~/.ssh/deploy deploy@"$HOST"
+-      - name: Health check
+-        run: |
+-          for i in $(seq 1 12); do
+-            curl -fsS https://api.bitchord.kushagrasingh.in/healthz && exit 0
+-            sleep 5
+-          done
+-          exit 1
+diff --git a/.github/workflows/tv.yml b/.github/workflows/tv.yml
+deleted file mode 100644
+index 3f55e6f1..00000000
+--- a/.github/workflows/tv.yml
++++ /dev/null
+@@ -1,84 +0,0 @@
+-name: TV
+-
+-# The Android TV app builds from the phone app's sources (see tv/README.md), so
+-# a change under app/, shared/, sharedUi/ or native/ can break it as easily as
+-# one under tv/.
+-on:
+-  push:
+-    branches: [main]
+-    paths:
+-      - 'tv/**'
+-      - 'app/**'
+-      - 'shared/**'
+-      - 'sharedUi/**'
+-      - 'native/**'
+-      - 'build.gradle.kts'
+-      - 'settings.gradle.kts'
+-      - 'gradle.properties'
+-      - 'gradle/**'
+-      - '.github/workflows/tv.yml'
+-  pull_request:
+-    paths:
+-      - 'tv/**'
+-      - 'app/**'
+-      - 'shared/**'
+-      - 'sharedUi/**'
+-      - 'native/**'
+-      - 'build.gradle.kts'
+-      - 'settings.gradle.kts'
+-      - 'gradle.properties'
+-      - 'gradle/**'
+-      - '.github/workflows/tv.yml'
+-
+-concurrency:
+-  group: tv-${{ github.workflow }}-${{ github.ref }}
+-  cancel-in-progress: true
+-
+-jobs:
+-  tv:
+-    name: Android TV
+-    runs-on: ubuntu-latest
+-    steps:
+-      - uses: actions/checkout@v4
+-
+-      - name: Set up JDK 17
+-        uses: actions/setup-java@v4
+-        with:
+-          java-version: '17'
+-          distribution: 'temurin'
+-
+-      - uses: gradle/actions/setup-gradle@v4
+-
+-      - name: Write local.properties
+-        run: |
+-          echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
+-          echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
+-          echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
+-
+-      # The local debug key, so this APK installs over a local dev build and
+-      # back. Fork PRs get no secrets; AGP then makes a throwaway key itself.
+-      - name: Write the debug keystore
+-        env:
+-          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+-        run: |
+-          [ -n "$DEBUG_KEYSTORE_BASE64" ] || exit 0
+-          mkdir -p ~/.android
+-          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+-
+-      - run: chmod +x gradlew
+-
+-      - name: Build the TV dev APK
+-        run: ./gradlew :tv:assembleDevDebug
+-
+-      - name: Upload the TV dev APK
+-        uses: actions/upload-artifact@v4
+-        with:
+-          name: bitchord-tv-dev-debug
+-          path: tv/build/outputs/apk/dev/debug/*universal*.apk
+-
+-      - name: Upload build reports
+-        if: failure()
+-        uses: actions/upload-artifact@v4
+-        with:
+-          name: tv-build-reports
+-          path: tv/build/reports/
+diff --git a/.github/workflows/update-contributors.yml b/.github/workflows/update-contributors.yml
+deleted file mode 100644
+index 90bd4ddf..00000000
+--- a/.github/workflows/update-contributors.yml
++++ /dev/null
+@@ -1,68 +0,0 @@
+-name: Update Contributors
+-
+-on:
+-  workflow_dispatch:
+-  schedule:
+-    - cron: '0 0 * * 0'
+-
+-permissions:
+-  contents: write
+-
+-jobs:
+-  update-contributors:
+-    runs-on: ubuntu-latest
+-
+-    steps:
+-      - name: Checkout repository
+-        uses: actions/checkout@v4
+-
+-      - name: Set up Python
+-        uses: actions/setup-python@v5
+-        with:
+-          python-version: '3.x'
+-
+-      - name: Update contributor list in MAINTAINERS.md
+-        env:
+-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-          REPO: ${{ github.repository }}
+-        run: |
+-          python -c "
+-          import json, os, re, subprocess
+-
+-          repo = os.environ['REPO']
+-          res = subprocess.run(
+-              ['gh', 'api', f'repos/{repo}/contributors', '--paginate', '--slurp'],
+-              capture_output=True,
+-              text=True,
+-              check=True
+-          )
+-          pages = json.loads(res.stdout)
+-          users = []
+-          for page in pages:
+-              for c in page:
+-                  login = c.get('login', '')
+-                  if c.get('type') == 'User' and not login.endswith('[bot]'):
+-                      users.append(login)
+-
+-          contributor_lines = [f'- [@{u}](https://github.com/{u})' for u in users]
+-          new_section = '\n'.join(contributor_lines)
+-
+-          with open('MAINTAINERS.md', 'r', encoding='utf-8') as f:
+-              content = f.read()
+-
+-          pattern = re.compile(r'(<!-- BEGIN CONTRIBUTORS -->\n)(.*?)(<!-- END CONTRIBUTORS -->)', re.DOTALL)
+-          updated = pattern.sub(lambda m: m.group(1) + new_section + '\n' + m.group(3), content)
+-
+-          with open('MAINTAINERS.md', 'w', encoding='utf-8') as f:
+-              f.write(updated)
+-          "
+-
+-      - name: Commit and push if changed
+-        run: |
+-          git config user.name "github-actions[bot]"
+-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+-          if ! git diff --quiet MAINTAINERS.md; then
+-            git add MAINTAINERS.md
+-            git commit -m "chore: update contributors in MAINTAINERS.md [skip ci]"
+-            git push
+-          fi
+diff --git a/.github/workflows/web.yml b/.github/workflows/web.yml
+deleted file mode 100644
+index 17ab90e9..00000000
+--- a/.github/workflows/web.yml
++++ /dev/null
+@@ -1,57 +0,0 @@
+-name: Web
+-
+-# The web player (web/app), its browser extension (web/extension) and the code
+-# they share (web/shared): typecheck, test and build all three, so a change
+-# that only breaks the production build (Vite, WXT) is caught before it ships.
+-on:
+-  push:
+-    branches: [main]
+-    paths:
+-      - 'web/**'
+-      - '.github/workflows/web.yml'
+-  pull_request:
+-    paths:
+-      - 'web/**'
+-      - '.github/workflows/web.yml'
+-
+-concurrency:
+-  group: web-${{ github.workflow }}-${{ github.ref }}
+-  cancel-in-progress: true
+-
+-jobs:
+-  web:
+-    name: Web · typecheck, test, build
+-    runs-on: ubuntu-latest
+-    defaults:
+-      run:
+-        working-directory: web
+-    steps:
+-      - uses: actions/checkout@v4
+-
+-      # The pnpm version comes from web/package.json's packageManager.
+-      - uses: pnpm/action-setup@v4
+-        with:
+-          package_json_file: web/package.json
+-
+-      - uses: actions/setup-node@v4
+-        with:
+-          node-version: 22
+-          cache: pnpm
+-          cache-dependency-path: web/pnpm-lock.yaml
+-
+-      - name: Install
+-        run: pnpm install --frozen-lockfile
+-
+-      - name: Typecheck
+-        run: pnpm typecheck
+-
+-      - name: Test
+-        run: pnpm test
+-
+-      # The app's build runs tsc then vite; the extension's builds Chrome and Firefox.
+-      # The real party server is a Cloudflare Pages variable; this build is
+-      # never deployed, it only needs a value to get past vite.config.ts.
+-      - name: Build
+-        run: pnpm build
+-        env:
+-          VITE_PARTY_SERVER_URL: https://party.example.com
+diff --git a/NOTICE-MMUSIC.md b/NOTICE-MMUSIC.md
+new file mode 100644
+index 00000000..6a854a63
+--- /dev/null
++++ b/NOTICE-MMUSIC.md
+@@ -0,0 +1,10 @@
++# M Music
++
++M Music is a modified version of BitChord.
++
++Modified by Dev, based on BitChord by Kushagra Singh
++(https://github.com/kushagrasinghx/BitChord).
++
++Licensed under the GNU General Public License v3.0. See LICENSE.
++If you distribute M Music, you must also provide its complete source under GPLv3
++and keep this notice and the original copyright notices.
+diff --git a/README.md b/README.md
+index a4e35fc1..56346877 100644
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,5 @@
++> **M Music** is a modified version of BitChord. Modified by Dev, based on BitChord by Kushagra Singh (https://github.com/kushagrasinghx/BitChord). Licensed under GPLv3, see LICENSE.
++
+ <div align="center">
+ 
+ <br/>
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 00fc2bee..d1a82eb8 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -82,7 +82,7 @@ android {
+     }
+ 
+     defaultConfig {
+-        applicationId = "com.music.bitchord"
++        applicationId = "com.dev.mmusic"
+         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
+         // Haze falls back to a translucent scrim below that.
+         minSdk = 26
+@@ -108,7 +108,7 @@ android {
+         // Which release assets are this app's: the phone and TV APKs ship in
+         // the same GitHub release, told apart by file name. See
+         // AppUpdateChecker.apkAssetUrl.
+-        buildConfigField("String", "UPDATE_APK_PREFIX", "\"BitChord-\"")
++        buildConfigField("String", "UPDATE_APK_PREFIX", "\"MMusic-\"")
+     }
+ 
+     splits {
+@@ -141,7 +141,7 @@ android {
+         create("dev") {
+             dimension = "env"
+             applicationId = "com.dev.bitchord"
+-            resValue("string", "app_name", "BitChord Dev")
++            resValue("string", "app_name", "M Music Dev")
+         }
+         create("prod") {
+             dimension = "env"
+diff --git a/app/src/dev/AndroidManifest.xml b/app/src/dev/AndroidManifest.xml
+index ee07d6ca..69327d0b 100644
+--- a/app/src/dev/AndroidManifest.xml
++++ b/app/src/dev/AndroidManifest.xml
+@@ -3,7 +3,7 @@
+     xmlns:tools="http://schemas.android.com/tools">
+ 
+     <application
+-        android:label="BitChord Dev"
++        android:label="M Music Dev"
+         android:usesCleartextTraffic="true"
+         tools:replace="android:label,android:usesCleartextTraffic" />
+ </manifest>
+diff --git a/app/src/main/java/com/music/bitchord/MainActivity.kt b/app/src/main/java/com/music/bitchord/MainActivity.kt
+index d603e71a..0e61d5ae 100644
+--- a/app/src/main/java/com/music/bitchord/MainActivity.kt
++++ b/app/src/main/java/com/music/bitchord/MainActivity.kt
+@@ -439,6 +439,7 @@ class MainActivity : AppCompatActivity() {
+         setContent {
+             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
++            val classicTheme by AppSettings.classicTheme.collectAsStateWithLifecycle()
+             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
+             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+             val iosOverscrollFactory = rememberIosOverscrollFactory()
+@@ -452,7 +453,7 @@ class MainActivity : AppCompatActivity() {
+                 ThemeMode.LIGHT -> false
+                 ThemeMode.DARK -> true
+             }
+-            BitChordTheme(darkTheme = darkTheme, font = appFont) {
++            BitChordTheme(darkTheme = darkTheme, font = appFont, classic = classicTheme) {
+                 // The glass surfaces sample this layer, and a layer records only
+                 // what is drawn into it — which, for BitChord, is a page that
+                 // paints no background of its own. Everywhere a page is not
+@@ -2725,10 +2726,37 @@ private fun BitChordApp(
+             onToggleShuffle = { controller?.toggleShuffle() },
+             onCycleRepeat = {
+                 controller?.let {
+-                    val next = when (it.repeatMode) {
+-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+-                        else -> Player.REPEAT_MODE_OFF
++                    // Cycle: off -> repeat all -> repeat one forever ->
++                    // repeat one 2x -> 3x -> 5x -> 10x -> off.
++                    val presets = listOf(2, 3, 5, 10)
++                    val times = AppSettings.repeatSongTimes.value
++                    val next: Int
++                    var nextTimes = 0
++                    when {
++                        it.repeatMode == Player.REPEAT_MODE_OFF ->
++                            next = Player.REPEAT_MODE_ALL
++                        it.repeatMode == Player.REPEAT_MODE_ALL ->
++                            next = Player.REPEAT_MODE_ONE
++                        times == 0 -> {
++                            next = Player.REPEAT_MODE_ONE
++                            nextTimes = presets.first()
++                        }
++                        presets.indexOf(times) in 0 until presets.lastIndex -> {
++                            next = Player.REPEAT_MODE_ONE
++                            nextTimes = presets[presets.indexOf(times) + 1]
++                        }
++                        else -> next = Player.REPEAT_MODE_OFF
++                    }
++                    if (next == Player.REPEAT_MODE_ONE) {
++                        AppSettings.setRepeatSongTimes(nextTimes)
++                        android.widget.Toast.makeText(
++                            this@MainActivity,
++                            if (nextTimes == 0) "Repeat this song forever"
++                            else "Repeat this song $nextTimes more times",
++                            android.widget.Toast.LENGTH_SHORT,
++                        ).show()
++                    } else {
++                        AppSettings.setRepeatSongTimes(0)
+                     }
+                     // Persist the new repeat mode so it survives app restarts.
+                     AppSettings.setRepeatMode(next)
+diff --git a/app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt b/app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt
+index c6b4a5dd..72cc9bdb 100644
+--- a/app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt
++++ b/app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt
+@@ -54,7 +54,7 @@ object AppUpdateChecker {
+     private const val CACHE_SUBDIR = "updates"
+ 
+     private const val LATEST_RELEASE_URL =
+-        "https://api.github.com/repos/kushagrasinghx/BitChord/releases/latest"
++        "https://api.github.com/repos/unitymayank/MMusic/releases/latest"
+ 
+     private val json = Json { ignoreUnknownKeys = true }
+ 
+diff --git a/app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt b/app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt
+index 43f54c76..858ecb13 100644
+--- a/app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt
++++ b/app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt
+@@ -456,6 +456,18 @@ object AppSettings {
+     /** Repeat mode for the player — Off, All, or One. */
+     val repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
+ 
++    /**
++     * How many extra times a song repeats while repeat-one is on.
++     * 0 means repeat forever (the original behaviour).
++     */
++    val repeatSongTimes = MutableStateFlow(0)
++
++    /** Settings switch: ON = the original BitChord look, OFF (default) = M Music glass. */
++    val classicTheme = MutableStateFlow(false)
++
++    /** Extra plays still to go in the current repeat-one run. Not persisted. */
++    val repeatSongRemaining = MutableStateFlow(0)
++
+     /** Put the playing track's codec, bitrate and sample rate on the player. */
+     val showNerdStats = MutableStateFlow(false)
+ 
+@@ -1105,6 +1117,9 @@ object AppSettings {
+         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
+         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
+         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
++        repeatSongTimes.value = prefs.getInt(KEY_REPEAT_SONG_TIMES, 0)
++        classicTheme.value = prefs.getBoolean(KEY_CLASSIC_THEME, false)
++        repeatSongRemaining.value = repeatSongTimes.value
+         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
+         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
+         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
+@@ -1349,6 +1364,17 @@ object AppSettings {
+         prefs.edit().putInt(KEY_REPEAT_MODE, value).apply()
+     }
+ 
++    fun setClassicTheme(value: Boolean) {
++        classicTheme.value = value
++        prefs.edit().putBoolean(KEY_CLASSIC_THEME, value).apply()
++    }
++
++    fun setRepeatSongTimes(value: Int) {
++        repeatSongTimes.value = value
++        repeatSongRemaining.value = value
++        prefs.edit().putInt(KEY_REPEAT_SONG_TIMES, value).apply()
++    }
++
+     fun setAudioQualityWifi(value: AudioQuality) {
+         audioQualityWifi.value = value
+         prefs.edit().putString(KEY_QUALITY_WIFI, value.name).apply()
+@@ -2445,6 +2471,8 @@ object AppSettings {
+     private const val KEY_AUTOPLAY = "autoplay"
+     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
+     private const val KEY_REPEAT_MODE = "repeat_mode"
++    private const val KEY_REPEAT_SONG_TIMES = "repeat_song_times"
++    private const val KEY_CLASSIC_THEME = "classic_theme"
+     private const val KEY_NERD_STATS = "show_nerd_stats"
+     private const val KEY_BEST_PART = "show_best_part"
+     private const val KEY_LISTEN_TOGETHER_BUTTON = "show_listen_together_button"
+diff --git a/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt b/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt
+index 693354de..f5491327 100644
+--- a/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt
++++ b/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt
+@@ -1130,6 +1130,21 @@ class PlaybackService : MediaLibraryService() {
+             // The player this fired on, which is by definition the one the
+             // session is currently pointed at.
+             val exoPlayer = player ?: return
++            // "Repeat this song N times": each native repeat-one loop counts
++            // down; when the last extra play has started, switch repeat off
++            // so the queue carries on after this play. 0 = repeat forever.
++            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
++                exoPlayer.repeatMode == Player.REPEAT_MODE_ONE &&
++                AppSettings.repeatSongTimes.value > 0
++            ) {
++                val left = AppSettings.repeatSongRemaining.value - 1
++                AppSettings.repeatSongRemaining.value = left
++                if (left <= 0) {
++                    AppSettings.setRepeatSongTimes(0)
++                    AppSettings.setRepeatMode(Player.REPEAT_MODE_OFF)
++                    exoPlayer.repeatMode = Player.REPEAT_MODE_OFF
++                }
++            }
+             // A quality swap replaces the playing item, which Media3
+             // reports here as a playlist change — indistinguishable, from
+             // this callback's point of view, from the queue moving on. It
+diff --git a/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt b/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt
+index 9453efde..cf32151d 100644
+--- a/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt
++++ b/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt
+@@ -1041,6 +1041,22 @@ fun SettingsScreen(
+                     onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
+                 )
+             }
++            val classicThemeTitle = "Original BitChord design"
++            row(classicThemeTitle, "theme", "design", "glass", "classic", "look") {
++                val classicTheme by AppSettings.classicTheme.collectAsStateWithLifecycle()
++                SettingsRow(
++                    icon = SfIcons.VisibilityOff,
++                    title = classicThemeTitle,
++                    subtitle = "Off: M Music glass design. On: original BitChord look.",
++                    trailing = {
++                        IosSwitch(
++                            checked = classicTheme,
++                            onCheckedChange = AppSettings::setClassicTheme,
++                        )
++                    },
++                    onClick = { AppSettings.setClassicTheme(!classicTheme) },
++                )
++            }
+             val hideRecentsTitle = stringResource(R.string.hide_recents)
+             row(hideRecentsTitle, "recents", "recent", "history", "feed", "home") {
+                 SettingsRow(
+diff --git a/app/src/main/java/com/music/bitchord/ui/theme/Theme.kt b/app/src/main/java/com/music/bitchord/ui/theme/Theme.kt
+index 682508d7..a94667a9 100644
+--- a/app/src/main/java/com/music/bitchord/ui/theme/Theme.kt
++++ b/app/src/main/java/com/music/bitchord/ui/theme/Theme.kt
+@@ -47,6 +47,22 @@ private val LightColors = lightColorScheme(
+     outline = Color(0xFFE5E5EA),
+ )
+ 
++// M Music glass palette: deep blue, translucent surfaces, purple accent.
++val MMusicPurple = Color(0xFF9B30FF)
++val MMusicDeepBlue = Color(0xFF071B3A)
++
++private val GlassColors = darkColorScheme(
++    primary = MMusicPurple,
++    onPrimary = Color.White,
++    background = MMusicDeepBlue,
++    onBackground = Color.White,
++    surface = Color(0x2EFFFFFF),
++    onSurface = Color.White,
++    surfaceVariant = Color(0x33FFFFFF),
++    onSurfaceVariant = Color(0xFFB8C4DA),
++    outline = Color(0x40FFFFFF),
++)
++
+ /**
+  * SF Pro Display, the face Apple Music itself is set in, drawn one weight
+  * lighter than it is asked for.
+@@ -142,10 +158,11 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
+ fun BitChordTheme(
+     darkTheme: Boolean = isSystemInDarkTheme(),
+     font: AppFont = AppFont.DEFAULT,
++    classic: Boolean = true,
+     content: @Composable () -> Unit,
+ ) {
+     MaterialTheme(
+-        colorScheme = if (darkTheme) DarkColors else LightColors,
++        colorScheme = if (!classic) GlassColors else if (darkTheme) DarkColors else LightColors,
+         typography = when (font) {
+             AppFont.DEFAULT -> BitChordTypography
+             AppFont.LEGACY -> LegacyTypography
+diff --git a/app/src/main/res/values-b+zh+Hant/strings.xml b/app/src/main/res/values-b+zh+Hant/strings.xml
+index 8444f335..b7a9f2f3 100644
+--- a/app/src/main/res/values-b+zh+Hant/strings.xml
++++ b/app/src/main/res/values-b+zh+Hant/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">正在播放</string>
+     <string name="download_channel_name">下載</string>
+     <string name="download_channel_description">正在儲存到你的音樂資料夾的歌曲</string>
+diff --git a/app/src/main/res/values-de/strings.xml b/app/src/main/res/values-de/strings.xml
+index 75b14408..c722a45e 100644
+--- a/app/src/main/res/values-de/strings.xml
++++ b/app/src/main/res/values-de/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">Wird wiedergegeben</string>
+     <string name="download_channel_name">Downloads</string>
+     <string name="download_channel_description">Songs, die in deinem Musikordner gespeichert werden</string>
+diff --git a/app/src/main/res/values-es/strings.xml b/app/src/main/res/values-es/strings.xml
+index 76a53822..df8af47d 100644
+--- a/app/src/main/res/values-es/strings.xml
++++ b/app/src/main/res/values-es/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">Reproduciendo</string>
+     <string name="download_channel_name">Descargas</string>
+     <string name="download_channel_description">Canciones guardadas en tu carpeta Música</string>
+diff --git a/app/src/main/res/values-fr/strings.xml b/app/src/main/res/values-fr/strings.xml
+index 8ec0e19c..0993ef43 100644
+--- a/app/src/main/res/values-fr/strings.xml
++++ b/app/src/main/res/values-fr/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">Lecture en cours</string>
+     <string name="download_channel_name">Téléchargements</string>
+     <string name="download_channel_description">Chansons enregistrées dans votre dossier Musique</string>
+diff --git a/app/src/main/res/values-he/strings.xml b/app/src/main/res/values-he/strings.xml
+index 1e3d42fc..08d87cb2 100644
+--- a/app/src/main/res/values-he/strings.xml
++++ b/app/src/main/res/values-he/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version='1.0' encoding='utf-8'?>
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">מתנגן כעת</string>
+     <string name="download_channel_name">הורדות</string>
+     <string name="download_channel_description">שירים שנשמרים בתיקיית המוזיקה שלך</string>
+diff --git a/app/src/main/res/values-hi/strings.xml b/app/src/main/res/values-hi/strings.xml
+index 65419860..1a1ee3db 100644
+--- a/app/src/main/res/values-hi/strings.xml
++++ b/app/src/main/res/values-hi/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">अभी चल रहा है</string>
+     <string name="download_channel_name">डाउनलोड</string>
+     <string name="download_channel_description">आपके संगीत फ़ोल्डर में सेव हो रहे गाने</string>
+diff --git a/app/src/main/res/values-id/strings.xml b/app/src/main/res/values-id/strings.xml
+index a93e918e..aa180959 100644
+--- a/app/src/main/res/values-id/strings.xml
++++ b/app/src/main/res/values-id/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">Sedang diputar</string>
+     <string name="download_channel_name">Unduhan</string>
+     <string name="download_channel_description">Lagu yang sedang disimpan ke folder Musik Anda</string>
+diff --git a/app/src/main/res/values-it/strings.xml b/app/src/main/res/values-it/strings.xml
+index 2314137e..865677a9 100644
+--- a/app/src/main/res/values-it/strings.xml
++++ b/app/src/main/res/values-it/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">In riproduzione</string>
+     <string name="download_channel_name">Download</string>
+     <string name="download_channel_description">Brani salvati nella tua cartella Musica</string>
+diff --git a/app/src/main/res/values-ja/strings.xml b/app/src/main/res/values-ja/strings.xml
+index 865c8bff..e55a4faf 100644
+--- a/app/src/main/res/values-ja/strings.xml
++++ b/app/src/main/res/values-ja/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">再生中</string>
+     <string name="download_channel_name">ダウンロード</string>
+     <string name="download_channel_description">ミュージックフォルダに保存中の曲</string>
+diff --git a/app/src/main/res/values-ko/strings.xml b/app/src/main/res/values-ko/strings.xml
+index c3f139d9..88cbbb42 100644
+--- a/app/src/main/res/values-ko/strings.xml
++++ b/app/src/main/res/values-ko/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">지금 재생 중</string>
+     <string name="download_channel_name">다운로드</string>
+     <string name="download_channel_description">음악 폴더에 저장하는 중인 곡</string>
+diff --git a/app/src/main/res/values-pl/strings.xml b/app/src/main/res/values-pl/strings.xml
+index e0851c3a..35f166af 100644
+--- a/app/src/main/res/values-pl/strings.xml
++++ b/app/src/main/res/values-pl/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version='1.0' encoding='utf-8'?>
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">Teraz gra</string>
+     <string name="download_channel_name">Pobrane</string>
+     <string name="download_channel_description">Utwory są zapisywane do folderu Muzyka</string>
+diff --git a/app/src/main/res/values-pt/strings.xml b/app/src/main/res/values-pt/strings.xml
+index 6f4b7a27..1ede3b1a 100644
+--- a/app/src/main/res/values-pt/strings.xml
++++ b/app/src/main/res/values-pt/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version='1.0' encoding='utf-8'?>
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">Tocando agora</string>
+     <string name="download_channel_name">Downloads</string>
+     <string name="download_channel_description">Músicas sendo salvas na sua pasta de Música</string>
+diff --git a/app/src/main/res/values-ru/strings.xml b/app/src/main/res/values-ru/strings.xml
+index 6c431637..61e6b9e0 100644
+--- a/app/src/main/res/values-ru/strings.xml
++++ b/app/src/main/res/values-ru/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">Сейчас играет</string>
+     <string name="download_channel_name">Загрузки</string>
+     <string name="download_channel_description">Песни сохраняются в папку «Музыка»</string>
+diff --git a/app/src/main/res/values-th/strings.xml b/app/src/main/res/values-th/strings.xml
+index bb199c37..dedad021 100644
+--- a/app/src/main/res/values-th/strings.xml
++++ b/app/src/main/res/values-th/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">กำลังเล่น</string>
+     <string name="download_channel_name">การดาวน์โหลด</string>
+     <string name="download_channel_description">เพลงที่กำลังบันทึกลงในโฟลเดอร์เพลงของคุณ</string>
+diff --git a/app/src/main/res/values-tr/strings.xml b/app/src/main/res/values-tr/strings.xml
+index f1b038d1..1f1aee0c 100644
+--- a/app/src/main/res/values-tr/strings.xml
++++ b/app/src/main/res/values-tr/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">Şu an çalıyor</string>
+     <string name="download_channel_name">İndirmeler</string>
+     <string name="download_channel_description">Müzik klasörüne kaydedilen şarkılar</string>
+diff --git a/app/src/main/res/values-vi/strings.xml b/app/src/main/res/values-vi/strings.xml
+index 36416838..dd8e94d7 100644
+--- a/app/src/main/res/values-vi/strings.xml
++++ b/app/src/main/res/values-vi/strings.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">Đang phát</string>
+     <string name="download_channel_name">Tải xuống</string>
+     <string name="download_channel_description">Các bài hát đang được lưu vào thư mục Nhạc của bạn</string>
+diff --git a/app/src/main/res/values-zh-rHK/strings.xml b/app/src/main/res/values-zh-rHK/strings.xml
+index fb56dcd5..87a56b0e 100644
+--- a/app/src/main/res/values-zh-rHK/strings.xml
++++ b/app/src/main/res/values-zh-rHK/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">正在播放</string>
+     <string name="download_channel_name">下載</string>
+     <string name="download_channel_description">正在儲存到你的音樂資料夾的歌曲</string>
+diff --git a/app/src/main/res/values-zh-rTW/strings.xml b/app/src/main/res/values-zh-rTW/strings.xml
+index ca4fd8ab..fffc4c75 100644
+--- a/app/src/main/res/values-zh-rTW/strings.xml
++++ b/app/src/main/res/values-zh-rTW/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">正在播放</string>
+     <string name="download_channel_name">下載</string>
+     <string name="download_channel_description">正在儲存到你的音樂資料夾的歌曲</string>
+diff --git a/app/src/main/res/values-zh/strings.xml b/app/src/main/res/values-zh/strings.xml
+index e5dce1d3..012b55d9 100644
+--- a/app/src/main/res/values-zh/strings.xml
++++ b/app/src/main/res/values-zh/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">正在播放</string>
+     <string name="download_channel_name">下载</string>
+     <string name="download_channel_description">正在保存到你的音乐文件夹的歌曲</string>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index e659e3ef..a787a8f9 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,5 +1,5 @@
+ <resources>
+-    <string name="app_name">BitChord</string>
++    <string name="app_name">M Music</string>
+     <string name="playback_channel_name">Now playing</string>
+     <string name="download_channel_name">Downloads</string>
+     <string name="download_channel_description">Songs being saved to your Music folder</string>
+diff --git a/app/src/test/java/com/music/bitchord/UpdateAssetSelectionTest.kt b/app/src/test/java/com/music/bitchord/UpdateAssetSelectionTest.kt
+index a519ed6d..052495c6 100644
+--- a/app/src/test/java/com/music/bitchord/UpdateAssetSelectionTest.kt
++++ b/app/src/test/java/com/music/bitchord/UpdateAssetSelectionTest.kt
+@@ -12,9 +12,9 @@ class UpdateAssetSelectionTest {
+     private val release = Json.parseToJsonElement(
+         """
+         {"assets":[
+-          {"name":"BitChord-v1.9.1.apk","browser_download_url":"https://x/universal","state":"uploaded","digest":"sha256:${"a".repeat(64)}","size":100},
+-          {"name":"BitChord-v1.9.1_arm64-v8a.apk","browser_download_url":"https://x/arm64","state":"uploaded","digest":"sha256:${"b".repeat(64)}","size":70},
+-          {"name":"BitChord-v1.9.1_armeabi-v7a.apk","browser_download_url":"https://x/arm","state":"uploaded","digest":"sha256:${"c".repeat(64)}","size":60},
++          {"name":"MMusic-v1.9.1.apk","browser_download_url":"https://x/universal","state":"uploaded","digest":"sha256:${"a".repeat(64)}","size":100},
++          {"name":"MMusic-v1.9.1_arm64-v8a.apk","browser_download_url":"https://x/arm64","state":"uploaded","digest":"sha256:${"b".repeat(64)}","size":70},
++          {"name":"MMusic-v1.9.1_armeabi-v7a.apk","browser_download_url":"https://x/arm","state":"uploaded","digest":"sha256:${"c".repeat(64)}","size":60},
+           {"name":"BitChordTV-v1.9.1.apk","browser_download_url":"https://x/tv","state":"uploaded","digest":"sha256:${"d".repeat(64)}","size":90}
+         ]}
+         """.trimIndent(),
+@@ -22,8 +22,8 @@ class UpdateAssetSelectionTest {
+ 
+     @Test
+     fun `the device ABI split wins over the universal APK`() {
+-        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a", "armeabi-v7a"), "BitChord-")
+-        assertEquals("BitChord-v1.9.1_arm64-v8a.apk", asset?.name)
++        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a", "armeabi-v7a"), "MMusic-")
++        assertEquals("MMusic-v1.9.1_arm64-v8a.apk", asset?.name)
+         assertEquals("https://x/arm64", asset?.url)
+         assertEquals("b".repeat(64), asset?.sha256)
+         assertEquals(70L, asset?.size)
+@@ -31,14 +31,14 @@ class UpdateAssetSelectionTest {
+ 
+     @Test
+     fun `the universal APK is the fallback when no ABI matches`() {
+-        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("x86_64"), "BitChord-")
+-        assertEquals("BitChord-v1.9.1.apk", asset?.name)
++        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("x86_64"), "MMusic-")
++        assertEquals("MMusic-v1.9.1.apk", asset?.name)
+     }
+ 
+     @Test
+     fun `the TV APK is never selected by the phone prefix`() {
+-        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a"), "BitChord-")
+-        assertEquals("BitChord-v1.9.1_arm64-v8a.apk", asset?.name)
++        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a"), "MMusic-")
++        assertEquals("MMusic-v1.9.1_arm64-v8a.apk", asset?.name)
+         assertNull(AppUpdateChecker.selectUpdateApk(release, emptyList(), "NoSuchPrefix-"))
+     }
+ 
+diff --git a/tv/build.gradle.kts b/tv/build.gradle.kts
+index e944a7b8..ad1c650c 100644
+--- a/tv/build.gradle.kts
++++ b/tv/build.gradle.kts
+@@ -110,7 +110,7 @@ android {
+         // apart by name (BitChordTV-v1.8.apk, BitChordTV-v1.8_x86_64.apk), so
+         // the updater installs the TV app here, never the phone app. See
+         // AppUpdateChecker.apkAssetUrl.
+-        buildConfigField("String", "UPDATE_APK_PREFIX", "\"BitChordTV-\"")
++        buildConfigField("String", "UPDATE_APK_PREFIX", "\"MMusicTV-\"")
+     }
+ 
+     splits {
+diff --git a/wearos/build.gradle.kts b/wearos/build.gradle.kts
+index 05f6754b..d3eeebc0 100644
+--- a/wearos/build.gradle.kts
++++ b/wearos/build.gradle.kts
+@@ -137,7 +137,7 @@ kotlin {
+ }
+ 
+ // Named after the phone APKs (BitChord-v1.8.apk) but with their own prefix, so
+-// the phone's updater — which only takes assets starting "BitChord-" — can never
++// the phone updater, which only takes assets starting "MMusic-", — can never
+ // pick a watch APK by mistake.
+ base.archivesName.set("BitChordWear")
+ 
