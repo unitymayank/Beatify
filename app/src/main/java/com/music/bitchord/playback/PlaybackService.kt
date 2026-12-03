@@ -1130,6 +1130,21 @@ class PlaybackService : MediaLibraryService() {
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
+            // "Repeat this song N times": each native repeat-one loop counts
+            // down; when the last extra play has started, switch repeat off
+            // so the queue carries on after this play. 0 = repeat forever.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
+                exoPlayer.repeatMode == Player.REPEAT_MODE_ONE &&
+                AppSettings.repeatSongTimes.value > 0
+            ) {
+                val left = AppSettings.repeatSongRemaining.value - 1
+                AppSettings.repeatSongRemaining.value = left
+                if (left <= 0) {
+                    AppSettings.setRepeatSongTimes(0)
+                    AppSettings.setRepeatMode(Player.REPEAT_MODE_OFF)
+                    exoPlayer.repeatMode = Player.REPEAT_MODE_OFF
+                }
+            }
             // A quality swap replaces the playing item, which Media3
             // reports here as a playlist change — indistinguishable, from
             // this callback's point of view, from the queue moving on. It

@@ -47,6 +47,22 @@ private val LightColors = lightColorScheme(
     outline = Color(0xFFE5E5EA),
 )
 
+// M Music glass palette: deep blue, translucent surfaces, purple accent.
+val MMusicPurple = Color(0xFF9B30FF)
+val MMusicDeepBlue = Color(0xFF071B3A)
+
+private val GlassColors = darkColorScheme(
+    primary = MMusicPurple,
+    onPrimary = Color.White,
+    background = MMusicDeepBlue,
+    onBackground = Color.White,
+    surface = Color(0x2EFFFFFF),
+    onSurface = Color.White,
+    surfaceVariant = Color(0x33FFFFFF),
+    onSurfaceVariant = Color(0xFFB8C4DA),
+    outline = Color(0x40FFFFFF),
+)
+
 /**
  * SF Pro Display, the face Apple Music itself is set in, drawn one weight
  * lighter than it is asked for.
@@ -142,10 +158,11 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
 fun BitChordTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
+    classic: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = if (!classic) GlassColors else if (darkTheme) DarkColors else LightColors,
         typography = when (font) {
             AppFont.DEFAULT -> BitChordTypography
             AppFont.LEGACY -> LegacyTypography

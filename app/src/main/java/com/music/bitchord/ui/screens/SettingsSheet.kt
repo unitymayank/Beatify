@@ -1041,6 +1041,22 @@ fun SettingsScreen(
                     onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
                 )
             }
+            val classicThemeTitle = "Original BitChord design"
+            row(classicThemeTitle, "theme", "design", "glass", "classic", "look") {
+                val classicTheme by AppSettings.classicTheme.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = SfIcons.VisibilityOff,
+                    title = classicThemeTitle,
+                    subtitle = "Off: M Music glass design. On: original BitChord look.",
+                    trailing = {
+                        IosSwitch(
+                            checked = classicTheme,
+                            onCheckedChange = AppSettings::setClassicTheme,
+                        )
+                    },
+                    onClick = { AppSettings.setClassicTheme(!classicTheme) },
+                )
+            }
             val hideRecentsTitle = stringResource(R.string.hide_recents)
             row(hideRecentsTitle, "recents", "recent", "history", "feed", "home") {
                 SettingsRow(

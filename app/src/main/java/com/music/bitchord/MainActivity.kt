@@ -439,6 +439,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+            val classicTheme by AppSettings.classicTheme.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
@@ -452,7 +453,7 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            BitChordTheme(darkTheme = darkTheme, font = appFont) {
+            BitChordTheme(darkTheme = darkTheme, font = appFont, classic = classicTheme) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for BitChord, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -2725,10 +2726,37 @@ private fun BitChordApp(
             onToggleShuffle = { controller?.toggleShuffle() },
             onCycleRepeat = {
                 controller?.let {
-                    val next = when (it.repeatMode) {
-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                        else -> Player.REPEAT_MODE_OFF
+                    // Cycle: off -> repeat all -> repeat one forever ->
+                    // repeat one 2x -> 3x -> 5x -> 10x -> off.
+                    val presets = listOf(2, 3, 5, 10)
+                    val times = AppSettings.repeatSongTimes.value
+                    val next: Int
+                    var nextTimes = 0
+                    when {
+                        it.repeatMode == Player.REPEAT_MODE_OFF ->
+                            next = Player.REPEAT_MODE_ALL
+                        it.repeatMode == Player.REPEAT_MODE_ALL ->
+                            next = Player.REPEAT_MODE_ONE
+                        times == 0 -> {
+                            next = Player.REPEAT_MODE_ONE
+                            nextTimes = presets.first()
+                        }
+                        presets.indexOf(times) in 0 until presets.lastIndex -> {
+                            next = Player.REPEAT_MODE_ONE
+                            nextTimes = presets[presets.indexOf(times) + 1]
+                        }
+                        else -> next = Player.REPEAT_MODE_OFF
+                    }
+                    if (next == Player.REPEAT_MODE_ONE) {
+                        AppSettings.setRepeatSongTimes(nextTimes)
+                        android.widget.Toast.makeText(
+                            this@MainActivity,
+                            if (nextTimes == 0) "Repeat this song forever"
+                            else "Repeat this song $nextTimes more times",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        AppSettings.setRepeatSongTimes(0)
                     }
                     // Persist the new repeat mode so it survives app restarts.
                     AppSettings.setRepeatMode(next)

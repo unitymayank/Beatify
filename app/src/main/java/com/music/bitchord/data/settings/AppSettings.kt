@@ -456,6 +456,18 @@ object AppSettings {
     /** Repeat mode for the player — Off, All, or One. */
     val repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
 
+    /**
+     * How many extra times a song repeats while repeat-one is on.
+     * 0 means repeat forever (the original behaviour).
+     */
+    val repeatSongTimes = MutableStateFlow(0)
+
+    /** Settings switch: ON = the original BitChord look, OFF (default) = M Music glass. */
+    val classicTheme = MutableStateFlow(false)
+
+    /** Extra plays still to go in the current repeat-one run. Not persisted. */
+    val repeatSongRemaining = MutableStateFlow(0)
+
     /** Put the playing track's codec, bitrate and sample rate on the player. */
     val showNerdStats = MutableStateFlow(false)
 
@@ -1105,6 +1117,9 @@ object AppSettings {
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
+        repeatSongTimes.value = prefs.getInt(KEY_REPEAT_SONG_TIMES, 0)
+        classicTheme.value = prefs.getBoolean(KEY_CLASSIC_THEME, false)
+        repeatSongRemaining.value = repeatSongTimes.value
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
@@ -1347,6 +1362,17 @@ object AppSettings {
     fun setRepeatMode(value: Int) {
         repeatMode.value = value
         prefs.edit().putInt(KEY_REPEAT_MODE, value).apply()
+    }
+
+    fun setClassicTheme(value: Boolean) {
+        classicTheme.value = value
+        prefs.edit().putBoolean(KEY_CLASSIC_THEME, value).apply()
+    }
+
+    fun setRepeatSongTimes(value: Int) {
+        repeatSongTimes.value = value
+        repeatSongRemaining.value = value
+        prefs.edit().putInt(KEY_REPEAT_SONG_TIMES, value).apply()
     }
 
     fun setAudioQualityWifi(value: AudioQuality) {
@@ -2445,6 +2471,8 @@ object AppSettings {
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
     private const val KEY_REPEAT_MODE = "repeat_mode"
+    private const val KEY_REPEAT_SONG_TIMES = "repeat_song_times"
+    private const val KEY_CLASSIC_THEME = "classic_theme"
     private const val KEY_NERD_STATS = "show_nerd_stats"
     private const val KEY_BEST_PART = "show_best_part"
     private const val KEY_LISTEN_TOGETHER_BUTTON = "show_listen_together_button"
