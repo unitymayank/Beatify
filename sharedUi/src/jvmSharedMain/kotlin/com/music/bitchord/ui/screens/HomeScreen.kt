@@ -1178,7 +1178,7 @@ private fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit)
 
 
 /** Dot-matrix perforation over art: a grid of dark holes, like the mockup tiles. */
-private fun Modifier.perforated(spacingDp: Float = 5f, radiusDp: Float = 1.7f): Modifier = this.drawWithContent {
+internal fun Modifier.perforated(spacingDp: Float = 5f, radiusDp: Float = 1.7f): Modifier = this.drawWithContent {
     drawContent()
     val step = spacingDp.dp.toPx()
     val r = radiusDp.dp.toPx()
@@ -1194,7 +1194,7 @@ private fun Modifier.perforated(spacingDp: Float = 5f, radiusDp: Float = 1.7f): 
 }
 
 /** Soft light edge along the top of a glass surface. */
-private fun Modifier.topHighlight(): Modifier = this.drawBehind {
+internal fun Modifier.topHighlight(): Modifier = this.drawBehind {
     drawLine(
         color = Color.White.copy(alpha = 0.38f),
         start = androidx.compose.ui.geometry.Offset(size.width * 0.18f, 1.dp.toPx()),
