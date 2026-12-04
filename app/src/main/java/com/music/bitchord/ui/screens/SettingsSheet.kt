@@ -147,6 +147,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
@@ -2646,8 +2647,8 @@ private inline fun SearchableSettingsGroup(
 @Composable
 internal fun SettingsPageTitle(text: String) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.displayLarge,
+        text = text.uppercase(Locale.ROOT),
+        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 38.sp, letterSpacing = 2.sp),
         color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
     )
@@ -2705,11 +2706,19 @@ internal fun SettingsGroup(
 
 @Composable
 internal fun RowDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = TEXT_INSET),
-        thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outline,
-    )
+    val dotColor = MaterialTheme.colorScheme.outline
+    androidx.compose.foundation.Canvas(
+        Modifier.fillMaxWidth().padding(start = TEXT_INSET).height(1.dp)
+    ) {
+        drawLine(
+            color = dotColor,
+            start = androidx.compose.ui.geometry.Offset(0f, size.height / 2),
+            end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2),
+            strokeWidth = 1.5.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(0.1f, 6.dp.toPx())),
+        )
+    }
 }
 
 /**
