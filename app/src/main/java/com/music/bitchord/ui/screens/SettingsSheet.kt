@@ -176,6 +176,7 @@ import com.music.bitchord.data.sources.DeviceCodecs
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.settings.ThemeMode
+import com.music.bitchord.data.settings.AppSkin
 import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
@@ -1131,7 +1132,17 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
-            val fontTitle = stringResource(R.string.font)
+            row("App skin", "skin", "pixel experience", "beatify") {
+            val skin by AppSettings.appSkin.collectAsStateWithLifecycle()
+            SettingsRow(icon = Icons.Rounded.Brightness4, title = "App skin")
+            SegmentedControl(
+                options = AppSkin.entries.map { it.label },
+                selectedIndex = AppSkin.entries.indexOf(skin),
+                onSelect = { AppSettings.setAppSkin(AppSkin.entries[it]) },
+                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+        }
+        val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
                 SettingsRow(
                     icon = SfIcons.Font,

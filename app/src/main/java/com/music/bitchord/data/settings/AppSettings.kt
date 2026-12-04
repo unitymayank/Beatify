@@ -128,6 +128,11 @@ enum class DownloadQuality(
     ),
 }
 
+/** App skin. Extensible: add entries here. */
+enum class AppSkin(val label: String) {
+    BEATIFY("Beatify"), PIXEL_EXPERIENCE("Pixel Experience")
+}
+
 enum class ThemeMode(val label: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark")
 }
@@ -445,6 +450,7 @@ object AppSettings {
 
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val appSkin = MutableStateFlow(AppSkin.BEATIFY)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -1111,6 +1117,7 @@ object AppSettings {
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
+        appSkin.value = runCatching { AppSkin.valueOf(prefs.getString("app_skin", null) ?: "BEATIFY") }.getOrDefault(AppSkin.BEATIFY)
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
@@ -1565,6 +1572,11 @@ object AppSettings {
     fun setShowListenTogetherButton(value: Boolean) {
         showListenTogetherButton.value = value
         prefs.edit().putBoolean(KEY_LISTEN_TOGETHER_BUTTON, value).apply()
+    }
+
+    fun setAppSkin(value: AppSkin) {
+        appSkin.value = value
+        prefs.edit().putString("app_skin", value.name).apply()
     }
 
     fun setThemeMode(value: ThemeMode) {
