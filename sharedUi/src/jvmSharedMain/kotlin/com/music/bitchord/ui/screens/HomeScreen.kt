@@ -532,8 +532,8 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = displayTitle,
-                style = MaterialTheme.typography.titleMedium,
+                text = displayTitle.uppercase(),
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = 1.6.sp),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

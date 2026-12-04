@@ -2995,12 +2995,21 @@ internal fun SliderRow(
             // Bare track: the step ticks and the end-stop dot are noise when the
             // value is already spelled out on the line above.
             track = { state ->
-                SliderDefaults.Track(
-                    sliderState = state,
-                    colors = colors,
-                    drawStopIndicator = null,
-                    drawTick = { _, _ -> },
-                )
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                    val lo = state.valueRange.start
+                    val hi = state.valueRange.endInclusive
+                    val frac = if (hi > lo) ((state.value - lo) / (hi - lo)).coerceIn(0f, 1f) else 0f
+                    val n = 28
+                    val step = size.width / (n - 1)
+                    for (i in 0 until n) {
+                        val on = i.toFloat() / (n - 1) <= frac
+                        drawCircle(
+                            if (on) androidx.compose.ui.graphics.Color(0xFFFF3B30) else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f),
+                            if (on) 2.6.dp.toPx() else 2.dp.toPx(),
+                            androidx.compose.ui.geometry.Offset(i * step, size.height / 2),
+                        )
+                    }
+                }
             },
             modifier = Modifier.padding(start = ICON_SIZE + ICON_GAP),
         )
