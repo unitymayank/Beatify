@@ -76,6 +76,9 @@ nav{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(1152px
 .spk i{position:absolute;top:1px;right:1px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.25);transition:background var(--t) var(--ease)}
 .spk.on i{background:var(--red)}
 .spk.err i{background:var(--red);animation:blink .6s steps(2,jump-none) 2}
+.spk.load i{background:var(--red);animation:blink .6s steps(2,jump-none) infinite}
+.spk-msg{position:fixed;left:12px;top:68px;z-index:60;font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#fff;padding:8px 14px;border-radius:var(--r-pill,999px);background:rgba(20,20,20,.82);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .2s,transform .2s}
+.spk-msg.show{opacity:1;transform:none}
 /* ===== Audio-reactive state: while the song plays, decorative layers pulse with it ===== */
 body.playing .led{opacity:calc(.45 + var(--bass,0)*.55);box-shadow:0 0 calc(2px + var(--bass,0)*10px) rgba(255,45,45,calc(.3 + var(--bass,0)*.6))}
 body.playing .card{border-color:rgba(255,255,255,calc(.18 + var(--master,0)*.35));box-shadow:0 0 calc(var(--bass,0)*28px) rgba(255,45,45,calc(var(--bass,0)*.10))}
@@ -261,21 +264,31 @@ details p{color:var(--fg2);margin-top:12px;max-width:60ch}
   <a class="btn btn-white btn-sm" href="https://github.com/unitymayank/Beatify">Download</a>
 </nav>
 
-<audio id="bgm" src="3-audio.mp3" preload="none" loop></audio>
+<div id="spkMsg" class="spk-msg" role="status" aria-live="polite"></div>
+<audio id="bgm" src="3-audio.mp3?v=2" preload="none" loop playsinline></audio>
 <script>
 /* ===== Speaker button + audio-reactive engine: user-supplied track, silent until tapped ===== */
 var spk=document.getElementById('spk'),bgm=document.getElementById('bgm');
-var AC=null,analyser=null,ff=null;
-function initAudio(){if(AC||!bgm)return;try{
-  AC=new (window.AudioContext||window.webkitAudioContext)();
-  var src=AC.createMediaElementSource(bgm);
-  analyser=AC.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.78;
-  ff=new Uint8Array(analyser.frequencyBinCount);
-  src.connect(analyser);analyser.connect(AC.destination);
-}catch(e){}}
-function audioOn(){return !!(analyser&&!bgm.paused&&!bgm.ended)}
+var AC=null,analyser=null,ff=null,acTried=false;
+var isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function initAudio(){
+  if(acTried||isIOS)return;acTried=true;
+  try{
+    var Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
+    var ctx=new Ctx();
+    Promise.resolve(ctx.resume&&ctx.resume()).then(function(){
+      if(ctx.state!=='running'){try{ctx.close()}catch(e){}return}
+      var src=ctx.createMediaElementSource(bgm),an=ctx.createAnalyser();
+      an.fftSize=1024;an.smoothingTimeConstant=.78;
+      src.connect(an);an.connect(ctx.destination);
+      AC=ctx;ff=new Uint8Array(an.frequencyBinCount);analyser=an;
+    }).catch(function(){});
+  }catch(e){}
+}
+function audioOn(){return !bgm.paused&&!bgm.ended&&bgm.readyState>2}
 function bandLevel(i,n){
   if(!audioOn())return 0;
+  if(!analyser){var t=bgm.currentTime;return Math.max(0,Math.min(1,.42+.3*Math.sin(t*(2.1+i*.37)+i)+.18*Math.sin(t*7.3+i*1.9)-i/n*.2))}
   analyser.getByteFrequencyData(ff);
   var ny=AC.sampleRate/2,lo=20*Math.pow(1000,i/n),hi=20*Math.pow(1000,(i+1)/n);
   var a=Math.max(0,Math.floor(lo/ny*ff.length)),b=Math.min(ff.length-1,Math.ceil(hi/ny*ff.length));
@@ -303,16 +316,22 @@ function startSync(){
   scrubEl=scrubEl||document.getElementById('scrubF');
   syncLoop();
 }
-function spkOff(){spk.classList.remove('on');spk.setAttribute('aria-pressed','false');spk.setAttribute('aria-label','Play background sound');document.body.classList.remove('playing')}
+function spkOff(){spk.classList.remove('on','load');spk.setAttribute('aria-pressed','false');spk.setAttribute('aria-label','Play background sound');document.body.classList.remove('playing')}
+var msgEl=document.getElementById('spkMsg'),msgT=null,slowT=null;
+function say(t,ms){msgEl.textContent=t;msgEl.classList.add('show');clearTimeout(msgT);msgT=setTimeout(function(){msgEl.classList.remove('show')},ms||2200)}
+function isOn(){spk.classList.remove('load','err');spk.classList.add('on');spk.setAttribute('aria-pressed','true');spk.setAttribute('aria-label','Mute background sound');clearTimeout(slowT);say('Now playing');startSync()}
+function fail(){clearTimeout(slowT);spk.classList.remove('load');spk.classList.add('err');setTimeout(function(){spk.classList.remove('err')},1300);spkOff();say('Could not play. Tap to retry',3500)}
 spk.addEventListener('click',function(){
+  if(!bgm.paused){bgm.pause();spkOff();say('Not playing');return}
+  if(spk.classList.contains('load')){bgm.pause();spk.classList.remove('load');clearTimeout(slowT);spkOff();say('Not playing');return}
+  spk.classList.add('load');say('Loading sound...',9000);
+  bgm.preload='auto';
+  var p;try{p=bgm.play()}catch(e){fail();return}
   initAudio();
-  if(AC&&AC.state==='suspended')AC.resume();
-  if(bgm.paused){
-    bgm.play().then(function(){
-      spk.classList.add('on');spk.setAttribute('aria-pressed','true');spk.setAttribute('aria-label','Mute background sound');startSync();
-    }).catch(function(){spk.classList.add('err');setTimeout(function(){spk.classList.remove('err')},1300);spkOff()});
-  }else{bgm.pause();spkOff()}
+  clearTimeout(slowT);slowT=setTimeout(function(){if(spk.classList.contains('load'))say('Still loading, slow connection',9000)},6000);
+  if(p&&p.then)p.then(isOn).catch(function(e){if(!(e&&e.name==='AbortError'))fail()});else isOn();
 });
+bgm.addEventListener('error',function(){if(spk.classList.contains('load')||spk.classList.contains('on'))fail()});
 bgm.addEventListener('ended',spkOff);
 </script>
 
