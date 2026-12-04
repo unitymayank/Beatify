@@ -392,13 +392,13 @@ private val PARAM_SIZE_HINT = Regex("""=s\d+""")
  * Rounded up, and one value for every row in the app rather than one per
  * row height, so they share a cache entry instead of each fetching its own.
  */
-const val ROW_ART_PX = 160
+const val ROW_ART_PX = 320
 
 /** Artwork for a shelf card: 166dp wide, so a little under 450px at 3x. */
-const val CARD_ART_PX = 480
+const val CARD_ART_PX = 720
 
 /** Artwork for a page header, drawn near enough full width. */
-const val HEADER_ART_PX = 720
+const val HEADER_ART_PX = 1080
 
 /**
  * Artwork handed to the media session — the lock screen, the notification,
