@@ -188,6 +188,9 @@ fun HomeScreen(
         ) {
             if (title != null) {
                 item { HomeTitle(title, replayYear) }
+                }
+                item(key = "beatify-greeting") { BeatifyGreeting() }
+                if (false) {
             }
             if (!signedIn && onSignIn != null) {
                 item {
@@ -1034,6 +1037,45 @@ internal fun ShelfCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+
+@Composable
+private fun BeatifyGreeting() {
+    val now = androidx.compose.runtime.produceState(java.time.LocalTime.now()) {
+        while (true) {
+            value = java.time.LocalTime.now()
+            kotlinx.coroutines.delay(15_000)
+        }
+    }
+    val t = now.value
+    val hello = when (t.hour) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        in 17..21 -> "Good evening"
+        else -> "Good night"
+    }
+    val clock = "%02d:%02d".format(t.hour, t.minute)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(top = 8.dp, bottom = 16.dp),
+    ) {
+        Text(
+            text = clock,
+            style = MaterialTheme.typography.displayMedium.copy(
+                fontFamily = MaterialTheme.typography.headlineLarge.fontFamily,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = hello,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
