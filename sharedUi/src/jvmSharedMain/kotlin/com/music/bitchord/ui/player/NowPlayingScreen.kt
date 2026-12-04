@@ -4218,7 +4218,7 @@ fun NowPlayingScreen(
                                     Column {
                                         MarqueeText(
                                             text = song.title,
-                                            style = MaterialTheme.typography.titleLarge.copy(
+                                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = MaterialTheme.typography.headlineLarge.fontFamily,
                                                 fontSize = 26.sp,
                                             ),
                                             color = PlayerInk.c,

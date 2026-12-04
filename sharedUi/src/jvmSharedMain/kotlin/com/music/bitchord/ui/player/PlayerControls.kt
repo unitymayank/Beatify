@@ -275,7 +275,7 @@ internal fun PlayerScrubber(
             ) {
                 Text(
                     text = formatTime((shown * durationMs).toLong()),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = MaterialTheme.typography.headlineLarge.fontFamily),
                     color = timeColor,
                 )
                 Text(
@@ -284,7 +284,7 @@ internal fun PlayerScrubber(
                     } else {
                         "-" + formatTime(durationMs - (shown * durationMs).toLong())
                     },
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = MaterialTheme.typography.headlineLarge.fontFamily),
                     color = timeColor,
                 )
             }
