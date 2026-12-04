@@ -1215,19 +1215,11 @@ fun SettingsScreen(
             if (liquidGlass && liquidGlassSupported) {
                 val glassPerformanceTitle = stringResource(R.string.glass_performance)
                 row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {
-                    SettingsSubRow(
-                        title = glassPerformanceTitle,
-                        checked = glassPerformance,
-                        onCheckedChange = AppSettings::setGlassPerformance,
-                    )
+                    SettingsRow(icon = SfIcons.Performance, title = glassPerformanceTitle, subtitle = "Lighter glass for smoother scrolling", trailing = { IosSwitch(checked = glassPerformance, onCheckedChange = AppSettings::setGlassPerformance) }, onClick = { AppSettings.setGlassPerformance(!glassPerformance) })
                 }
                 val progressiveBlurTitle = stringResource(R.string.progressive_blur)
                 row(progressiveBlurTitle, "blur", "status bar", "top", divided = false) {
-                    SettingsSubRow(
-                        title = progressiveBlurTitle,
-                        checked = progressiveBlur,
-                        onCheckedChange = AppSettings::setProgressiveBlur,
-                    )
+                    SettingsRow(icon = SfIcons.BlurOn, title = progressiveBlurTitle, subtitle = "Fade content softly under the status bar", trailing = { IosSwitch(checked = progressiveBlur, onCheckedChange = AppSettings::setProgressiveBlur) }, onClick = { AppSettings.setProgressiveBlur(!progressiveBlur) })
                 }
             }
             // Left out where the player won't honour it: a window too wide for
@@ -2693,7 +2685,7 @@ internal fun SettingsGroup(
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), GroupShape),
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), GroupShape),
     ) {
         content()
     }
