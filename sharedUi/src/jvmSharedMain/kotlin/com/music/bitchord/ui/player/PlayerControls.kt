@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Size
@@ -1179,6 +1180,20 @@ private fun TransportGlyph(
     Box(
         modifier = Modifier
             .size(touchSize)
+            .then(
+                if (playPauseMotion != null) Modifier.drawBehind {
+                    drawCircle(
+                        brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(
+                                androidx.compose.ui.graphics.Color(0x66FF2A2A),
+                                androidx.compose.ui.graphics.Color.Transparent,
+                            ),
+                            radius = this.size.minDimension * 0.95f,
+                        ),
+                        radius = this.size.minDimension * 0.95f,
+                    )
+                } else Modifier,
+            )
             .then(
                 if (skipMotion != null) Modifier.playerSkipPressCircle(
                     motion = skipMotion,
