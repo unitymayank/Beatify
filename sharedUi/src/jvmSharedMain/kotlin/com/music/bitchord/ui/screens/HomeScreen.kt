@@ -328,7 +328,26 @@ private fun RecentShelf(
     isPlaying: Boolean,
 ) {
     Column(Modifier.padding(bottom = 26.dp)) {
-        RecentSectionHeader(title = localizeShelfTitle(shelf.title), subtitle = localizeShelfSubtitle(shelf.subtitle))
+        val recentAll = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        SectionHeader(localizeShelfTitle(shelf.title), localizeShelfSubtitle(shelf.subtitle), onShowAll = { recentAll.value = !recentAll.value })
+        if (!recentAll.value) {
+            val curItem = shelf.items.playingItemMatcher(currentSong)
+            ShelfRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(shelf.items) { item ->
+                    ShelfCard(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongPress = onItemLongPress?.let { { it(item) } },
+                        isCurrent = curItem(item),
+                        isPlaying = curItem(item) && isPlaying,
+                    )
+                }
+            }
+            return@Column
+        }
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         BoxWithConstraints {
             val columnWidth = trackColumnWidth(maxWidth)
@@ -550,9 +569,9 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
         }
         if (onShowAll != null) {
             Text(
-                text = stringResource(Res.string.show_all),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
+                text = stringResource(Res.string.show_all).uppercase() + " +",
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .clickable(onClick = onShowAll)
                     .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
@@ -1072,13 +1091,23 @@ private fun BeatifyGreeting() {
             .padding(horizontal = PAGE_GUTTER)
             .padding(top = 8.dp, bottom = 16.dp),
     ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
+            modifier = Modifier.weight(1f),
             text = clock,
             style = MaterialTheme.typography.displayMedium.copy(
                 fontFamily = MaterialTheme.typography.headlineLarge.fontFamily,
             ),
             color = MaterialTheme.colorScheme.onBackground,
         )
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(androidx.compose.ui.graphics.Color(0xFFBDBDBD))
+                .perforated(5f, 1.7f),
+        )
+        }
         Spacer(Modifier.height(2.dp))
         Text(
             text = java.time.LocalDate.now()
