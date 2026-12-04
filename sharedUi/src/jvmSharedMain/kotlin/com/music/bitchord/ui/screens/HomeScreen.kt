@@ -1077,11 +1077,22 @@ private fun BeatifyGreeting() {
             ),
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
         Text(
-            text = hello,
-            style = MaterialTheme.typography.titleMedium,
+            text = java.time.LocalDate.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("EEE dd MMM"))
+                .uppercase(),
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = hello.uppercase() + ".",
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontFamily = MaterialTheme.typography.headlineLarge.fontFamily,
+                fontSize = 30.sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
         )
     }
 }
