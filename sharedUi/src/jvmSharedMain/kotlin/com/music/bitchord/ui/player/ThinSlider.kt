@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -105,6 +106,33 @@ fun ThinSlider(
      */
     vibrant: Boolean = false,
 ) {
+    val heartReduced = PlayerSettings.reduceAnimation.collectAsState().value
+    val heartT = androidx.compose.animation.core.rememberInfiniteTransition(label = "heart")
+    val heartBeat = heartT.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.keyframes {
+                durationMillis = 1300
+                0f at 0
+                1f at 110
+                0.3f at 230
+                0.85f at 340
+                0f at 560
+                0f at 1300
+            },
+        ),
+        label = "heartBeat",
+    )
+    val heartRipple = heartT.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.LinearEasing),
+        ),
+        label = "heartRipple",
+    )
+    val heartOn = HeartPulse.playing && !heartReduced
     var dragging by remember { mutableStateOf(false) }
     val height by animateDpAsState(
         targetValue = if (dragging) activeHeight else idleHeight,
@@ -250,7 +278,14 @@ fun ThinSlider(
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
 dotRow(activeColor.copy(alpha = alpha), filled.coerceAtMost(size.width))
-                drawCircle(Color(0xFFFF3B30), size.height * 0.62f, androidx.compose.ui.geometry.Offset(filled.coerceIn(size.height * 0.62f, size.width - size.height * 0.62f), size.height / 2f))
+                val hc = androidx.compose.ui.geometry.Offset(filled.coerceIn(size.height * 0.62f, size.width - size.height * 0.62f), size.height / 2f)
+                val hb = if (heartOn) heartBeat.value else 0f
+                if (heartOn) {
+                    val hr = heartRipple.value
+                    drawCircle(Color(0xFFFF3B30).copy(alpha = 0.4f * (1f - hr)), size.height * 0.62f * (1f + 3f * hr), hc, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f))
+                    drawCircle(Color(0xFFFF3B30).copy(alpha = 0.35f * hb), size.height * 0.62f * (1f + 1.2f * hb), hc)
+                }
+                drawCircle(Color(0xFFFF3B30), size.height * 0.62f * (1f + 0.3f * hb), hc)
                 drawRoundRect(
                     color = Color.Transparent,
                     size = Size(

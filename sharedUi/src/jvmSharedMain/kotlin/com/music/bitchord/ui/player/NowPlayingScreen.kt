@@ -2744,6 +2744,7 @@ fun NowPlayingScreen(
                 )
                 val lightPlayer = MaterialTheme.colorScheme.surface.luminance() > 0.5f && fullArtworkBackdropAlpha < 0.5f
                 PlayerInk.c = if (lightPlayer) Color(0xFF111111) else Color.White
+                HeartPulse.playing = isPlaying
                 // One layer for all three, recorded for a shared lyrics card.
                 //
                 // And a source of the player's frost, under the sleeve and the

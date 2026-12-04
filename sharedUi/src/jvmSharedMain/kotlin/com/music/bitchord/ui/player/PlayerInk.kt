@@ -6,3 +6,8 @@ import androidx.compose.ui.graphics.Color
 internal object PlayerInk {
     var c: Color = Color.White
 }
+
+/** Set from the Now Playing screen so the timeline head can pulse only while music plays. */
+internal object HeartPulse {
+    var playing: Boolean = false
+}
