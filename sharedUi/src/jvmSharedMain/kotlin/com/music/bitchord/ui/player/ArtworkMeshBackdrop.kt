@@ -562,9 +562,10 @@ private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
 
 /** The shade over the blurred cover, deepening toward the controls at the foot. */
 private val FullArtworkScrim = Brush.verticalGradient(
-    0f to Color.Black.copy(alpha = 0.34f),
-    0.55f to Color.Black.copy(alpha = 0.6f),
-    1f to Color.Black.copy(alpha = 0.8f),
+    0f to Color.Black.copy(alpha = 0.10f),
+    0.30f to Color.Black.copy(alpha = 0.22f),
+    0.60f to Color.Black.copy(alpha = 0.50f),
+    1f to Color.Black.copy(alpha = 0.86f),
 )
 
 /** Drawn only until an artwork has been read — never a colour anyone chose. */

@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import androidx.compose.ui.graphics.luminance
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -2979,10 +2980,39 @@ private fun BitChordApp(
         if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
     }
 
+    val glowDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Box(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .drawBehind {
+                if (glowDark) {
+                    val w = size.width
+                    val h = size.height
+                    fun blob(cx: Float, cy: Float, r: Float, c: androidx.compose.ui.graphics.Color) {
+                        val o = androidx.compose.ui.geometry.Offset(cx, cy)
+                        drawCircle(
+                            brush = androidx.compose.ui.graphics.Brush.radialGradient(listOf(c, androidx.compose.ui.graphics.Color.Transparent), center = o, radius = r),
+                            radius = r,
+                            center = o,
+                        )
+                    }
+                    blob(w * 0.12f, h * 0.06f, w * 0.95f, androidx.compose.ui.graphics.Color(0xFF9A9A9A).copy(alpha = 0.42f))
+                    blob(w * 1.0f, h * 0.55f, w * 0.85f, androidx.compose.ui.graphics.Color(0xFF8A8A8A).copy(alpha = 0.28f))
+                    blob(w * 0.08f, h * 0.97f, w * 1.0f, androidx.compose.ui.graphics.Color(0xFFC0281E).copy(alpha = 0.50f))
+                    val step = 26.dp.toPx()
+                    val dr = 1.1.dp.toPx()
+                    var y = step / 2
+                    while (y < h) {
+                        var x = step / 2
+                        while (x < w) {
+                            drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f), dr, androidx.compose.ui.geometry.Offset(x, y))
+                            x += step
+                        }
+                        y += step
+                    }
+                }
+            }
             // Nothing of the page under a portrait player that is fully up:
             // that player is its own window, opaque from edge to edge, and
             // this one drawing on behind it — the page, the glass bar and the

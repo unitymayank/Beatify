@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -1109,7 +1111,7 @@ private fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
         val heroShape = RoundedCornerShape(28.dp)
         Row(
-            Modifier.fillMaxWidth().clip(heroShape).background(fill, heroShape).border(1.dp, edge, heroShape)
+            Modifier.fillMaxWidth().clip(heroShape).background(fill, heroShape).border(1.dp, edge, heroShape).topHighlight()
                 .clickable { onClick(hero) }.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1117,14 +1119,34 @@ private fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit)
                 model = hero.thumbnailUrl.artworkAt(CARD_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)).background(ink.copy(alpha = 0.1f)),
+                modifier = Modifier.size(112.dp).clip(RoundedCornerShape(18.dp)).background(ink.copy(alpha = 0.1f)).perforated(),
             )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text("CONTINUE LISTENING", fontFamily = dot, fontSize = 11.sp, letterSpacing = 1.5.sp, color = ink.copy(alpha = 0.7f), maxLines = 1)
+                Text("\u25CF CONTINUE LISTENING", fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp, letterSpacing = 1.5.sp, color = Color(0xFFFF3B30), maxLines = 1)
                 Spacer(Modifier.height(8.dp))
                 Text(hero.title, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(hero.subtitle, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                repeat(10) { i ->
+                    val c = if (i < 5) ink else if (i == 5) Color(0xFFFF3B30) else ink.copy(alpha = 0.3f)
+                    val d = if (i == 5) 9.dp else 6.dp
+                    Box(Modifier.padding(end = 5.dp).size(d).background(c, androidx.compose.foundation.shape.CircleShape))
+                }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.size(44.dp).background(ink, androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
+                        val path = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(size.width * 0.1f, 0f); lineTo(size.width, size.height / 2); lineTo(size.width * 0.1f, size.height); close()
+                        }
+                        drawPath(path, Color.Black)
+                    }
+                }
+            }
             }
         }
         if (pills.isNotEmpty()) {
@@ -1134,7 +1156,7 @@ private fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit)
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { it2 ->
                         Row(
-                            Modifier.weight(1f).height(56.dp).clip(pillShape).background(fill, pillShape).border(1.dp, edge, pillShape)
+                            Modifier.weight(1f).height(56.dp).clip(pillShape).background(fill, pillShape).border(1.dp, edge, pillShape).topHighlight()
                                 .clickable { onClick(it2) },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1142,9 +1164,9 @@ private fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit)
                                 model = it2.thumbnailUrl.artworkAt(ROW_ART_PX),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(56.dp).clip(pillShape).background(ink.copy(alpha = 0.1f)),
+                                modifier = Modifier.size(56.dp).clip(pillShape).background(ink.copy(alpha = 0.1f)).perforated(2.6f, 0.9f),
                             )
-                            Text(it2.title, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
+                            Text(it2.title.uppercase(), style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -1152,4 +1174,31 @@ private fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit)
             }
         }
     }
+}
+
+
+/** Dot-matrix perforation over art: a grid of dark holes, like the mockup tiles. */
+private fun Modifier.perforated(spacingDp: Float = 5f, radiusDp: Float = 1.7f): Modifier = this.drawWithContent {
+    drawContent()
+    val step = spacingDp.dp.toPx()
+    val r = radiusDp.dp.toPx()
+    var y = step / 2
+    while (y < size.height) {
+        var x = step / 2
+        while (x < size.width) {
+            drawCircle(Color.Black.copy(alpha = 0.82f), r, androidx.compose.ui.geometry.Offset(x, y))
+            x += step
+        }
+        y += step
+    }
+}
+
+/** Soft light edge along the top of a glass surface. */
+private fun Modifier.topHighlight(): Modifier = this.drawBehind {
+    drawLine(
+        color = Color.White.copy(alpha = 0.38f),
+        start = androidx.compose.ui.geometry.Offset(size.width * 0.18f, 1.dp.toPx()),
+        end = androidx.compose.ui.geometry.Offset(size.width * 0.82f, 1.dp.toPx()),
+        strokeWidth = 1.5.dp.toPx(),
+    )
 }
