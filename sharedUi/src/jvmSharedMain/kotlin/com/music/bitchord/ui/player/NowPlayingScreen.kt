@@ -362,7 +362,7 @@ private fun PlayerMeshBackdrop(
         ArtworkMeshBackdrop(
             mesh = mesh,
             seam = { seam.value },
-            modifier = modifier.graphicsLayer { this.alpha = alpha() },
+            modifier = modifier.graphicsLayer { this.alpha = alpha() }.androidx_scrim(),
             mix = mix,
             currentIsOutgoing = entry == mix?.outgoing,
             directSelection = ambient.direct,
@@ -4765,3 +4765,5 @@ private suspend fun AwaitPointerEventScope.dragQueueIn(
     onHold(false)
     onSettle(open)
 }
+
+private fun Modifier.androidx_scrim(): Modifier = this.then(Modifier.drawWithContent { drawContent(); drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xB3000000), androidx.compose.ui.graphics.Color(0xEB000000)))) })
