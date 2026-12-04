@@ -74,5 +74,6 @@ fun UpdateSuccessGate() {
     val code = remember { runCatching { PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0)) }.getOrDefault(0L) }
     var show by remember { mutableStateOf(prefs.contains("seen") && prefs.getLong("seen", 0L) < code) }
     LaunchedEffect(Unit) { if (!prefs.contains("seen")) prefs.edit().putLong("seen", code).apply() }
+LaunchedEffect(Unit) { com.music.bitchord.ui.player.BeatifyFlags.fullArt = prefs.getBoolean("fullart", true) }
     if (show) WhatsNewDialog { prefs.edit().putLong("seen", code).apply(); show = false }
 }
