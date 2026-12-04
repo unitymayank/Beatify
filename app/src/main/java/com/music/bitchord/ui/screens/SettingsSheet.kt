@@ -1960,7 +1960,7 @@ fun SettingsScreen(
                 append("\nBased on an open-source project (GPLv3)")
                 append("\n\nMADE WITH LOVE by ")
                 withLink(LinkAnnotation.Url("https://github.com/unitymayank", linkStyles)) {
-                    append("MAYANK")
+                    append("MAYANK ANURAGI")
                 }
             },
             style = MaterialTheme.typography.labelSmall,
