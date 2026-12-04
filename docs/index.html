@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beatify: music, shown as a machine</title>
+<meta name="description" content="Beatify is a Nothing-inspired Android music player. Pure black canvas, dot-matrix visuals, frosted glass, one red signal.">
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ===== TOKENS: colour, radii, motion (8px grid on a 4px base) ===== */
+:root{
+  --bg:#000; --fg:#fff; --fg2:rgba(255,255,255,.60);
+  --red:#FF2D2D;
+  --glass:rgba(255,255,255,.08); --line:rgba(255,255,255,.18);
+  --r-hero:28px; --r-card:20px; --r-ctl:12px; --r-pill:9999px;
+  --ease:cubic-bezier(.2,0,0,1); --t:220ms;
+  --display:"Space Grotesk",system-ui,sans-serif;
+  --body:"Instrument Sans",system-ui,sans-serif;
+  --mono:"Space Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--body); font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  /* faint dot-matrix grid: 4px dots at 16px intervals */
+  background-image:radial-gradient(circle,rgba(255,255,255,.06) 2px,transparent 2.5px);
+  background-size:16px 16px; background-position:6px 6px;
+}
+a{color:inherit}
+:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:6px}
+.skip{position:absolute;left:-999px;top:8px;background:#fff;color:#000;padding:8px 16px;border-radius:var(--r-pill);z-index:100}
+.skip:focus{left:8px}
+.wrap{width:min(1152px,100% - 48px);margin-inline:auto}
+section{padding:96px 0;position:relative}
+
+/* ===== SHARED: glass, labels, buttons ===== */
+.glass{
+  background:var(--glass); border:1px solid var(--line);
+  -webkit-backdrop-filter:blur(24px) saturate(120%); backdrop-filter:blur(24px) saturate(120%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25); /* top-edge highlight, no drop shadow */
+}
+.label{font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--fg2)}
+.led{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:8px;vertical-align:middle;animation:blink 1.6s steps(2,jump-none) infinite}
+@keyframes blink{50%{opacity:.25}}
+h1,h2,h3{font-family:var(--display);font-weight:500;line-height:1.05;letter-spacing:-.02em}
+h2{font-size:clamp(32px,5vw,56px);margin:16px 0 16px}
+.lead{color:var(--fg2);max-width:56ch}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 24px;border-radius:var(--r-pill);
+  font:500 15px var(--display);text-decoration:none;border:1px solid transparent;cursor:pointer;
+  transition:transform var(--t) var(--ease),background var(--t) var(--ease),color var(--t) var(--ease),border-color var(--t) var(--ease);
+}
+.btn:hover{transform:translateY(-2px)}
+.btn-white{background:#fff;color:#000}
+.btn-white:hover{background:#e8e8e8}
+.btn-ghost{border-color:var(--line);background:rgba(255,255,255,.04);color:#fff}
+.btn-ghost:hover{border-color:#fff}
+.btn-sm{min-height:40px;padding:0 20px;font-size:14px}
+
+/* ===== 1. NAV ===== */
+nav{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(1152px,100% - 24px);z-index:50;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 8px 8px 24px;border-radius:var(--r-pill);
+  -webkit-backdrop-filter:blur(40px) saturate(120%);backdrop-filter:blur(40px) saturate(120%);}
+.wordmark{font:700 16px var(--display);letter-spacing:3px;text-decoration:none}
+.wordmark i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-left:4px}
+.links{display:flex;gap:24px;list-style:none}
+.links a{font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;text-decoration:none;color:var(--fg2);transition:color var(--t) var(--ease)}
+.links a:hover{color:#fff}
+@media(max-width:760px){.links{display:none}nav{padding-left:20px}}
+
+/* ===== 2. HERO ===== */
+.hero{min-height:100svh;display:flex;align-items:center;padding:128px 0 80px;overflow:hidden}
+.hero-art{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.hero-art canvas{width:min(720px,140vw);aspect-ratio:1;opacity:.55;animation:drift 18s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(-4%,-2%) rotate(-3deg)}to{transform:translate(4%,3%) rotate(3deg)}}
+.hero-inner{position:relative;z-index:2}
+.hero h1{font-size:clamp(48px,11vw,128px);font-weight:700;max-width:11ch;margin:24px 0}
+.hero h1 em{font-style:normal;color:var(--fg2)}
+.hero .sub{font-size:clamp(17px,2vw,20px);color:var(--fg2);max-width:46ch;margin-bottom:40px}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px}
+.hero-card{margin-top:56px;display:flex;align-items:center;gap:20px;padding:20px 24px;border-radius:var(--r-hero);max-width:520px}
+#eq{width:96px;height:96px;flex:none;border-radius:12px}
+.hero-card .meta{flex:1;min-width:0}
+.hero-card .t{font:500 20px var(--display);margin:4px 0}
+
+/* ===== 3. FEATURES ===== */
+.grid{display:grid;gap:16px;margin-top:48px;grid-template-columns:1fr}
+@media(min-width:700px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:1000px){.grid{grid-template-columns:repeat(3,1fr)}}
+.card{padding:24px;border-radius:var(--r-card);transition:border-color var(--t) var(--ease),transform var(--t) var(--ease)}
+.card:hover{border-color:rgba(255,255,255,.5);transform:translateY(-4px)}
+.card h3{font-size:24px;margin:16px 0 8px;letter-spacing:-.01em}
+.card p{color:var(--fg2);font-size:15px}
+.viz{height:64px;display:flex;align-items:center}
+.scrub{display:grid;grid-template-columns:repeat(24,1fr);gap:4px;width:100%}
+.scrub b{aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.25)}
+.scrub b.on{background:#fff}.scrub b.head{background:var(--red)}
+.mini-eq{display:flex;gap:4px;align-items:flex-end;height:48px}
+.mini-eq b{width:6px;background:#fff;border-radius:2px;animation:bar 1.2s steps(6,jump-none) infinite alternate}
+@keyframes bar{from{height:6px}to{height:48px}}
+.art-mini{width:64px;height:64px;border-radius:12px}
+.pill-row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;padding:6px 12px;border-radius:var(--r-pill);border:1px solid var(--line)}
+.chip.on{background:#fff;color:#000;border-color:#fff}
+
+/* ===== 4. DESIGN SHOWCASE ===== */
+.show{display:grid;gap:16px;margin-top:48px;grid-template-columns:1fr}
+@media(min-width:900px){.show{grid-template-columns:repeat(3,1fr)}}
+.panel{padding:24px;border-radius:var(--r-card)}
+.swatches{display:flex;gap:8px;margin:16px 0}
+.sw{flex:1;height:96px;border-radius:var(--r-ctl);border:1px solid var(--line);cursor:pointer;display:flex;align-items:flex-end;padding:8px;font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;transition:transform var(--t) var(--ease);background:none;color:#fff;text-align:left}
+.sw:hover,.sw[aria-pressed=true]{transform:translateY(-4px);border-color:#fff}
+.sw.k{background:#000}.sw.w{background:#fff;color:#000}.sw.r{background:var(--red);color:#000;font-weight:700}
+.readout{font-family:var(--mono);font-size:12px;letter-spacing:1px;text-transform:uppercase;min-height:20px}
+.type-sample{font-size:44px;line-height:1.1;margin:8px 0}
+.tabs{display:flex;gap:8px;margin:16px 0}
+.tab{font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;padding:8px 14px;border-radius:var(--r-pill);border:1px solid var(--line);background:none;color:var(--fg2);cursor:pointer;transition:all var(--t) var(--ease)}
+.tab[aria-selected=true]{background:#fff;color:#000;border-color:#fff}
+.recipe-demo{height:160px;border-radius:var(--r-card);position:relative;overflow:hidden;display:grid;place-items:center;
+  background:repeating-linear-gradient(45deg,#fff 0 16px,#222 16px 32px)}
+.recipe-demo .g{width:70%;height:96px;border-radius:var(--r-card);display:grid;place-items:center;transition:all var(--t) var(--ease)}
+.range{display:flex;align-items:center;gap:12px;margin-top:16px}
+.range input{flex:1;accent-color:#fff;min-height:24px}
+code{font-family:var(--mono);font-size:12px;color:var(--fg2);display:block;margin-top:12px;line-height:1.7}
+
+/* ===== 5. SCREENS: phones recreated in HTML/CSS ===== */
+.phones{display:flex;gap:24px;justify-content:center;flex-wrap:wrap;margin-top:56px}
+.phone{width:260px;aspect-ratio:9/19;border-radius:36px;border:1px solid var(--line);padding:8px;background:#000;position:relative}
+.phone:nth-child(2){transform:translateY(-24px)}
+@media(max-width:860px){.phone:nth-child(2){transform:none}}
+.scr{height:100%;border-radius:28px;overflow:hidden;padding:20px 16px;display:flex;flex-direction:column;gap:12px;background:#000;
+  background-image:radial-gradient(circle,rgba(255,255,255,.08) 1.5px,transparent 2px);background-size:12px 12px}
+.status{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;letter-spacing:1px;color:var(--fg2)}
+.scr h4{font:500 22px var(--display)}
+.row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:var(--r-ctl);font-size:12px}
+.row .art{width:36px;height:36px;border-radius:8px;flex:none}
+.row small{display:block;color:var(--fg2);font-size:10px}
+.mixes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mix{padding:10px;border-radius:var(--r-ctl);font-size:12px;aspect-ratio:1;display:flex;flex-direction:column;justify-content:space-between}
+.np-art{width:100%;aspect-ratio:1;border-radius:20px}
+.np-title{font:500 18px var(--display)}
+.np-scrub{display:grid;grid-template-columns:repeat(24,1fr);gap:2px}
+.np-scrub b{aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.25)}
+.np-scrub b.on{background:#fff}.np-scrub b.head{background:var(--red)}
+.ctrls{display:flex;justify-content:center;align-items:center;gap:20px}
+.ctrls span{width:32px;height:32px;display:grid;place-items:center;font-size:14px}
+.ctrls .play{width:48px;height:48px;border-radius:50%;background:#fff;color:#000}
+.set{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:var(--r-ctl);font-size:12px}
+.tog{width:36px;height:20px;border-radius:10px;border:1px solid var(--line);position:relative}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.tog.on{background:var(--red);border-color:var(--red)}.tog.on::after{left:18px;background:#000}
+.cap{text-align:center;margin-top:16px}
+
+/* ===== 6. DOWNLOAD CTA ===== */
+.dl{text-align:center;padding:128px 0}
+.dl h2{font-size:clamp(40px,8vw,96px);max-width:12ch;margin:24px auto}
+.dl .lead{margin:0 auto 40px}
+.dl .cta-row{justify-content:center}
+.dl .btn-white{min-height:64px;padding:0 48px;font-size:18px}
+.dl .micro{margin-top:32px}
+.dots-row{display:flex;gap:8px;justify-content:center;margin-bottom:8px}
+.dots-row b{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3)}
+.dots-row b.r{background:var(--red)}
+
+/* ===== 7. FOOTER ===== */
+footer{border-top:1px solid var(--line);padding:32px 0 48px}
+.foot{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-between;align-items:center}
+footer a{text-decoration:underline;text-underline-offset:4px;color:#fff}
+footer a:hover{color:var(--fg2)}
+
+/* ===== KILNWAVE BLEND: intro, shader hero, hairlines, spectrum, stats, FAQ ===== */
+.intro{position:fixed;inset:0;z-index:200;background:#000;display:grid;place-items:center;transition:opacity 500ms var(--ease),visibility 0s 500ms}
+.intro span{font:500 clamp(28px,6vw,56px) var(--display);letter-spacing:-.02em;opacity:0;transform:translateY(8px);animation:introIn 1.9s var(--ease) forwards}
+@keyframes introIn{0%{opacity:0;transform:translateY(8px)}30%{opacity:1;transform:none}70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-16px)}}
+.intro.gone{opacity:0;visibility:hidden}
+body.lock{overflow:hidden}
+#sh{position:absolute;inset:0;width:100%;height:100%}
+.veil{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.55) 55%,#000 100%)}
+.hero-art canvas#art{position:absolute;opacity:.22}
+.meta-row{display:flex;gap:24px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:8px}
+.hero h1 .ch{display:inline-block;opacity:0;transform:translateY(60%);transition:opacity 600ms var(--ease),transform 600ms var(--ease);transition-delay:calc(var(--i)*42ms)}
+.ready .hero h1 .ch{opacity:1;transform:none}
+.eyebrow{display:flex;align-items:center;gap:16px}
+.eyebrow::after{content:"";flex:1;height:1px;background:var(--line)}
+section.band{border-top:1px solid var(--line)}
+.split{display:grid;gap:16px 48px;grid-template-columns:1fr;align-items:end}
+@media(min-width:900px){.split{grid-template-columns:1fr 1fr}}
+.split h2{margin:16px 0 0}.split .lead{margin:0}
+.spec{margin-top:48px;padding:24px;border-radius:var(--r-hero);position:relative}
+#spec{width:100%;height:220px;display:block}
+.spec-bar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:16px}
+.spec-bar b{color:var(--red);font-weight:400;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);margin-top:48px;border-top:1px solid var(--line)}
+@media(min-width:900px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{padding:24px 16px 24px 0;border-bottom:1px solid var(--line)}
+.stat strong{display:block;font:500 clamp(40px,6vw,72px) var(--display);font-variant-numeric:tabular-nums;line-height:1;margin-bottom:8px;letter-spacing:-.03em}
+.stat strong i{font-style:normal;color:var(--red)}
+details{border-bottom:1px solid var(--line);padding:20px 0}
+summary{list-style:none;cursor:pointer;font:500 22px var(--display);display:flex;justify-content:space-between;gap:16px;min-height:32px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--mono);transition:transform var(--t) var(--ease)}
+details[open] summary::after{content:"\2212"}
+details p{color:var(--fg2);margin-top:12px;max-width:60ch}
+.faq{margin-top:48px;border-top:1px solid var(--line)}
+.wave{width:100%;height:64px;display:block}
+
+/* ===== REVEAL + REDUCED MOTION ===== */
+.rv{opacity:0;transform:translateY(24px);transition:opacity 500ms var(--ease),transform 500ms var(--ease)}
+.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .rv{opacity:1;transform:none}
+  .intro{display:none}
+  .hero h1 .ch{opacity:1;transform:none}
+}
+.dl .eyebrow{justify-content:center}.dl .eyebrow::after{display:none}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<!-- Intro stage (from Kilnwave): one lowercase line, then clears. Removed under reduced motion. -->
+<div class="intro" id="intro" aria-hidden="true"><span>beatify</span></div>
+
+<!-- 1. NAV -->
+<nav class="glass" aria-label="Primary">
+  <a class="wordmark" href="#top">BEATIFY<i aria-hidden="true"></i></a>
+  <ul class="links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#design">Design</a></li>
+    <li><a href="#screens">Screens</a></li>
+    <li><a href="https://github.com/unitymayank/Beatify">Repo</a></li>
+  </ul>
+  <a class="btn btn-white btn-sm" href="https://github.com/unitymayank/Beatify">Download</a>
+</nav>
+
+<main id="main">
+<!-- 2. HERO -->
+<section class="hero" id="top">
+  <div class="hero-art" aria-hidden="true"><canvas id="sh"></canvas><canvas id="art" width="480" height="480"></canvas><div class="veil"></div></div>
+  <div class="wrap hero-inner">
+    <div class="meta-row label"><span><span class="led" aria-hidden="true"></span>NOW PLAYING</span><span>ANDROID</span><span>OPEN SOURCE</span><span style="font-variant-numeric:tabular-nums">V1.0</span></div>
+    <h1 id="h1">Music, shown as a <em>machine.</em></h1>
+    <p class="sub">A pure black music player. Dots, bars and LEDs show what is really playing. One red signal. Nothing else.</p>
+    <div class="cta-row">
+      <a class="btn btn-white" href="https://github.com/unitymayank/Beatify">Download the app</a>
+      <a class="btn btn-ghost" href="https://github.com/unitymayank/Beatify">View on GitHub</a>
+    </div>
+    <div class="glass hero-card">
+      <canvas id="eq" width="96" height="96" role="img" aria-label="Animated 8 by 8 dot equalizer"></canvas>
+      <div class="meta">
+        <span class="label">DAILY MIX 01</span>
+        <div class="t">Signal Drift</div>
+        <span class="label" style="font-variant-numeric:tabular-nums"><span id="tm">01:24</span> / 03:48</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. FEATURES -->
+<section id="features">
+  <div class="wrap">
+    <span class="label eyebrow">01 / FEATURES</span>
+    <h2 class="rv">Every part is a readout.</h2>
+    <p class="lead rv">No filler widgets. Each element shows something the player is actually doing.</p>
+    <div class="grid">
+      <article class="card glass rv">
+        <div class="viz"><canvas class="art-mini" width="64" height="64" data-seed="3" aria-hidden="true"></canvas></div>
+        <span class="label">PIXEL MODE</span><h3>Pixel album art</h3>
+        <p>Cover art is rebuilt as a dot matrix that follows the beat.</p>
+      </article>
+      <article class="card glass rv">
+        <div class="viz"><div class="scrub" id="scrubF" aria-hidden="true"></div></div>
+        <span class="label">SCRUBBER / 48 DOTS</span><h3>48-dot scrubber</h3>
+        <p>Drag the red playhead dot to seek. Each dot is 1/48 of the track.</p>
+      </article>
+      <article class="card glass rv">
+        <div class="viz"><div class="mini-eq" aria-hidden="true"></div></div>
+        <span class="label">EQUALIZER / 8x8</span><h3>Dot-matrix equalizer</h3>
+        <p>Eight bands, eight levels. Tune the sound on a grid you can read.</p>
+      </article>
+      <article class="card glass rv">
+        <div class="viz"><div class="pill-row"><span class="chip on"><span class="led" aria-hidden="true" style="margin-right:6px;width:6px;height:6px;background:#000"></span>OFFLINE</span><span class="chip">DOWNLOADS ONLY</span></div></div>
+        <span class="label">OFFLINE</span><h3>Offline downloads</h3>
+        <p>Keep your library on the device. One switch hides everything else.</p>
+      </article>
+      <article class="card glass rv">
+        <div class="viz"><div class="scrub" style="grid-template-columns:repeat(12,1fr)" aria-hidden="true"><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b></div></div>
+        <span class="label">GAPLESS / 0 MS</span><h3>Gapless playback</h3>
+        <p>Live albums and mixes run track to track with no silence between.</p>
+      </article>
+      <article class="card glass rv">
+        <div class="viz"><div class="pill-row"><span class="chip on">DARK</span><span class="chip">LIGHT</span></div></div>
+        <span class="label">THEMES</span><h3>Dark and light</h3>
+        <p>OLED black by default. A clean light theme when the sun is out.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 3b. SPECTRUM FIELD (Kilnwave blend): 72 bars, one contiguous band drawn in red inside a marker box -->
+<section class="band" id="spectrum">
+  <div class="wrap">
+    <span class="label eyebrow">02 / EQUALIZER</span>
+    <div class="split"><h2 class="rv">Move one band. Leave the rest.</h2><p class="lead rv">Drag across the field to pick a band. The red bars are the ones you are shaping, with the frequency shown live.</p></div>
+    <div class="spec glass rv">
+      <canvas id="spec" role="img" aria-label="Spectrum with 72 bars and a draggable highlighted band"></canvas>
+      <div class="spec-bar label"><span>BAND <b id="hz">1.2 KHZ</b></span><span>72 BARS / 20 HZ - 20 KHZ</span><button class="tab" id="bandL" aria-label="Move band down">&larr;</button><button class="tab" id="bandR" aria-label="Move band up">&rarr;</button></div>
+    </div>
+    <div class="stats">
+      <div class="stat rv"><strong><i>4</i>8</strong><span class="label">DOTS IN THE SCRUBBER</span></div>
+      <div class="stat rv"><strong><i>8</i>x8</strong><span class="label">DOT EQUALIZER GRID</span></div>
+      <div class="stat rv"><strong><i>0</i> ms</strong><span class="label">GAP BETWEEN TRACKS</span></div>
+      <div class="stat rv"><strong><i>1</i></strong><span class="label">ACCENT COLOUR</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. DESIGN SHOWCASE -->
+<section id="design" class="band">
+  <div class="wrap">
+    <span class="label eyebrow">03 / DESIGN SYSTEM</span>
+    <h2 class="rv">Three colours. Three typefaces. One recipe.</h2>
+    <p class="lead rv">The design is part of the product. Poke at it.</p>
+    <div class="show">
+      <div class="panel glass rv">
+        <span class="label">PALETTE</span>
+        <div class="swatches">
+          <button class="sw k" aria-pressed="false" data-v="BLACK #000000 / CANVAS">Black</button>
+          <button class="sw w" aria-pressed="false" data-v="WHITE #FFFFFF / TEXT">White</button>
+          <button class="sw r" aria-pressed="false" data-v="SIGNAL RED #FF2D2D / PLAYBACK ONLY">Red</button>
+        </div>
+        <div class="readout" id="sw-out" aria-live="polite">TAP A SWATCH</div>
+        <code>Red is only for active states, key CTAs and live indicators.</code>
+      </div>
+      <div class="panel glass rv">
+        <span class="label">TYPE</span>
+        <div class="tabs" role="tablist" aria-label="Typefaces">
+          <button class="tab" role="tab" aria-selected="true" data-f="display">Grotesk</button>
+          <button class="tab" role="tab" aria-selected="false" data-f="body">Instrument</button>
+          <button class="tab" role="tab" aria-selected="false" data-f="mono">Mono</button>
+        </div>
+        <div class="type-sample" id="ts" style="font-family:var(--display)">Aa 0123</div>
+        <div class="readout" id="ts-out">SPACE GROTESK / DISPLAY AND HEADINGS</div>
+      </div>
+      <div class="panel glass rv">
+        <span class="label">FROSTED GLASS</span>
+        <div class="recipe-demo"><div class="g" id="gdemo" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(24px) saturate(120%);backdrop-filter:blur(24px) saturate(120%);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)"><span class="label" style="color:#fff;mix-blend-mode:difference">BLUR <span id="bv">24</span>PX</span></div></div>
+        <div class="range"><label class="label" for="blur">BLUR</label><input id="blur" type="range" min="0" max="40" value="24"></div>
+        <code>fill 8% white<br>border 1px 18% white<br>blur 24px / 40px nav<br>saturate 120%<br>no drop shadows</code>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. SCREENS -->
+<section id="screens" class="band">
+  <div class="wrap">
+    <span class="label eyebrow">04 / SCREENS</span>
+    <h2 class="rv">Home. Now playing. Settings.</h2>
+    <div class="phones">
+      <!-- Home -->
+      <div class="phone rv"><div class="scr" role="img" aria-label="Home screen: daily mix cards and recent tracks">
+        <div class="status"><span>09:41</span><span>5G 87%</span></div>
+        <span class="label">GOOD MORNING</span><h4>Home</h4>
+        <div class="mixes">
+          <div class="mix glass"><span class="label" style="font-size:9px">DAILY MIX</span><b>Mix 01</b></div>
+          <div class="mix glass"><span class="label" style="font-size:9px"><span class="led" style="width:5px;height:5px;margin-right:4px"></span>LIVE</span><b>Radio</b></div>
+        </div>
+        <span class="label">RECENT</span>
+        <div class="row glass"><canvas class="art" width="36" height="36" data-seed="1"></canvas><div>Signal Drift<small>NIGHT UNIT</small></div></div>
+        <div class="row glass"><canvas class="art" width="36" height="36" data-seed="2"></canvas><div>Grid Lines<small>OFF AXIS</small></div></div>
+        <div class="row glass"><canvas class="art" width="36" height="36" data-seed="5"></canvas><div>Low Orbit<small>PIXEL CLUB</small></div></div>
+      </div></div>
+      <!-- Now Playing -->
+      <div class="phone rv"><div class="scr" role="img" aria-label="Now playing screen with pixel album art, 48-dot scrubber and controls">
+        <div class="status"><span>09:41</span><span>5G 87%</span></div>
+        <span class="label"><span class="led" style="width:6px;height:6px;margin-right:6px"></span>NOW PLAYING</span>
+        <canvas class="np-art" width="200" height="200" data-seed="7"></canvas>
+        <div><div class="np-title">Signal Drift</div><span class="label">NIGHT UNIT</span></div>
+        <div class="np-scrub" id="npScrub"></div>
+        <div class="status" style="font-variant-numeric:tabular-nums"><span>01:24</span><span>03:48</span></div>
+        <div class="ctrls"><span>&#9198;</span><span class="play">&#9654;</span><span>&#9197;</span></div>
+      </div></div>
+      <!-- Settings -->
+      <div class="phone rv"><div class="scr" role="img" aria-label="Settings screen with toggles">
+        <div class="status"><span>09:41</span><span>5G 87%</span></div>
+        <span class="label">PREFERENCES</span><h4>Settings</h4>
+        <div class="set glass"><span>Pixel mode<small style="display:block;color:var(--fg2);font-size:10px">DOT ALBUM ART</small></span><span class="tog on"></span></div>
+        <div class="set glass"><span>Gapless<small style="display:block;color:var(--fg2);font-size:10px">0 MS GAP</small></span><span class="tog on"></span></div>
+        <div class="set glass"><span>Offline only<small style="display:block;color:var(--fg2);font-size:10px">DOWNLOADS ONLY</small></span><span class="tog"></span></div>
+        <div class="set glass"><span>Theme</span><span class="chip on">DARK</span></div>
+        <div class="set glass"><span>Equalizer</span><span class="label">8 BANDS</span></div>
+      </div></div>
+    </div>
+    <p class="label cap">RECREATED IN HTML AND CSS FROM THE APP DESIGN SYSTEM</p>
+  </div>
+</section>
+
+<!-- 5b. FAQ (Kilnwave blend): borderless, plus turns to minus -->
+<section class="band" id="faq">
+  <div class="wrap">
+    <span class="label eyebrow">05 / FAQ</span>
+    <div class="split"><h2 class="rv">Short answers.</h2></div>
+    <div class="faq">
+      <details><summary>Is Beatify free?</summary><p>Yes. The source is open on GitHub and the app has no ads.</p></details>
+      <details><summary>Which platforms does it run on?</summary><p>Android. The build and source are in the GitHub repository.</p></details>
+      <details><summary>Can I use it offline?</summary><p>Yes. Download tracks, then switch to Offline, downloads only.</p></details>
+      <details><summary>Why is red used so rarely?</summary><p>Red is a signal. It only marks what is playing, what is live and what you can press first.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- 6. DOWNLOAD -->
+<section class="dl band" id="download">
+  <div class="wrap">
+    <div class="dots-row" aria-hidden="true"><b></b><b></b><b></b><b class="r"></b><b></b><b></b><b></b></div>
+    <span class="label eyebrow">06 / GET BEATIFY</span>
+    <h2 class="rv">Press play on the machine.</h2>
+    <p class="lead rv">Free and open source. Grab the Android build from GitHub.</p>
+    <div class="cta-row rv"><a class="btn btn-white" href="https://github.com/unitymayank/Beatify">Download the app</a><a class="btn btn-ghost" href="https://github.com/unitymayank/Beatify">View the repository</a></div>
+    <p class="label micro">ANDROID / OPEN SOURCE / NO ADS</p>
+  </div>
+</section>
+</main>
+
+<!-- 7. FOOTER -->
+<footer>
+  <div class="wrap foot label">
+    <span>MADE WITH LOVE by <a href="https://github.com/unitymayank">MAYANK ANURAGI</a></span>
+    <span><a href="https://github.com/unitymayank/Beatify">REPO: github.com/unitymayank/Beatify</a></span>
+    <span>BEATIFY / <span style="font-variant-numeric:tabular-nums">2026</span></span>
+  </div>
+</footer>
+
+<script>
+/* ===== Pixel art generator: seeded dot-matrix "album art" ===== */
+function rng(s){return function(){s=(s*1664525+1013904223)%4294967296;return s/4294967296}}
+function pixelArt(c,seed,t){
+  var x=c.getContext('2d'),n=16,w=c.width,cell=w/n,r=rng(seed*977+3);
+  x.clearRect(0,0,w,w);
+  for(var j=0;j<n;j++)for(var i=0;i<n;i++){
+    var d=Math.hypot(i-7.5,j-7.5),v=(Math.sin(d*(.6+seed*.08)-(t||0)*1.5)+1)/2*(.5+r()*.5);
+    x.fillStyle='rgba(255,255,255,'+(v*v*.95+.04)+')';
+    x.beginPath();x.arc((i+.5)*cell,(j+.5)*cell,cell*.32,0,6.283);x.fill();
+  }
+}
+var reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+var arts=[].slice.call(document.querySelectorAll('canvas[data-seed],canvas.art'));
+arts.forEach(function(c){pixelArt(c,+c.dataset.seed||1,0)});
+var hero=document.getElementById('art');pixelArt(hero,4,0);
+
+/* ===== Hero: 8x8 dot equalizer, stepped ticker animation ===== */
+var eq=document.getElementById('eq'),ex=eq.getContext('2d'),lv=[3,5,2,6,4,7,3,5];
+function drawEq(){
+  ex.clearRect(0,0,96,96);
+  for(var c=0;c<8;c++)for(var r=0;r<8;r++){
+    var on=(7-r)<lv[c],peak=(7-r)===lv[c]-1;
+    ex.fillStyle=on?(peak?'#FF2D2D':'#fff'):'rgba(255,255,255,.18)';
+    ex.beginPath();ex.arc(c*12+6,r*12+6,3.6,0,6.283);ex.fill();
+  }
+}
+drawEq();
+if(!reduce){
+  setInterval(function(){lv=lv.map(function(v){return Math.max(1,Math.min(8,v+Math.round((Math.random()-.5)*5)))});drawEq()},180);
+  var t0=0;setInterval(function(){t0+=.4;pixelArt(hero,4,t0)},200);
+}
+/* Elapsed-time readout (tabular) */
+var sec=84,tm=document.getElementById('tm');
+if(!reduce)setInterval(function(){sec=(sec+1)%228;tm.textContent=('0'+Math.floor(sec/60)).slice(-2)+':'+('0'+sec%60).slice(-2)},1000);
+
+/* ===== Feature cards: scrubber, mini equalizer ===== */
+function buildScrub(el,n,pos,interactive){
+  el.innerHTML='';
+  for(var i=0;i<n;i++){var b=document.createElement('b');b.className=i<pos?'on':i===pos?'head':'';el.appendChild(b)}
+}
+var sf=document.getElementById('scrubF');
+buildScrub(sf,24,9);
+sf.parentNode.style.cursor='pointer';
+sf.addEventListener('click',function(e){
+  var r=sf.getBoundingClientRect();buildScrub(sf,24,Math.max(0,Math.min(23,Math.floor((e.clientX-r.left)/r.width*24))));
+});
+buildScrub(document.getElementById('npScrub'),48,20);
+var me=document.querySelector('.mini-eq');
+for(var i=0;i<10;i++){var b=document.createElement('b');b.style.animationDelay=(-i*.37)+'s';b.style.animationDuration=(.8+i%4*.3)+'s';me.appendChild(b)}
+
+/* ===== Design showcase ===== */
+document.querySelectorAll('.sw').forEach(function(s){
+  s.addEventListener('click',function(){
+    document.querySelectorAll('.sw').forEach(function(o){o.setAttribute('aria-pressed','false')});
+    s.setAttribute('aria-pressed','true');
+    document.getElementById('sw-out').textContent=s.dataset.v;
+  });
+});
+var fonts={display:['var(--display)','SPACE GROTESK / DISPLAY AND HEADINGS'],body:['var(--body)','INSTRUMENT SANS / BODY COPY'],mono:['var(--mono)','SPACE MONO / UPPERCASE MICRO LABELS']};
+document.querySelectorAll('.tab').forEach(function(t){
+  t.addEventListener('click',function(){
+    document.querySelectorAll('.tab').forEach(function(o){o.setAttribute('aria-selected','false')});
+    t.setAttribute('aria-selected','true');
+    var f=fonts[t.dataset.f];document.getElementById('ts').style.fontFamily=f[0];document.getElementById('ts-out').textContent=f[1];
+  });
+});
+var g=document.getElementById('gdemo');
+document.getElementById('blur').addEventListener('input',function(e){
+  var v=e.target.value;document.getElementById('bv').textContent=v;
+  var f='blur('+v+'px) saturate(120%)';g.style.backdropFilter=f;g.style.webkitBackdropFilter=f;
+});
+
+/* ===== Intro stage + glyph-by-glyph headline (Kilnwave blend) ===== */
+(function(){
+  var h=document.getElementById('h1'),i=0;
+  (function split(n){
+    [].slice.call(n.childNodes).forEach(function(c){
+      if(c.nodeType===3){
+        var f=document.createDocumentFragment();
+        c.textContent.split(/( )/).forEach(function(wd){
+          if(wd===' '){f.appendChild(document.createTextNode(' '));return}
+          if(!wd)return;
+          var w=document.createElement('span');w.style.whiteSpace='nowrap';w.style.display='inline-block';
+          wd.split('').forEach(function(ch){
+            var s=document.createElement('span');s.className='ch';s.style.setProperty('--i',i++);s.setAttribute('aria-hidden','true');s.textContent=ch;w.appendChild(s);
+          });
+          f.appendChild(w);
+        });
+        n.replaceChild(f,c);
+      }else split(c);
+    });
+  })(h);
+  h.setAttribute('aria-label','Music, shown as a machine.');
+  var intro=document.getElementById('intro');
+  function go(){document.body.classList.add('ready');document.body.classList.remove('lock');intro.classList.add('gone')}
+  if(reduce){go()}else{document.body.classList.add('lock');setTimeout(go,2000)}
+})();
+
+/* ===== WebGL hero: three additive ribbons (white, cool grey, one faint red signal) ===== */
+(function(){
+  var c=document.getElementById('sh'),gl=c.getContext('webgl');
+  if(!gl)return;
+  var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  var fs='precision mediump float;uniform vec2 R;uniform float T;'+
+  'float rib(vec2 uv,float f,float s,float ph,float a,float o,float w){float y=o+sin(uv.x*f+T*s+ph)*a+sin(uv.x*f*.5-T*s*.7)*a*.5;float d=abs(uv.y-y);return exp(-d*w)*.55+exp(-d*w*.12)*.12;}'+
+  'void main(){vec2 uv=gl_FragCoord.xy/R;uv.x*=R.x/R.y;float h=R.x/R.y;'+
+  'vec3 col=vec3(0.);'+
+  'col+=vec3(.95)*rib(uv,2.2,.35,0.,.12,.68,26.);'+
+  'col+=vec3(.55,.62,.75)*rib(uv,1.7,.28,2.1,.15,.62,22.);'+
+  'col+=vec3(1.,.18,.18)*rib(uv,2.6,.42,4.2,.10,.58,34.)*.6;'+
+  'gl_FragColor=vec4(col*.8,1.);}';
+  function sh(t,s){var o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o}
+  var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
+  var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  var l=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+  var uR=gl.getUniformLocation(pr,'R'),uT=gl.getUniformLocation(pr,'T');
+  function size(){var d=Math.min(devicePixelRatio||1,1.5);c.width=c.clientWidth*d;c.height=c.clientHeight*d;gl.viewport(0,0,c.width,c.height)}
+  size();addEventListener('resize',size);
+  var vis=true;new IntersectionObserver(function(e){vis=e[0].isIntersecting}).observe(c);
+  function frame(ms){if(vis){gl.uniform2f(uR,c.width,c.height);gl.uniform1f(uT,reduce?4:ms/1000);gl.drawArrays(gl.TRIANGLES,0,3)}if(!reduce)requestAnimationFrame(frame)}
+  requestAnimationFrame(frame);if(reduce)setTimeout(function(){frame(4000)},50);
+})();
+
+/* ===== Spectrum field: 72 bars, draggable red band + Hz readout ===== */
+(function(){
+  var c=document.getElementById('spec'),x=c.getContext('2d'),N=72,W=9,band=34,t=0;
+  function size(){var d=devicePixelRatio||1;c.width=c.clientWidth*d;c.height=c.clientHeight*d;x.setTransform(d,0,0,d,0,0)}
+  size();addEventListener('resize',size);
+  function hz(i){var f=20*Math.pow(1000,i/(N-1));return f>=1000?(f/1000).toFixed(1)+' KHZ':Math.round(f)+' HZ'}
+  function draw(){
+    var w=c.clientWidth,h=c.clientHeight,bw=w/N;
+    x.clearRect(0,0,w,h);
+    for(var i=0;i<N;i++){
+      var env=Math.exp(-Math.pow((i-18)/22,2))*.75+.15;
+      var v=env*(.6+.4*Math.sin(i*.9+t*(reduce?0:1.6)))*(.8+.2*Math.sin(i*.31-t*.7));
+      var bh=Math.max(4,v*(h-16));
+      var on=i>=band&&i<band+W;
+      x.fillStyle=on?'#FF2D2D':'rgba(255,255,255,.55)';
+      x.fillRect(i*bw+bw*.2,h-bh,bw*.6,bh);
+    }
+    x.strokeStyle='#fff';x.lineWidth=1;x.strokeRect(band*bw-2,2,W*bw+4,h-4);
+    x.fillStyle='#fff';x.font='11px Space Mono, monospace';x.fillText(hz(band),band*bw+2,16);
+    document.getElementById('hz').textContent=hz(band)+' - '+hz(band+W-1);
+    t+=.016;if(!reduce)requestAnimationFrame(draw);
+  }
+  function set(px){var r=c.getBoundingClientRect();band=Math.max(0,Math.min(N-W,Math.round((px-r.left)/r.width*N-W/2)));if(reduce)draw()}
+  var down=false;
+  c.addEventListener('pointerdown',function(e){down=true;set(e.clientX)});
+  addEventListener('pointerup',function(){down=false});
+  c.addEventListener('pointermove',function(e){if(down)set(e.clientX)});
+  document.getElementById('bandL').onclick=function(){band=Math.max(0,band-3);if(reduce)draw()};
+  document.getElementById('bandR').onclick=function(){band=Math.min(N-W,band+3);if(reduce)draw()};
+  draw();
+})();
+
+/* ===== Reveal on scroll ===== */
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12});
+document.querySelectorAll('.rv').forEach(function(el){io.observe(el)});
+</script>
+</body>
+</html>
