@@ -1,5 +1,28 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import com.music.bitchord.ui.components.trackArtSize
 import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.AppUi
@@ -203,7 +226,10 @@ fun HomeScreen(
                     )
                 }
             }
-            if (onTopPickClick != null) {
+            (state as? UiState.Success)?.data?.firstOrNull()?.items?.takeIf { it.isNotEmpty() }?.let { lead ->
+ item(key = "beatify-top") { BeatifyHomeTop(lead, onClick = { onItemClick(it, "Continue listening") }) }
+ }
+ if (onTopPickClick != null) {
                 when {
                     !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
                         TopPicksShelf(
@@ -1077,5 +1103,62 @@ private fun BeatifyGreeting() {
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+
+@Composable
+private fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit) {
+    val hero = items[0]
+    val pills = items.drop(1).take(6)
+    val ink = MaterialTheme.colorScheme.onSurface
+    val dot = MaterialTheme.typography.headlineLarge.fontFamily
+    val edge = ink.copy(alpha = 0.16f)
+    val fill = ink.copy(alpha = 0.06f)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        val heroShape = RoundedCornerShape(28.dp)
+        Row(
+            Modifier.fillMaxWidth().clip(heroShape).background(fill, heroShape).border(1.dp, edge, heroShape)
+                .clickable { onClick(hero) }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                model = hero.thumbnailUrl.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)).background(ink.copy(alpha = 0.1f)),
+            )
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("CONTINUE LISTENING", fontFamily = dot, fontSize = 11.sp, letterSpacing = 1.5.sp, color = ink.copy(alpha = 0.7f), maxLines = 1)
+                Spacer(Modifier.height(8.dp))
+                Text(hero.title, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(hero.subtitle, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (pills.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            val pillShape = RoundedCornerShape(50)
+            pills.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { it2 ->
+                        Row(
+                            Modifier.weight(1f).height(56.dp).clip(pillShape).background(fill, pillShape).border(1.dp, edge, pillShape)
+                                .clickable { onClick(it2) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AsyncImage(
+                                model = it2.thumbnailUrl.artworkAt(ROW_ART_PX),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(56.dp).clip(pillShape).background(ink.copy(alpha = 0.1f)),
+                            )
+                            Text(it2.title, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
