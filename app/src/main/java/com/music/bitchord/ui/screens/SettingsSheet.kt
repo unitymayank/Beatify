@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
+import com.music.bitchord.WhatsNewDialog
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -1950,6 +1951,9 @@ fun SettingsScreen(
         // The version line is the page's colophon, not a setting: it belongs to
         // the whole list, so it goes when the list is narrowed to a few rows.
         if (section == null && searchQuery.isBlank()) {
+var wn by remember { mutableStateOf(false) }
+TextButton(onClick = { wn = true }, modifier = Modifier.fillMaxWidth()) { Text("What is new") }
+if (wn) WhatsNewDialog { wn = false }
         Text(
             text = buildAnnotatedString {
                 append("Beatify $version  ")
