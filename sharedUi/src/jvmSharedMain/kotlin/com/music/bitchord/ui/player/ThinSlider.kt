@@ -193,7 +193,7 @@ fun ThinSlider(
                 .vibrantChrome(vibrant),
         ) {
             val radius = CornerRadius(size.height / 2f)
-            drawRoundRect(color = inactiveColor, cornerRadius = radius)
+            dotRow(inactiveColor, size.width)
             // Between the two track colours, and drawn *under* the played fill:
             // once the playhead reaches the window the transition is no longer
             // upcoming, and the ordinary progress colour taking it over is what
@@ -249,8 +249,9 @@ fun ThinSlider(
             val filled = size.width * fraction * fillFactor
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
+dotRow(activeColor.copy(alpha = alpha), filled.coerceAtMost(size.width))
                 drawRoundRect(
-                    color = activeColor.copy(alpha = alpha),
+                    color = Color.Transparent,
                     size = Size(
                         filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width),
                         size.height,
@@ -495,4 +496,10 @@ private fun MixSheen(height: Dp, color: Color) {
             cornerRadius = CornerRadius(size.height / 2f),
         )
     }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.dotRow(color: Color, width: Float) {
+    val step = size.height * 1.5f
+    val n = (width / step).toInt()
+    for (i in 0 until n) drawCircle(color, size.height * 0.34f, androidx.compose.ui.geometry.Offset(i * step + step / 2f, size.height / 2f))
 }
