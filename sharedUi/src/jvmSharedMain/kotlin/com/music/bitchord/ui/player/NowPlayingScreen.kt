@@ -2713,6 +2713,23 @@ fun NowPlayingScreen(
                     .then(dockHost)
                     .background(Color.Black),
             ) {
+                // Mockup: TAP FOR LYRICS / TAP FOR ARTWORK pill
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 250.dp)
+                        .zIndex(5f)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .clickable { toggleLyrics() }
+                        .padding(horizontal = 16.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        text = if (lyricsOpen) "TAP FOR ARTWORK" else "TAP FOR LYRICS",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp),
+                        color = Color.White.copy(alpha = 0.75f),
+                    )
+                }
                 // Three themes, one rule between them: a full-screen Spotify Canvas
                 // is its own backdrop until a panel opens.
                 //
