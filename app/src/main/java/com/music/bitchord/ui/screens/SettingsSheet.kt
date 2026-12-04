@@ -1117,22 +1117,6 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
-            val classicThemeTitle = "Original Beatify design"
-            row(classicThemeTitle, "theme", "design", "glass", "classic", "look") {
-                val classicTheme by AppSettings.classicTheme.collectAsStateWithLifecycle()
-                SettingsRow(
-                    icon = SfIcons.VisibilityOff,
-                    title = classicThemeTitle,
-                    subtitle = "Off: Beatify glass design. On: original Beatify look.",
-                    trailing = {
-                        IosSwitch(
-                            checked = classicTheme,
-                            onCheckedChange = AppSettings::setClassicTheme,
-                        )
-                    },
-                    onClick = { AppSettings.setClassicTheme(!classicTheme) },
-                )
-            }
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
