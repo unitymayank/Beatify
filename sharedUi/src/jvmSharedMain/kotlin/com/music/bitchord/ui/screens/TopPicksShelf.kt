@@ -296,7 +296,7 @@ private fun TopPickCard(
         when (pick.kind) {
             TopPickKind.PERSONAL_STATION -> {
                 PersonalStationArt(Modifier.fillMaxSize())
-                eyebrowColor = Color(0xFFFFD2DA)
+                eyebrowColor = Color(0xFFFFFFFF)
                 branded = true
             }
             TopPickKind.DISCOVERY_STATION -> {
@@ -881,7 +881,9 @@ private class MoodStyle(
     val eyebrow: Color = lerp(stroke, Color.White, 0.35f),
 )
 
-private fun TopPickMood.style(): MoodStyle = when (this) {
+private fun TopPickMood.style(): MoodStyle = rawStyle().let { MoodStyle(Color(0xFF141414), Color.White.copy(alpha = 0.85f), it.periodMs) }
+
+private fun TopPickMood.rawStyle(): MoodStyle = when (this) {
     TopPickMood.ENERGY -> MoodStyle(Color(0xFF1EBD38), Color(0xFFE2F6A2), 3_000, Color(0xFFE8FF9C))
     TopPickMood.RELAX -> MoodStyle(Color(0xFF31AFF3), Color(0xFFB4E9FF), 5_600, Color(0xFFD6F3FF))
     TopPickMood.FEELING_BLUE -> MoodStyle(Color(0xFF253AB2), Color(0xFF6CC4FF), 3_700, Color(0xFFA9DBFF))
