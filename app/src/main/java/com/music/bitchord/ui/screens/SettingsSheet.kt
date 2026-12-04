@@ -1953,7 +1953,7 @@ Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Ali
                 append("Beatify $version  ")
                 val linkStyles = TextLinkStyles(
                     style = SpanStyle(
-                        color = MaterialTheme.colorScheme.primary,
+                        color = androidx.compose.ui.graphics.Color(0xFFFF3B30),
                         textDecoration = TextDecoration.Underline,
                     ),
                 )
@@ -1963,12 +1963,12 @@ Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Ali
                     append("MAYANK ANURAGI")
                 }
             },
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = 1.2.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 24.dp, bottom = 8.dp),
+                .padding(horizontal = GROUP_INSET, vertical = 24.dp).clip(GroupShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), GroupShape).padding(20.dp),
         )
         }
     }
@@ -2669,8 +2669,8 @@ internal fun SettingsGroup(
     if (header != null) {
         Text(
             text = header.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = 1.6.sp),
+            color = androidx.compose.ui.graphics.Color(0xFFFF3B30),
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
