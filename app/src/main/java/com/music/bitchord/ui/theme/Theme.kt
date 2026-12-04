@@ -53,15 +53,19 @@ val BeatifyPurple = Color(0xFFD71921)
 val BeatifyDeepBlue = Color(0xFF000000)
 
 private val GlassColors = darkColorScheme(
-    primary = BeatifyPurple,
-    onPrimary = Color.White,
-    background = BeatifyDeepBlue,
-    onBackground = Color.White,
-    surface = Color(0x26FFFFFF),
-    onSurface = Color.White,
-    surfaceVariant = Color(0x33FFFFFF),
-    onSurfaceVariant = Color(0xFFB8C4DA),
-    outline = Color(0x4DFFFFFF),
+    primary = Color(0xFFFFFFFF), onPrimary = Color(0xFF000000),
+    primaryContainer = Color(0x33FFFFFF), onPrimaryContainer = Color.White,
+    secondary = Color(0xFFFFFFFF), onSecondary = Color.Black,
+    secondaryContainer = Color(0x29FFFFFF), onSecondaryContainer = Color.White,
+    tertiary = Color(0xFFFF2D2D), onTertiary = Color.White,
+    tertiaryContainer = Color(0x33FF2D2D), onTertiaryContainer = Color.White,
+    error = Color(0xFFFF2D2D),
+    background = Color(0xFF000000), onBackground = Color.White,
+    surface = Color(0xFF000000), onSurface = Color.White,
+    surfaceVariant = Color(0x24FFFFFF), onSurfaceVariant = Color(0xB3FFFFFF),
+    surfaceContainer = Color(0x14FFFFFF), surfaceContainerHigh = Color(0x24FFFFFF),
+    surfaceContainerHighest = Color(0x2EFFFFFF), surfaceContainerLow = Color(0x0FFFFFFF),
+    outline = Color(0x38FFFFFF), outlineVariant = Color(0x1FFFFFFF),
 )
 
 /**
@@ -163,10 +167,15 @@ fun BitChordTheme(
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (!classic) (if (darkTheme) GlassColors else GlassLightColors) else if (darkTheme) DarkColors else LightColors,
-        shapes = if (classic) androidx.compose.material3.Shapes() else androidx.compose.material3.Shapes(small = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(32.dp), extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(40.dp)),
+        colorScheme = if (true) (if (darkTheme) GlassColors else GlassLightColors) else if (darkTheme) DarkColors else LightColors,
+        shapes = if (false) androidx.compose.material3.Shapes() else androidx.compose.material3.Shapes(
+            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            small = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            medium = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+            large = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(40.dp)),
         typography = when (font) {
-            AppFont.DEFAULT -> if (classic) BitChordTypography else nothingTypography(BitChordTypography)
+            AppFont.DEFAULT -> if (false) BitChordTypography else nothingTypography(BitChordTypography)
             AppFont.LEGACY -> LegacyTypography
         },
         content = content,
@@ -196,7 +205,20 @@ fun SystemBarIcons(dark: Boolean) {
     }
 }
 
-private val GlassLightColors = lightColorScheme(primary = BeatifyPurple, onPrimary = Color.White, background = Color(0xFFF4F1FA), onBackground = Color(0xFF1B1530), surface = Color(0xCCFFFFFF), onSurface = Color(0xFF1B1530), surfaceVariant = Color(0x33FFFFFF), onSurfaceVariant = Color(0xFF5E5675), outline = Color(0x401B1530))
+private val GlassLightColors = lightColorScheme(
+    primary = Color(0xFF0A0A0A), onPrimary = Color.White,
+    primaryContainer = Color(0x1A000000), onPrimaryContainer = Color(0xFF0A0A0A),
+    secondary = Color(0xFF0A0A0A), onSecondary = Color.White,
+    secondaryContainer = Color(0x14000000), onSecondaryContainer = Color(0xFF0A0A0A),
+    tertiary = Color(0xFFFF2D2D), onTertiary = Color.White,
+    error = Color(0xFFD71921),
+    background = Color(0xFFF2F2F0), onBackground = Color(0xFF0A0A0A),
+    surface = Color(0xFFF2F2F0), onSurface = Color(0xFF0A0A0A),
+    surfaceVariant = Color(0x14000000), onSurfaceVariant = Color(0x8C000000),
+    surfaceContainer = Color(0x8CFFFFFF), surfaceContainerHigh = Color(0xB3FFFFFF),
+    surfaceContainerHighest = Color(0xCCFFFFFF), surfaceContainerLow = Color(0x66FFFFFF),
+    outline = Color(0x1A000000), outlineVariant = Color(0x14000000),
+)
 private fun nothingTypography(t: Typography): Typography {
     val m = FontFamily(androidx.compose.ui.text.font.Font(R.font.doto)); val mono = FontFamily.Monospace
     return t.copy(
