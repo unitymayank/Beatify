@@ -9,6 +9,7 @@ fun DrawScope.drawBeatifyDotRing(progress: Float) {
     val s = size.minDimension - 2f * inset
     val rad = size.minDimension * 0.0065f
     val cur = (progress * n).toInt().coerceIn(0, n - 1)
+    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.Transparent, Color(0xFFFF2D2D).copy(alpha = 0.18f)), center, size.maxDimension * 0.72f))
     for (i in 0 until n) {
         val d = i / n.toFloat() * 4f * s
         val side = (d / s).toInt().coerceIn(0, 3)

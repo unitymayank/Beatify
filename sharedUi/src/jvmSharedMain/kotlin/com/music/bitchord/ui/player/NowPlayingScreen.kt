@@ -4212,7 +4212,7 @@ fun NowPlayingScreen(
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
-                                                fontSize = 20.sp,
+                                                fontSize = 26.sp,
                                             ),
                                             color = Color.White,
                                             enabled = scrolling,
@@ -4235,7 +4235,7 @@ fun NowPlayingScreen(
                                             },
                                             style = MaterialTheme.typography.titleLarge.copy(
                                                 fontWeight = FontWeight.W500,
-                                                fontSize = 20.sp,
+                                                fontSize = 26.sp,
                                             ),
                                             color = artistColor,
                                             enabled = scrolling,
