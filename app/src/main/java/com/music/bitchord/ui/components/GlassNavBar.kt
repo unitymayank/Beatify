@@ -269,7 +269,7 @@ fun GlassNavBar(
             }
             val title = @Composable {
                 Text(
-                    text = tab.label,
+                    text = tab.label.uppercase(),
                     style = tabLabelStyle(),
                     color = tint,
                     maxLines = 1,
