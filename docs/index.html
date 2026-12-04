@@ -67,6 +67,15 @@ nav{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(1152px
   -webkit-backdrop-filter:blur(40px) saturate(120%);backdrop-filter:blur(40px) saturate(120%);}
 .wordmark{font:700 16px var(--display);letter-spacing:3px;text-decoration:none}
 .wordmark i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-left:4px}
+.spk{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;position:relative;flex:none;padding:0;cursor:pointer;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
+  -webkit-backdrop-filter:blur(40px) saturate(120%);backdrop-filter:blur(40px) saturate(120%)}
+.spk svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.spk .waves{opacity:.25;transition:opacity var(--t) var(--ease)}
+.spk.on .waves{opacity:1}
+.spk i{position:absolute;top:1px;right:1px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.25);transition:background var(--t) var(--ease)}
+.spk.on i{background:var(--red)}
+.spk.err i{background:var(--red);animation:blink .6s steps(2,jump-none) 2}
 .links{display:flex;gap:24px;list-style:none}
 .links a{font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;text-decoration:none;color:var(--fg2);transition:color var(--t) var(--ease)}
 .links a:hover{color:#fff}
@@ -229,6 +238,10 @@ details p{color:var(--fg2);margin-top:12px;max-width:60ch}
 
 <!-- 1. NAV -->
 <nav class="glass" aria-label="Primary">
+  <button id="spk" class="spk" type="button" aria-pressed="false" aria-label="Play background sound">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+    <i aria-hidden="true"></i>
+  </button>
   <a class="wordmark" href="#top">BEATIFY<i aria-hidden="true"></i></a>
   <ul class="links">
     <li><a href="#features">Features</a></li>
@@ -238,6 +251,42 @@ details p{color:var(--fg2);margin-top:12px;max-width:60ch}
   </ul>
   <a class="btn btn-white btn-sm" href="https://github.com/unitymayank/Beatify">Download</a>
 </nav>
+
+<audio id="bgm" src="audio.mp3" preload="none" loop></audio>
+<script>
+/* ===== Speaker button + audio-reactive engine: user-supplied track, silent until tapped ===== */
+var spk=document.getElementById('spk'),bgm=document.getElementById('bgm');
+var AC=null,analyser=null,ff=null;
+function initAudio(){if(AC||!bgm)return;try{
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  var src=AC.createMediaElementSource(bgm);
+  analyser=AC.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.78;
+  ff=new Uint8Array(analyser.frequencyBinCount);
+  src.connect(analyser);analyser.connect(AC.destination);
+}catch(e){}}
+function audioOn(){return !!(analyser&&!bgm.paused&&!bgm.ended)}
+function bandLevel(i,n){
+  if(!audioOn())return 0;
+  analyser.getByteFrequencyData(ff);
+  var ny=AC.sampleRate/2,lo=20*Math.pow(1000,i/n),hi=20*Math.pow(1000,(i+1)/n);
+  var a=Math.max(0,Math.floor(lo/ny*ff.length)),b=Math.min(ff.length-1,Math.ceil(hi/ny*ff.length));
+  if(b<=a)b=a+1;
+  var s=0;for(var k=a;k<b;k++)s+=ff[k];
+  return Math.min(1,(s/(b-a))/255*1.35);
+}
+function masterLevel(){var s=0;for(var i=0;i<8;i++)s+=bandLevel(i,8);return s/8}
+function spkOff(){spk.classList.remove('on');spk.setAttribute('aria-pressed','false');spk.setAttribute('aria-label','Play background sound')}
+spk.addEventListener('click',function(){
+  initAudio();
+  if(AC&&AC.state==='suspended')AC.resume();
+  if(bgm.paused){
+    bgm.play().then(function(){
+      spk.classList.add('on');spk.setAttribute('aria-pressed','true');spk.setAttribute('aria-label','Mute background sound');
+    }).catch(function(){spk.classList.add('err');setTimeout(function(){spk.classList.remove('err')},1300);spkOff()});
+  }else{bgm.pause();spkOff()}
+});
+bgm.addEventListener('ended',spkOff);
+</script>
 
 <main id="main">
 <!-- 2. HERO -->
@@ -440,12 +489,15 @@ function drawEq(){
 }
 drawEq();
 if(!reduce){
-  setInterval(function(){lv=lv.map(function(v){return Math.max(1,Math.min(8,v+Math.round((Math.random()-.5)*5)))});drawEq()},180);
+  setInterval(function(){
+    if(audioOn()){for(var q=0;q<8;q++)lv[q]=1+Math.round(bandLevel(q,8)*7)}
+    else{lv=lv.map(function(v){return Math.max(1,Math.min(8,v+Math.round((Math.random()-.5)*5)))})}
+    drawEq()},180);
   var t0=0;setInterval(function(){t0+=.4;pixelArt(hero,4,t0)},200);
 }
 /* Elapsed-time readout (tabular) */
 var sec=84,tm=document.getElementById('tm');
-if(!reduce)setInterval(function(){sec=(sec+1)%228;tm.textContent=('0'+Math.floor(sec/60)).slice(-2)+':'+('0'+sec%60).slice(-2)},1000);
+if(!reduce)setInterval(function(){sec=audioOn()?Math.floor(bgm.currentTime)%228:(sec+1)%228;tm.textContent=('0'+Math.floor(sec/60)).slice(-2)+':'+('0'+sec%60).slice(-2)},1000);
 
 /* ===== Feature cards: scrubber, mini equalizer ===== */
 function buildScrub(el,n,pos,interactive){
@@ -515,8 +567,8 @@ document.getElementById('blur').addEventListener('input',function(e){
   var c=document.getElementById('sh'),gl=c.getContext('webgl');
   if(!gl)return;
   var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
-  var fs='precision mediump float;uniform vec2 R;uniform float T;'+
-  'float rib(vec2 uv,float f,float s,float ph,float a,float o,float w){float y=o+sin(uv.x*f+T*s+ph)*a+sin(uv.x*f*.5-T*s*.7)*a*.5;float d=abs(uv.y-y);return exp(-d*w)*.55+exp(-d*w*.12)*.12;}'+
+  var fs='precision mediump float;uniform vec2 R;uniform float T;uniform float A;'+
+  'float rib(vec2 uv,float f,float s,float ph,float a,float o,float w){a*=1.+A*2.5;float y=o+sin(uv.x*f+T*s+ph)*a+sin(uv.x*f*.5-T*s*.7)*a*.5;float d=abs(uv.y-y);return exp(-d*w)*.55+exp(-d*w*.12)*.12;}'+
   'void main(){vec2 uv=gl_FragCoord.xy/R;uv.x*=R.x/R.y;float h=R.x/R.y;'+
   'vec3 col=vec3(0.);'+
   'col+=vec3(.95)*rib(uv,2.2,.35,0.,.12,.68,26.);'+
@@ -527,11 +579,11 @@ document.getElementById('blur').addEventListener('input',function(e){
   var pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
   var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   var l=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
-  var uR=gl.getUniformLocation(pr,'R'),uT=gl.getUniformLocation(pr,'T');
+  var uR=gl.getUniformLocation(pr,'R'),uT=gl.getUniformLocation(pr,'T'),uA=gl.getUniformLocation(pr,'A');
   function size(){var d=Math.min(devicePixelRatio||1,1.5);c.width=c.clientWidth*d;c.height=c.clientHeight*d;gl.viewport(0,0,c.width,c.height)}
   size();addEventListener('resize',size);
   var vis=true;new IntersectionObserver(function(e){vis=e[0].isIntersecting}).observe(c);
-  function frame(ms){if(vis){gl.uniform2f(uR,c.width,c.height);gl.uniform1f(uT,reduce?4:ms/1000);gl.drawArrays(gl.TRIANGLES,0,3)}if(!reduce)requestAnimationFrame(frame)}
+  function frame(ms){if(vis){gl.uniform2f(uR,c.width,c.height);gl.uniform1f(uT,reduce?4:ms/1000);gl.uniform1f(uA,audioOn()?masterLevel():0);gl.drawArrays(gl.TRIANGLES,0,3)}if(!reduce)requestAnimationFrame(frame)}
   requestAnimationFrame(frame);if(reduce)setTimeout(function(){frame(4000)},50);
 })();
 
@@ -546,7 +598,7 @@ document.getElementById('blur').addEventListener('input',function(e){
     x.clearRect(0,0,w,h);
     for(var i=0;i<N;i++){
       var env=Math.exp(-Math.pow((i-18)/22,2))*.75+.15;
-      var v=env*(.6+.4*Math.sin(i*.9+t*(reduce?0:1.6)))*(.8+.2*Math.sin(i*.31-t*.7));
+      var v=audioOn()?Math.max(.06,bandLevel(i,N)*1.15):env*(.6+.4*Math.sin(i*.9+t*(reduce?0:1.6)))*(.8+.2*Math.sin(i*.31-t*.7));
       var bh=Math.max(4,v*(h-16));
       var on=i>=band&&i<band+W;
       x.fillStyle=on?'#FF2D2D':'rgba(255,255,255,.55)';
@@ -572,4 +624,4 @@ var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isInter
 document.querySelectorAll('.rv').forEach(function(el){io.observe(el)});
 </script>
 </body>
-</html>
+  </html>
