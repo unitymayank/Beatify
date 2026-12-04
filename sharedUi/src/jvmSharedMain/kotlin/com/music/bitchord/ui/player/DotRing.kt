@@ -20,8 +20,8 @@ fun DrawScope.drawBeatifyDotRing(progress: Float) {
             2 -> Offset(inset + s - r, inset + s)
             else -> Offset(inset, inset + s - r)
         }
-        if (i == cur) drawCircle(Color(0xFFFF2D2D), rad * 2.1f, p)
-        else if (i < cur) drawCircle(Color.White.copy(alpha = 0.92f), rad, p)
-        else drawCircle(Color.White.copy(alpha = 0.3f), rad, p)
+        if (i == cur) drawDot(Color(0xFFFF2D2D), rad * 2.1f, p)
+        else if (i < cur) drawDot(Color.White.copy(alpha = 0.92f), rad, p)
+        else drawDot(Color.White.copy(alpha = 0.3f), rad, p)
     }
 }

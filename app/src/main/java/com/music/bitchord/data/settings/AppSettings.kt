@@ -451,6 +451,8 @@ object AppSettings {
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val appSkin = MutableStateFlow(AppSkin.BEATIFY)
+    val squareDots = MutableStateFlow(false)
+    val grain = MutableStateFlow(false)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -1118,6 +1120,10 @@ object AppSettings {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
         appSkin.value = runCatching { AppSkin.valueOf(prefs.getString("app_skin", null) ?: "BEATIFY") }.getOrDefault(AppSkin.BEATIFY)
+        squareDots.value = prefs.getBoolean("square_dots", false)
+        grain.value = prefs.getBoolean("grain", false)
+        com.music.bitchord.ui.player.DotStyle.square = squareDots.value
+        com.music.bitchord.ui.player.DotStyle.grain = grain.value
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
@@ -1572,6 +1578,18 @@ object AppSettings {
     fun setShowListenTogetherButton(value: Boolean) {
         showListenTogetherButton.value = value
         prefs.edit().putBoolean(KEY_LISTEN_TOGETHER_BUTTON, value).apply()
+    }
+
+    fun setSquareDots(value: Boolean) {
+        squareDots.value = value
+        com.music.bitchord.ui.player.DotStyle.square = value
+        prefs.edit().putBoolean("square_dots", value).apply()
+    }
+
+    fun setGrain(value: Boolean) {
+        grain.value = value
+        com.music.bitchord.ui.player.DotStyle.grain = value
+        prefs.edit().putBoolean("grain", value).apply()
     }
 
     fun setAppSkin(value: AppSkin) {

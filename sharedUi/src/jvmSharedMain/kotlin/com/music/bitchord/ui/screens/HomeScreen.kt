@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.player.drawDot
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
@@ -1221,7 +1222,7 @@ internal fun Modifier.perforated(spacingDp: Float = 5f, radiusDp: Float = 1.7f):
     while (y < size.height) {
         var x = step / 2
         while (x < size.width) {
-            drawCircle(Color.Black.copy(alpha = 0.82f), r, androidx.compose.ui.geometry.Offset(x, y))
+            drawDot(Color.Black.copy(alpha = 0.82f), r, androidx.compose.ui.geometry.Offset(x, y))
             x += step
         }
         y += step

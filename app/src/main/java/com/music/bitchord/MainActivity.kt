@@ -437,6 +437,12 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        window.decorView.post {
+            addContentView(
+                androidx.compose.ui.platform.ComposeView(this).apply { setContent { com.music.bitchord.ui.player.GrainOverlay() } },
+                android.view.ViewGroup.LayoutParams(-1, -1),
+            )
+        }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()

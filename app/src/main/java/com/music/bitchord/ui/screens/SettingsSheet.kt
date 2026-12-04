@@ -781,7 +781,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            val loudnessTitle = stringResource(R.string.loudness_normalization)
+            val loudnessTitle = "Normalize volume"
             row(loudnessTitle, "loudness", "volume", "normalize", "replaygain", "lufs") {
                 BypassedByBitPerfect(bitPerfectReady) {
                     SettingsRow(
@@ -1140,6 +1140,26 @@ fun SettingsScreen(
                 selectedIndex = AppSkin.entries.indexOf(skin),
                 onSelect = { AppSettings.setAppSkin(AppSkin.entries[it]) },
                 modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+        }
+        row("Dot style", "dots", "round", "square") {
+            val sq by AppSettings.squareDots.collectAsStateWithLifecycle()
+            SettingsRow(icon = Icons.Rounded.Brightness4, title = "Dot style")
+            SegmentedControl(
+                options = listOf("Round", "Square"),
+                selectedIndex = if (sq) 1 else 0,
+                onSelect = { AppSettings.setSquareDots(it == 1) },
+                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+        }
+        row("Grain", "grain", "film", "noise") {
+            val gr by AppSettings.grain.collectAsStateWithLifecycle()
+            SettingsRow(
+                icon = SfIcons.Gradient,
+                title = "Grain",
+                subtitle = "Light film grain over the app",
+                trailing = { IosSwitch(checked = gr, onCheckedChange = AppSettings::setGrain) },
+                onClick = { AppSettings.setGrain(!gr) },
             )
         }
         val fontTitle = stringResource(R.string.font)

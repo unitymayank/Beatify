@@ -283,9 +283,9 @@ dotRow(activeColor.copy(alpha = alpha), filled.coerceAtMost(size.width))
                 if (heartOn) {
                     val hr = heartRipple.value
                     drawCircle(Color(0xFFFF3B30).copy(alpha = 0.4f * (1f - hr)), size.height * 0.62f * (1f + 3f * hr), hc, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f))
-                    drawCircle(Color(0xFFFF3B30).copy(alpha = 0.35f * hb), size.height * 0.62f * (1f + 1.2f * hb), hc)
+                    drawDot(Color(0xFFFF3B30).copy(alpha = 0.35f * hb), size.height * 0.62f * (1f + 1.2f * hb), hc)
                 }
-                drawCircle(Color(0xFFFF3B30), size.height * 0.62f * (1f + 0.3f * hb), hc)
+                drawDot(Color(0xFFFF3B30), size.height * 0.62f * (1f + 0.3f * hb), hc)
                 drawRoundRect(
                     color = Color.Transparent,
                     size = Size(
@@ -537,5 +537,5 @@ private fun MixSheen(height: Dp, color: Color) {
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.dotRow(color: Color, width: Float) {
     val step = size.height * 1.5f
     val n = (width / step).toInt()
-    for (i in 0 until n) drawCircle(color, size.height * 0.44f, androidx.compose.ui.geometry.Offset(i * step + step / 2f, size.height / 2f))
+    for (i in 0 until n) drawDot(color, size.height * 0.44f, androidx.compose.ui.geometry.Offset(i * step + step / 2f, size.height / 2f))
 }
