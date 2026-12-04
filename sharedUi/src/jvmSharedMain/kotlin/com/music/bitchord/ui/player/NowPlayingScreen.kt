@@ -118,6 +118,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
@@ -2741,6 +2742,8 @@ fun NowPlayingScreen(
                     animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
                 )
+                val lightPlayer = MaterialTheme.colorScheme.surface.luminance() > 0.5f && fullArtworkBackdropAlpha < 0.5f
+                PlayerInk.c = if (lightPlayer) Color(0xFF111111) else Color.White
                 // One layer for all three, recorded for a shared lyrics card.
                 //
                 // And a source of the player's frost, under the sleeve and the
@@ -2804,6 +2807,9 @@ fun NowPlayingScreen(
                                 if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
                             },
                         )
+                    }
+                    if (lightPlayer) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)))
                     }
                     fullArtworkBlurContent(
                         Modifier
@@ -3841,7 +3847,7 @@ fun NowPlayingScreen(
                                     Icon(
                                         imageVector = BitChordIcons.MusicNote,
                                         contentDescription = null,
-                                        tint = Color.White.copy(alpha = 0.35f),
+                                        tint = PlayerInk.c.copy(alpha = 0.35f),
                                         modifier = Modifier
                                             .size(40.dp)
                                             .graphicsLayer {
@@ -4214,7 +4220,7 @@ fun NowPlayingScreen(
                                             style = MaterialTheme.typography.titleLarge.copy(
                                                 fontSize = 26.sp,
                                             ),
-                                            color = Color.White,
+                                            color = PlayerInk.c,
                                             enabled = scrolling,
                                             // Before the title, in the artist line's
                                             // colour.
