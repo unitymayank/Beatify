@@ -252,8 +252,8 @@ internal fun PlayerScrubber(
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
             vibrant = ink != null,
-            activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
-            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
+            activeColor = ink?.active ?: Color.White.copy(alpha = 1f),
+            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.5f),
             markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
         )
         Box(
@@ -751,8 +751,8 @@ internal fun VolumeRow(
             activeHeight = 10.dp,
             modifier = Modifier.weight(1f),
             vibrant = ink != null,
-            activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
-            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
+            activeColor = ink?.active ?: Color.White.copy(alpha = 1f),
+            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.5f),
         )
         Spacer(Modifier.width(10.dp))
         Icon(
@@ -976,7 +976,7 @@ private fun sliderChromeInk(): Color =
     if (LocalChromeSoftened.current) SoftenedSliderInk else SliderChromeInk
 
 /** The unplayed track's share of [SliderChromeInk]. */
-private const val SLIDER_TRACK_ALPHA = 0.6f
+private const val SLIDER_TRACK_ALPHA = 0.75f
 
 /** Played, unplayed and the Automix window, in the bars' ink. */
 private data class SliderInk(val active: Color, val inactive: Color, val marker: Color)

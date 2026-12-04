@@ -95,8 +95,8 @@ fun ThinSlider(
     transitionWindow: ClosedFloatingPointRange<Float>? = null,
     idleHeight: Dp = 7.dp,
     activeHeight: Dp = 12.dp,
-    activeColor: Color = Color.White.copy(alpha = 0.92f),
-    inactiveColor: Color = Color.White.copy(alpha = 0.26f),
+    activeColor: Color = Color.White,
+    inactiveColor: Color = Color.White.copy(alpha = 0.5f),
     /** Halfway between the two track colours: visible against unplayed, invisible under played. */
     markerColor: Color = Color.White.copy(alpha = 0.5f),
     /**
@@ -250,6 +250,7 @@ fun ThinSlider(
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
 dotRow(activeColor.copy(alpha = alpha), filled.coerceAtMost(size.width))
+                drawCircle(Color(0xFFFF3B30), size.height * 0.62f, androidx.compose.ui.geometry.Offset(filled.coerceIn(size.height * 0.62f, size.width - size.height * 0.62f), size.height / 2f))
                 drawRoundRect(
                     color = Color.Transparent,
                     size = Size(
@@ -501,5 +502,5 @@ private fun MixSheen(height: Dp, color: Color) {
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.dotRow(color: Color, width: Float) {
     val step = size.height * 1.5f
     val n = (width / step).toInt()
-    for (i in 0 until n) drawCircle(color, size.height * 0.34f, androidx.compose.ui.geometry.Offset(i * step + step / 2f, size.height / 2f))
+    for (i in 0 until n) drawCircle(color, size.height * 0.44f, androidx.compose.ui.geometry.Offset(i * step + step / 2f, size.height / 2f))
 }

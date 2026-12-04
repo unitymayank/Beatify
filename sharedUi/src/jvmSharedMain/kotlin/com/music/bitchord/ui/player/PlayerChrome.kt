@@ -29,7 +29,7 @@ internal val LocalChromeSoftened = compositionLocalOf { false }
  * How strong a control's "full" white is while the blend is on. Solid white comes
  * out of [additiveChrome] as solid white, with none of the backdrop in it.
  */
-internal const val CHROME_FULL_ALPHA = 0.73f
+internal const val CHROME_FULL_ALPHA = 0.92f
 
 /** How far below its plain strength blended content is drawn, so more of the backdrop comes through. */
 private const val CHROME_ALPHA_DROP = 0.15f
