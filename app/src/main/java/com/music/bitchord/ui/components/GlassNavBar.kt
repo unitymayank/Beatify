@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -255,12 +256,16 @@ fun GlassNavBar(
                 currentOnTabSelected(index)
             }
             val icon = @Composable {
+        androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            androidx.compose.foundation.layout.Box(Modifier.size(width = 5.dp, height = 5.dp).then(if (isSelected) Modifier.background(Color(0xFFFF2D2D), androidx.compose.foundation.shape.CircleShape) else Modifier))
+            androidx.compose.foundation.layout.Spacer(Modifier.height(3.dp))
                 Icon(
                     imageVector = tab.icon,
                     contentDescription = tab.label,
                     tint = tint,
                     modifier = Modifier.size(TAB_ICON_SIZE),
                 )
+        }
             }
             val title = @Composable {
                 Text(
