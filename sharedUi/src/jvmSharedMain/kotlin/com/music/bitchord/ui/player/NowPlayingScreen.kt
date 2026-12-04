@@ -3833,6 +3833,7 @@ fun NowPlayingScreen(
                                             drawRect(Color.Black.copy(alpha = 0.18f))
                                             drawContent()
                                         }
+                drawBeatifyDotRing(BeatifyFlags.ringProgress)
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
