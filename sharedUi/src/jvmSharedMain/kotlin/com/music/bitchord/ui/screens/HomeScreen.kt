@@ -198,7 +198,7 @@ fun HomeScreen(
                 item(key = "beatify-greeting") { BeatifyGreeting() }
                 if (false) {
             }
-            if (!signedIn && onSignIn != null) {
+            if (false && !signedIn && onSignIn != null) {
                 item {
                     // Read in this item, so a scroll starting or ending
                     // recomposes the banner alone.
@@ -1079,58 +1079,30 @@ private fun BeatifyGreeting() {
         }
     }
     val t = now.value
-    val hello = when (t.hour) {
-        in 5..11 -> "Good morning"
-        in 12..16 -> "Good afternoon"
-        in 17..21 -> "Good evening"
-        else -> "Good night"
+    val phase = when (t.hour) {
+        in 5..11 -> "Morning"
+        in 12..16 -> "Afternoon"
+        in 17..21 -> "Evening"
+        else -> "Night"
     }
     val clock = "%02d:%02d".format(t.hour, t.minute)
+    val date = java.time.LocalDate.now()
+        .format(java.time.format.DateTimeFormatter.ofPattern("EEE MMM dd", java.util.Locale.ENGLISH)).uppercase()
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 8.dp, bottom = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(top = 8.dp, bottom = 20.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        com.music.bitchord.ui.design.Eyebrow("BEATIFY \u00B7 $date")
+        Spacer(Modifier.height(12.dp))
         Text(
-            modifier = Modifier.weight(1f),
             text = clock,
-            style = MaterialTheme.typography.displayMedium.copy(
-                fontFamily = MaterialTheme.typography.headlineLarge.fontFamily,
-            ),
+            style = MaterialTheme.typography.displayMedium.copy(fontSize = 56.sp, letterSpacing = (-1).sp),
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Box(
-            Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(androidx.compose.ui.graphics.Color(0xFFBDBDBD))
-                .perforated(5f, 1.7f),
-        )
-        }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
-            text = java.time.LocalDate.now()
-                .format(java.time.format.DateTimeFormatter.ofPattern("EEE dd MMM"))
-                .uppercase(),
-            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = hello.uppercase() + ".",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = MaterialTheme.typography.headlineLarge.fontFamily,
-                fontSize = 30.sp,
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "Pick up where you left off.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = "$phase session ready",
+            style = MaterialTheme.typography.bodyLarge,
+            color = com.music.bitchord.ui.design.BDT.Muted,
         )
     }
 }
@@ -1139,73 +1111,51 @@ private fun BeatifyGreeting() {
 @Composable
 private fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit) {
     val hero = items[0]
-    val pills = items.drop(1).take(6)
-    val ink = MaterialTheme.colorScheme.onSurface
-    val dot = MaterialTheme.typography.headlineLarge.fontFamily
-    val edge = ink.copy(alpha = 0.16f)
-    val fill = ink.copy(alpha = 0.06f)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-        val heroShape = RoundedCornerShape(28.dp)
-        Row(
-            Modifier.fillMaxWidth().clip(heroShape).background(fill, heroShape).border(1.dp, edge, heroShape).topHighlight()
-                .clickable { onClick(hero) }.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AsyncImage(
-                model = hero.thumbnailUrl.artworkAt(CARD_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(112.dp).clip(RoundedCornerShape(18.dp)).background(ink.copy(alpha = 0.1f)).perforated(5f, 1.7f),
-            )
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("\u25CF CONTINUE LISTENING", fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp, letterSpacing = 1.5.sp, color = Color(0xFFFF3B30), maxLines = 1)
-                Spacer(Modifier.height(8.dp))
-                Text(hero.title, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(hero.subtitle, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                repeat(10) { i ->
-                    val c = if (i < 5) ink else if (i == 5) Color(0xFFFF3B30) else ink.copy(alpha = 0.3f)
-                    val d = if (i == 5) 9.dp else 6.dp
-                    Box(Modifier.padding(end = 5.dp).size(d).background(c, androidx.compose.foundation.shape.CircleShape))
-                }
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier.size(44.dp).background(ink, androidx.compose.foundation.shape.CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
-                        val path = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(size.width * 0.1f, 0f); lineTo(size.width, size.height / 2); lineTo(size.width * 0.1f, size.height); close()
-                        }
-                        drawPath(path, Color.Black)
-                    }
-                }
-            }
-            }
-        }
-        if (pills.isNotEmpty()) {
+    val mix = items.drop(1)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        com.music.bitchord.ui.design.GlassCard(onClick = { onClick(hero) }) {
+            com.music.bitchord.ui.design.Eyebrow("CONTINUE LISTENING")
             Spacer(Modifier.height(16.dp))
-            val pillShape = RoundedCornerShape(50)
-            pills.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { it2 ->
-                        Row(
-                            Modifier.weight(1f).height(56.dp).clip(pillShape).background(fill, pillShape).border(1.dp, edge, pillShape).topHighlight()
-                                .clickable { onClick(it2) },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AsyncImage(
-                                model = it2.thumbnailUrl.artworkAt(ROW_ART_PX),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(56.dp).clip(pillShape).background(ink.copy(alpha = 0.1f)).perforated(2.6f, 0.9f),
-                            )
-                            Text(it2.title.uppercase(), style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(
+                    model = hero.thumbnailUrl.artworkAt(CARD_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(96.dp).clip(RoundedCornerShape(20.dp)).background(com.music.bitchord.ui.design.BDT.High),
+                )
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(hero.title, style = MaterialTheme.typography.headlineSmall, color = com.music.bitchord.ui.design.BDT.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    Text(hero.subtitle, style = MaterialTheme.typography.bodyMedium, color = com.music.bitchord.ui.design.BDT.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            com.music.bitchord.ui.design.DotProgress(0f)
+            Spacer(Modifier.height(16.dp))
+            Box(
+                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50)).background(Color.White).clickable { onClick(hero) },
+                contentAlignment = Alignment.Center,
+            ) { com.music.bitchord.ui.design.MonoLabel("RESUME", color = Color.Black, size = 12) }
+        }
+        if (mix.isNotEmpty()) {
+            com.music.bitchord.ui.design.GlassCard(onClick = { onClick(mix[0]) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        com.music.bitchord.ui.design.Eyebrow("DAILY MIX 01")
+                        Spacer(Modifier.height(10.dp))
+                        Text(mix[0].title, style = MaterialTheme.typography.titleLarge, color = com.music.bitchord.ui.design.BDT.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(4.dp))
+                        com.music.bitchord.ui.design.MonoLabel("${mix.size} tracks")
+                    }
+                    Box(Modifier.size(44.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
+                            val path = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(size.width * 0.1f, 0f); lineTo(size.width, size.height / 2); lineTo(size.width * 0.1f, size.height); close()
+                            }
+                            drawPath(path, Color.Black)
                         }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
