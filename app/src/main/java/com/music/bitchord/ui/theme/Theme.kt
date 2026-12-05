@@ -225,15 +225,26 @@ private val GlassLightColors = lightColorScheme(
     surfaceContainerHighest = Color(0xCCFFFFFF), surfaceContainerLow = Color(0x66FFFFFF),
     outline = Color(0x1A000000), outlineVariant = Color(0x14000000),
 )
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private fun nothingTypography(t: Typography): Typography {
-    val m = FontFamily(androidx.compose.ui.text.font.Font(R.font.doto)); val mono = FontFamily.Monospace
+    fun fam(res: Int, vararg w: Int) = FontFamily(w.map { wt ->
+        androidx.compose.ui.text.font.Font(
+            res, androidx.compose.ui.text.font.FontWeight(wt),
+            variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+                androidx.compose.ui.text.font.FontVariation.weight(wt)))
+    })
+    val grotesk = fam(R.font.space_grotesk, 400, 500, 600, 700)
+    val sans = fam(R.font.instrument_sans, 400, 500, 600, 700)
+    val mono = FontFamily(androidx.compose.ui.text.font.Font(R.font.space_mono_regular))
+    fun androidx.compose.ui.text.TextStyle.g() = copy(fontFamily = grotesk, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+    fun androidx.compose.ui.text.TextStyle.b() = copy(fontFamily = sans)
+    fun androidx.compose.ui.text.TextStyle.m() = copy(fontFamily = mono, letterSpacing = 1.2.sp)
     return t.copy(
-        displayLarge = t.displayLarge.copy(fontFamily = m),
-        headlineLarge = t.headlineLarge.copy(fontFamily = m),
-        headlineMedium = t.headlineMedium.copy(fontFamily = m),
-        headlineSmall = t.headlineSmall.copy(fontFamily = mono),
-        titleLarge = t.titleLarge.copy(fontFamily = mono),
-        labelSmall = t.labelSmall.copy(fontFamily = mono),
+        displayLarge = t.displayLarge.g(), displayMedium = t.displayMedium.g(), displaySmall = t.displaySmall.g(),
+        headlineLarge = t.headlineLarge.g(), headlineMedium = t.headlineMedium.g(), headlineSmall = t.headlineSmall.g(),
+        titleLarge = t.titleLarge.g(), titleMedium = t.titleMedium.b(), titleSmall = t.titleSmall.b(),
+        bodyLarge = t.bodyLarge.b(), bodyMedium = t.bodyMedium.b(), bodySmall = t.bodySmall.b(),
+        labelLarge = t.labelLarge.b(), labelMedium = t.labelMedium.m(), labelSmall = t.labelSmall.m(),
     )
 }
 
