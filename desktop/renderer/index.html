@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; media-src 'self' file: data: blob:; img-src 'self' file: data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com;">
+<title>Beatify</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="dark">
+<div id="app">
+  <aside id="sidebar"></aside>
+  <div id="center">
+    <header id="toolbar"></header>
+    <main id="main"></main>
+  </div>
+  <aside id="rightpanel" class="hidden"></aside>
+  <footer id="playerbar"></footer>
+</div>
+<div id="firstrun" class="hidden"></div>
+<div id="fullscreen-lyrics" class="hidden"></div>
+<div id="update-toast" class="hidden"></div>
+<div id="toast-stack"></div>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
