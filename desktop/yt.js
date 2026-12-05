@@ -42,11 +42,12 @@ function lastLine(s) {
   return (lines.pop() || String(s || '').trim().split(/\r?\n/).pop() || '').slice(0, 220);
 }
 let ytdlpUpdated = false;
-async function viaYtdlp(id) {
+async function viaYtdlp(id, variant) {
   let exe = await ensureYtdlp(false);
   const args = ['-j', '--no-playlist', '--no-warnings', '--no-update', '-f', 'bestaudio[ext=m4a]/bestaudio/best',
-    '--js-runtimes', 'node:' + ctx.execPath, '--extractor-args', 'youtube:player_client=default,-web,-web_safari',
-    'https://www.youtube.com/watch?v=' + id];
+    '--js-runtimes', 'node:' + ctx.execPath, 'https://www.youtube.com/watch?v=' + id];
+  const EA = ['youtube:player_client=default,-web,-web_safari', null, 'youtube:player_client=tv,android_vr,ios'][variant || 0];
+  if (EA) args.splice(args.length - 1, 0, '--extractor-args', EA);
   const env_run = async (e) => runYtdlp(e, args, 70000);
   let out;
   try { out = await env_run(exe); }
@@ -138,25 +139,43 @@ async function resolve(id, attempt) {
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < 4 * 60 * 1000) return hit;
   const errs = [];
-  if (attempt === 0) try {
-    const r = await viaInnertube(id);
-    cache.set(id, r); log('stream ok ' + id + ' via ' + r.client + ' ' + r.mime); return r;
+  if (attempt !== 1) try {
+    const r = await viaInnertube(id, attempt);
+    cache.set(id, r); log('stream ok ' + id + ' via ' + r.client + ' ' + r.mime + ' attempt ' + attempt); return r;
   } catch (e) { errs.push('innertube: ' + String(e && e.message || e).slice(0, 160)); }
   try {
-    const r = await viaYtdlp(id);
+    const r = await viaYtdlp(id, attempt);
     const st = await probeUrl(r.url, r.headers);
     if (st >= 400) throw new Error('stream http ' + st);
-    cache.set(id, r); log('stream ok ' + id + ' via yt-dlp'); return r;
+    cache.set(id, r); log('stream ok ' + id + ' via yt-dlp attempt ' + attempt); return r;
   } catch (e) { errs.push('yt-dlp: ' + String(e && e.message || e).slice(0, 220)); }
   const msg = errs.join(' | ');
-  log('stream FAILED ' + id + ' :: ' + msg);
+  log('stream FAILED ' + id + ' attempt ' + attempt + ' :: ' + msg);
   throw new Error(msg);
 }
 
-async function viaInnertube(id) {
+async function alt(title, artist, duration, excludeId) {
+  const q = (title + ' ' + artist).slice(0, 120);
+  const yt = await getYt();
+  const cands = [];
+  for (const type of ['song', 'video']) {
+    try {
+      const res = await yt.music.search(q, { type });
+      for (const sh of res.contents || []) for (const it of sh.contents || []) {
+        if (it.id && it.id !== excludeId) cands.push({ id: it.id, dur: (it.duration && it.duration.seconds) || 0 });
+      }
+    } catch (e) { log('alt search ' + type + ' failed: ' + (e && e.message)); }
+  }
+  const ok = cands.find(c => !duration || !c.dur || Math.abs(c.dur - duration) <= 15) || cands[0];
+  log('alt for ' + excludeId + ' -> ' + (ok ? ok.id : 'none'));
+  return ok ? ok.id : null;
+}
+
+async function viaInnertube(id, attempt) {
   const yt = await getYt();
   let lastErr = null;
-  for (const client of CLIENTS) {
+  const order = (attempt || 0) >= 2 ? CLIENTS.slice().reverse() : CLIENTS;
+  for (const client of order) {
     try {
       const info = await yt.getBasicInfo(id, { client });
       const fmt = info.chooseFormat({ type: 'audio', quality: 'best' });
@@ -216,7 +235,17 @@ function startServer() {
           }
           if (closed || got === 0 || (reqEnd !== null && pos > reqEnd) || (total && pos >= total)) break;
           up = await get(pos, pos + CH - 1);
-          if (up.status >= 400) { log('proxy chunk error ' + up.status + ' at ' + pos); break; }
+          if (up.status >= 400) {
+            log('proxy chunk error ' + up.status + ' at ' + pos + ', re-resolving');
+            try {
+              cache.delete(m[1]);
+              const ni = await resolve(m[1], 1);
+              Object.assign(info, ni);
+              Object.keys(base).forEach(k => delete base[k]); Object.assign(base, ni.headers); delete base['Accept-Encoding'];
+              up = await get(pos, pos + CH - 1);
+            } catch (e2) { log('proxy re-resolve failed: ' + e2.message); break; }
+            if (up.status >= 400) { log('proxy chunk still ' + up.status); break; }
+          }
         }
         res.end();
       } catch (e) {
@@ -229,4 +258,4 @@ function startServer() {
   });
 }
 
-module.exports = { _cache: cache, init, home, search, startServer, resolve };
+module.exports = { _cache: cache, alt, init, home, search, startServer, resolve };

@@ -25,10 +25,12 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.4',
+    appVersion:async()=>'1.0.5',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
+    onlineLyrics:async()=>null,
+    ytAlt:async()=>({ok:false}),
     logLine:()=>{}
   };
 })();
@@ -46,7 +48,7 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.4',
+  appVersion:'1.0.5',
   homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
@@ -687,9 +689,8 @@ audio.addEventListener('error', ()=>{
   const c=current(); if(!c) return;
   if(!c.yt){ toast('Could not play this file'); return; }
   const e=audio.error; const detail='media error '+(e?e.code:'?')+(e&&e.message?' ('+e.message+')':'');
-  if(B.logLine) B.logLine('audio element error for '+c.yt+': '+detail+' attempt '+(S.ytAttempt||0));
-  if((S.ytAttempt||0)<2 && S.ytAttemptId===c.id){ S.ytAttempt=(S.ytAttempt||0)+1; toast('Retrying with another method...'); playOnline(c,S.ytAttempt); return; }
-  toast('Cannot play: '+detail);
+  const resume = audio.currentTime>2 ? audio.currentTime : 0;
+  failOnline(c, detail, resume);
 });
 
 function setQueue(ids, startAt){
@@ -700,7 +701,7 @@ function playIndex(i){
   const t = byId(S.queue[i]); if(!t) return;
   S.qIndex = i; S.lastTrackId = t.id;
   S.recent = [t.id, ...S.recent.filter(x=>x!==t.id)].slice(0,30);
-  if(t.yt){ S.ytAttempt=0; S.ytAttemptId=t.id; playOnline(t,0); return; }
+  if(t.yt){ t.altTried=false; playOnline(t,0); return; }
   audio.removeAttribute('crossorigin');
   const url = fileUrl(t.path);
   if(url){ audio.src = url; ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{}); }
@@ -711,22 +712,52 @@ function playIndex(i){
   renderRightPanel();
   updatePlayerBar();
 }
-async function playOnline(t,attempt){
+async function playOnline(t,attempt,resumeAt){
   const mine=t.id;
+  attempt = attempt||0;
+  S.ytAttempt = attempt; S.ytAttemptId = mine;
   audio.pause();
   S.playing=true; reflectPlayState();
-  loadLyricsFor(t);
-  persist();
-  if(S.route==='nowplaying') renderMain();
-  renderRightPanel();
-  updatePlayerBar();
-  toast('Loading song...');
-  const r = await B.ytUrl(t.yt, attempt||0);
+  if(!resumeAt){
+    loadLyricsFor(t);
+    persist();
+    if(S.route==='nowplaying') renderMain();
+    renderRightPanel();
+    updatePlayerBar();
+    toast(attempt?'Retrying...':'Loading song...');
+  }
+  const r = await B.ytUrl(t.yt, attempt);
   if(!current()||current().id!==mine) return;
   const url = r && r.ok ? r.url : null;
-  if(!url){ S.playing=false; reflectPlayState(); toast('Cannot stream: '+String((r&&r.error)||'unknown error').slice(0,230)); return; }
-  if(url){ audio.crossOrigin='anonymous'; audio.src=url; ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{}); }
+  if(!url){ failOnline(t, String((r&&r.error)||'unknown error'), resumeAt); return; }
+  audio.crossOrigin='anonymous'; audio.src=url;
+  if(resumeAt){ audio.addEventListener('loadedmetadata', ()=>{ try{ audio.currentTime=resumeAt; }catch(e){} }, {once:true}); }
+  ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{});
+  S.prefetched=null;
 }
+async function failOnline(t, detail, resumeAt){
+  if(!current()||current().id!==t.id) return;
+  if(B.logLine) B.logLine('play failed '+t.yt+' attempt '+S.ytAttempt+': '+detail);
+  if(S.ytAttempt<2){ playOnline(t, S.ytAttempt+1, resumeAt); return; }
+  if(!t.altTried){
+    t.altTried=true;
+    toast('Trying another version of this song...');
+    const r = await (B.ytAlt?B.ytAlt(t.title,t.artist,t.duration||0,t.yt):null);
+    if(!current()||current().id!==t.id) return;
+    if(r&&r.ok&&r.id){ t.yt=r.id; playOnline(t,0,resumeAt); return; }
+  }
+  S.playing=false; reflectPlayState();
+  toast('Cannot play this song: '+detail.slice(0,200)+'. Skipping to next.');
+  if(S.queue.length>1) setTimeout(()=>{ if(current()&&current().id===t.id) next(true); }, 2500);
+}
+function prefetchNext(){
+  const c=current(); if(!c||!c.yt||!S.queue.length) return;
+  const n=byId(S.queue[(S.qIndex+1)%S.queue.length]);
+  if(!n||!n.yt||S.prefetched===n.id) return;
+  S.prefetched=n.id;
+  B.ytUrl(n.yt,0).catch(()=>{});
+}
+audio.addEventListener('timeupdate', ()=>{ if(isFinite(audio.duration)&&audio.duration-audio.currentTime<40) prefetchNext(); });
 function playContext(tracks, startId){
   setQueue(tracks.map(t=>t.id), Math.max(0, tracks.findIndex(t=>t.id===startId)));
 }
@@ -977,6 +1008,19 @@ async function loadLyricsFor(t){
   if(!S.lyrics && res && res.kind==='txt'){
     const raw = res.text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
     if(raw.length) S.lyrics = {synced:false, lines: raw.map((txt,i)=>({t: i*(dur/raw.length), txt}))};
+  }
+  if(!S.lyrics && B.onlineLyrics){
+    S.lyrics = {synced:false, loading:true, lines:[{t:0,txt:'Finding lyrics...'}]};
+    renderLyricsPanels();
+    const mine=t.id;
+    let on=null; try{ on = await B.onlineLyrics({title:t.title, artist:t.artist, duration:t.duration||0}); }catch(e){}
+    if(!current()||current().id!==mine) return;
+    if(on && on.kind==='lrc'){ const parsed=parseLrc(on.text); if(parsed&&parsed.length){ S.lyrics={synced:true, lines:parsed}; } }
+    if(!S.lyrics.synced && on && on.kind==='txt'){
+      const raw=on.text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+      if(raw.length) S.lyrics={synced:false, lines: raw.map((txt,i)=>({t:i*(dur/raw.length), txt}))};
+    }
+    if(S.lyrics.loading) S.lyrics=null;
   }
   if(!S.lyrics){
     S.lyrics = {synced:false, placeholder:true, lines: FALLBACK_LINES.map((txt,i)=>({t: i*(dur/FALLBACK_LINES.length), txt}))};

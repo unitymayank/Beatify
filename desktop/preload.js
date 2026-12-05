@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('beatify', {
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   ytSearch: (q) => ipcRenderer.invoke('yt-search', q),
   ytUrl: (id, attempt) => ipcRenderer.invoke('yt-url', id, attempt),
+  ytAlt: (t, a, d, x) => ipcRenderer.invoke('yt-alt', t, a, d, x),
+  onlineLyrics: (t) => ipcRenderer.invoke('online-lyrics', t),
   logLine: (m) => ipcRenderer.invoke('log-line', m),
   ytHome: (seeds) => ipcRenderer.invoke('yt-home', seeds),
   openLog: () => ipcRenderer.invoke('open-log'),

@@ -73,6 +73,67 @@ function writeLog(msg) {
   try { fs.appendFileSync(userDataFile('beatify-log.txt'), new Date().toISOString() + ' ' + msg + '\n'); } catch (e) {}
 }
 
+function cleanTitle(s) {
+  return String(s || '').replace(/\s*[\(\[][^\)\]]*(from|feat|ft\.|official|video|audio|lyric|remix|version|soundtrack)[^\)\]]*[\)\]]/ig, '').replace(/\s+/g, ' ').trim();
+}
+async function fetchLyrics(t) {
+  const title = cleanTitle(t.title), artist = String(t.artist || '').split(',')[0].trim();
+  if (!title) return null;
+  const dur = Math.round(Number(t.duration) || 0);
+  const key = crypto.createHash('md5').update(title + '|' + artist + '|' + dur).digest('hex');
+  const dir = path.join(app.getPath('userData'), 'lyrics'); fs.mkdirSync(dir, { recursive: true });
+  const cf = path.join(dir, key + '.json');
+  try { return JSON.parse(fs.readFileSync(cf, 'utf8')); } catch (e) {}
+  const H = { 'User-Agent': 'Beatify-Windows/1.0 (https://github.com/unitymayank/Beatify)' };
+  const pick = (d) => d && !d.instrumental && (d.syncedLyrics || d.plainLyrics) ? d : null;
+  let hit = null;
+  try {
+    const u = 'https://lrclib.net/api/get?track_name=' + encodeURIComponent(title) + '&artist_name=' + encodeURIComponent(artist) + (dur ? '&duration=' + dur : '');
+    const r = await fetch(u, { headers: H });
+    if (r.ok) hit = pick(await r.json());
+  } catch (e) {}
+  if (!hit || !hit.syncedLyrics) {
+    try {
+      const r = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(title + ' ' + artist), { headers: H });
+      if (r.ok) {
+        const list = (await r.json()).filter(d => d.syncedLyrics && (!dur || Math.abs((d.duration || 0) - dur) <= 10));
+        if (list.length) hit = list[0];
+        else if (!hit) { const l2 = (await Promise.resolve([])); }
+      }
+    } catch (e) {}
+  }
+  if (!hit) {
+    const kg = await kugouLyrics(title, artist, dur);
+    if (kg) { try { fs.writeFileSync(cf, JSON.stringify(kg)); } catch (e) {} return kg; }
+    writeLog('no lyrics for ' + title + ' - ' + artist); return null;
+  }
+  if (hit.syncedLyrics) {
+    const out = { kind: 'lrc', text: hit.syncedLyrics };
+    try { fs.writeFileSync(cf, JSON.stringify(out)); } catch (e) {}
+    return out;
+  }
+  const kg = await kugouLyrics(title, artist, dur);
+  if (kg) return kg;
+  return { kind: 'txt', text: hit.plainLyrics };
+}
+
+async function kugouLyrics(title, artist, dur) {
+  try {
+    const q = encodeURIComponent(title + ' ' + artist);
+    const s = await (await fetch('https://mobileservice.kugou.com/api/v3/search/song?format=json&page=1&pagesize=5&showtype=1&keyword=' + q)).json();
+    const infos = (s && s.data && s.data.info) || [];
+    const song = infos.find(i => !dur || Math.abs((i.duration || 0) - dur) <= 8);
+    if (!song) return null;
+    const l = await (await fetch('https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=' + encodeURIComponent(title) + '&duration=' + (dur * 1000) + '&hash=' + song.hash)).json();
+    const c = l && l.candidates && l.candidates[0];
+    if (!c) return null;
+    const d = await (await fetch('https://lyrics.kugou.com/download?ver=1&client=pc&fmt=lrc&charset=utf8&id=' + c.id + '&accesskey=' + c.accesskey)).json();
+    if (!d || !d.content) return null;
+    const text = Buffer.from(d.content, 'base64').toString('utf8').replace(/^\uFEFF/, '');
+    return /\[\d+:\d+/.test(text) ? { kind: 'lrc', text } : null;
+  } catch (e) { return null; }
+}
+
 app.whenReady().then(() => {
   yt.init({ userData: app.getPath('userData'), execPath: process.execPath, log: writeLog });
   const coversDir = path.join(app.getPath('userData'), 'covers');
@@ -135,6 +196,13 @@ app.whenReady().then(() => {
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
   ipcMain.handle('log-line', async (event, msg) => { writeLog('renderer: ' + String(msg).slice(0, 400)); return true; });
+  ipcMain.handle('yt-alt', async (event, title, artist, duration, exclude) => {
+    try { return { ok: true, id: await yt.alt(String(title||''), String(artist||''), Number(duration)||0, String(exclude||'')) }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
+  ipcMain.handle('online-lyrics', async (event, t) => {
+    try { return await fetchLyrics(t || {}); } catch (e) { writeLog('lyrics error: ' + (e && e.message)); return null; }
+  });
   ipcMain.handle('yt-url', async (event, id, attempt) => {
     try {
       await yt.resolve(String(id), Number(attempt) || 0);
