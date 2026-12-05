@@ -1999,7 +1999,6 @@ fun SettingsScreen(
 var wn by remember { mutableStateOf(false) }
 TextButton(onClick = { wn = true }, modifier = Modifier.fillMaxWidth()) { Text("What is new") }
 if (wn) WhatsNewDialog { wn = false }
-Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { val fc = androidx.compose.ui.platform.LocalContext.current; Text("Full art background", Modifier.weight(1f)); androidx.compose.material3.Switch(checked = com.music.bitchord.ui.player.BeatifyFlags.fullArt, onCheckedChange = { com.music.bitchord.ui.player.BeatifyFlags.fullArt = it; fc.getSharedPreferences("beatify_whatsnew", 0).edit().putBoolean("fullart", it).apply() }) }
         Text(
             text = buildAnnotatedString {
                 append("Beatify $version  ")
