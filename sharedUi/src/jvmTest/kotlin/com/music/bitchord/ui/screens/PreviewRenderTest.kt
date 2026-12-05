@@ -35,11 +35,12 @@ class PreviewRenderTest {
         titleLarge = TextStyle(fontFamily = grotesk, fontWeight = FontWeight.Bold, fontSize = 22.sp),
         bodyLarge = TextStyle(fontFamily = sans, fontSize = 16.sp),
         bodyMedium = TextStyle(fontFamily = sans, fontSize = 14.sp),
+        titleMedium = TextStyle(fontFamily = grotesk, fontWeight = FontWeight.Bold, fontSize = 16.sp),
         labelSmall = TextStyle(fontFamily = mono, fontSize = 11.sp),
     )
 
-    private fun render(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
-        val scene = ImageComposeScene(780, 1688, Density(2f)) {
+    private fun render(name: String, h: Int = 1688, content: @androidx.compose.runtime.Composable () -> Unit) {
+        val scene = ImageComposeScene(780, h, Density(2f)) {
             MaterialTheme(colorScheme = darkColorScheme(background = Color.Black, surface = Color.Black, onBackground = Color.White, onSurface = Color.White), typography = typo) {
                 Column(Modifier.fillMaxSize().background(Color.Black)) { content() }
             }
@@ -49,13 +50,26 @@ class PreviewRenderTest {
         scene.close()
     }
 
-    @Test fun home() = render("home") {
+    @Test fun homeFull() = render("home", 2400) {
         BeatifyGreeting()
         BeatifyHomeTop(
             listOf(
                 ShelfItem("Nightcall", "Kavinsky \u00B7 OutRun", null, "x", null),
                 ShelfItem("Your Daily Mix", "Mixed for you", null, "y", null),
                 ShelfItem("a", "b", null, "z", null),
+            ),
+        ) {}
+        BeatifyRecentGrid(
+            listOf(
+                ShelfItem("Null Horizon", "Mira Kestrel", null, "r1", null),
+                ShelfItem("Static Bloom", "Nori Takahashi", null, "r2", null),
+            ),
+        ) {}
+        BeatifyQuickPicks(
+            listOf(
+                ShelfItem("Glass Telemetry", "Sora Vance \u00B7 03:42", null, "q1", null),
+                ShelfItem("Cold Lattice", "Mira Kestrel \u00B7 05:11", null, "q2", null),
+                ShelfItem("Zero Crossing", "Nori Takahashi \u00B7 04:05", null, "q3", null),
             ),
         ) {}
     }

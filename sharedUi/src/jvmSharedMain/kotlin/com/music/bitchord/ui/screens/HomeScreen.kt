@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -296,7 +297,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
             val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
             // Listen again and Quick picks are lists on the web player, as
             // Recents is here: one pager for all three.
-            if (shelf.layout == ShelfLayout.LIST ||
+            val isQuick = shelf.title.trim().equals("Quick picks", ignoreCase = true)
+            if (index == 0 && shelf.items.size > 1) {
+                BeatifyRecentGrid(shelf.items.drop(1).take(2).ifEmpty { shelf.items.take(2) }, openItem)
+            } else if (isQuick) {
+                BeatifyQuickPicks(shelf.items.take(4), openItem)
+            } else if (shelf.layout == ShelfLayout.LIST ||
                 (index == 0 && shelf.title.equals(RECENTS_TITLE, ignoreCase = true))
             ) {
                 RecentShelf(
@@ -1071,7 +1077,7 @@ internal fun ShelfCard(
 
 
 @Composable
-private fun BeatifyGreeting() {
+internal fun BeatifyGreeting() {
     val now = androidx.compose.runtime.produceState(java.time.LocalTime.now()) {
         while (true) {
             value = java.time.LocalTime.now()
@@ -1109,7 +1115,7 @@ private fun BeatifyGreeting() {
 
 
 @Composable
-private fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit) {
+internal fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit) {
     val hero = items[0]
     val mix = items.drop(1)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1187,4 +1193,67 @@ internal fun Modifier.topHighlight(): Modifier = this.drawBehind {
         end = androidx.compose.ui.geometry.Offset(size.width * 0.82f, 1.dp.toPx()),
         strokeWidth = 1.5.dp.toPx(),
     )
+}
+
+
+@Composable
+internal fun BeatifyRecentGrid(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { com.music.bitchord.ui.design.MonoLabel("Recently played", size = 11) }
+            com.music.bitchord.ui.design.MonoLabel("See all", color = com.music.bitchord.ui.design.BDT.Text)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items.forEach { it0 ->
+                Box(Modifier.weight(1f)) {
+                    com.music.bitchord.ui.design.GlassCard(onClick = { onClick(it0) }) {
+                        AsyncImage(
+                            model = it0.thumbnailUrl.artworkAt(CARD_ART_PX),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(com.music.bitchord.ui.design.BDT.High),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(it0.title, style = MaterialTheme.typography.titleMedium, color = com.music.bitchord.ui.design.BDT.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(4.dp))
+                        Text(it0.subtitle, style = MaterialTheme.typography.bodyMedium, color = com.music.bitchord.ui.design.BDT.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            if (items.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+internal fun BeatifyQuickPicks(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { com.music.bitchord.ui.design.MonoLabel("Quick picks", size = 11) }
+            com.music.bitchord.ui.design.MonoLabel("For you")
+        }
+        items.forEachIndexed { i, it0 ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(com.music.bitchord.ui.design.BDT.Border))
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { onClick(it0) }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AsyncImage(
+                    model = it0.thumbnailUrl.artworkAt(CARD_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(com.music.bitchord.ui.design.BDT.High),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(it0.title, style = MaterialTheme.typography.bodyLarge, color = com.music.bitchord.ui.design.BDT.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it0.subtitle, style = MaterialTheme.typography.bodyMedium, color = com.music.bitchord.ui.design.BDT.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                androidx.compose.foundation.Canvas(Modifier.size(48.dp)) {
+                    val c = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2)
+                    for (d in -1..1) drawCircle(Color(0xFF8A8A8A), 2.dp.toPx(), androidx.compose.ui.geometry.Offset(c.x, c.y + d * 6.dp.toPx()))
+                }
+            }
+        }
+    }
 }
