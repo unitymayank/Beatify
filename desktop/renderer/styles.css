@@ -437,3 +437,72 @@ body[data-theme="light"] .lr-line .kw{--kw-off:rgba(0,0,0,.4);background-image:l
 body[data-theme="light"] .lr-line .kw.kw-on{filter:drop-shadow(0 0 6px rgba(0,0,0,.3))}
 .pb-strip .kw{--kw-off:rgba(255,255,255,.55);background-image:linear-gradient(90deg,#fff var(--p),var(--kw-off) var(--p))}
 body[data-theme="light"] .pb-strip .kw{--kw-off:rgba(0,0,0,.45);background-image:linear-gradient(90deg,#0A0A0A var(--p),var(--kw-off) var(--p))}
+
+/* ---------- liquid glass mode ---------- */
+body[data-glass="1"]{
+  --glass:rgba(255,255,255,.055);
+  --glass-raised:rgba(255,255,255,.10);
+  --glass-soft:rgba(255,255,255,.03);
+  --border:rgba(255,255,255,.15);
+  --top-edge:rgba(255,255,255,.5);
+}
+body[data-glass="1"]::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(55% 42% at 18% 108%,rgba(255,45,45,.16),transparent 70%),
+    radial-gradient(48% 40% at 84% 110%,rgba(124,92,255,.18),transparent 70%),
+    radial-gradient(40% 32% at 60% -8%,rgba(255,255,255,.05),transparent 70%);
+}
+body[data-theme="light"][data-glass="1"]{
+  --glass:rgba(255,255,255,.34);
+  --glass-raised:rgba(255,255,255,.55);
+  --glass-soft:rgba(255,255,255,.22);
+  --border:rgba(255,255,255,.6);
+  --top-edge:rgba(255,255,255,.95);
+}
+body[data-theme="light"][data-glass="1"]::after{
+  background:
+    radial-gradient(55% 42% at 18% 108%,rgba(255,45,45,.14),transparent 70%),
+    radial-gradient(48% 40% at 84% 110%,rgba(124,92,255,.22),transparent 70%),
+    radial-gradient(40% 32% at 60% -8%,rgba(255,255,255,.5),transparent 70%);
+}
+body[data-glass="1"] .glass{
+  backdrop-filter:blur(42px) saturate(1.7);-webkit-backdrop-filter:blur(42px) saturate(1.7);
+  box-shadow:0 10px 36px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.20),inset 0 -1px 0 rgba(0,0,0,.10);
+}
+body[data-theme="light"][data-glass="1"] .glass{
+  box-shadow:0 10px 36px rgba(60,50,90,.14),inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(0,0,0,.04);
+}
+body[data-glass="1"] .glass::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.13),transparent 42%,transparent 62%,rgba(255,255,255,.05));
+}
+body[data-glass="1"] #playerbar{
+  background:rgba(255,255,255,.045);
+  backdrop-filter:blur(48px) saturate(1.7);-webkit-backdrop-filter:blur(48px) saturate(1.7);
+  border-top:1px solid var(--top-edge);
+}
+body[data-theme="light"][data-glass="1"] #playerbar{background:rgba(255,255,255,.3)}
+body[data-glass="1"] #sidebar,body[data-glass="1"] #rightpanel{
+  background:rgba(255,255,255,.02);
+  backdrop-filter:blur(32px) saturate(1.5);-webkit-backdrop-filter:blur(32px) saturate(1.5);
+}
+body[data-theme="light"][data-glass="1"] #sidebar,body[data-theme="light"][data-glass="1"] #rightpanel{background:rgba(255,255,255,.16)}
+body[data-glass="1"] .pill-btn,body[data-glass="1"] .seg,body[data-glass="1"] .icon-btn,body[data-glass="1"] #global-search,body[data-glass="1"] .gear-btn{
+  backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);
+}
+body[data-glass="1"] .toggle{background:rgba(255,255,255,.14)}
+body[data-glass="1"] #fullscreen-lyrics{background:rgba(0,0,0,.55);backdrop-filter:blur(8px)}
+
+/* ---------- light mode lyric contrast polish ---------- */
+body[data-theme="light"] .lr-line{color:rgba(0,0,0,.52)}
+body[data-theme="light"] .lr-line[data-dist="1"]{opacity:.95}
+body[data-theme="light"] .lr-line[data-dist="2"]{opacity:.85}
+body[data-theme="light"] .lr-line[data-dist="3"]{opacity:.72}
+body[data-theme="light"] .lr-line[data-dist="4"]{opacity:.6}
+#np-lr-lines .lr-line[data-dist="1"],.rp-lyrics .lr-line[data-dist="1"]{filter:blur(.5px)}
+#np-lr-lines .lr-line[data-dist="2"],.rp-lyrics .lr-line[data-dist="2"]{filter:blur(.75px)}
+#np-lr-lines .lr-line[data-dist="3"],.rp-lyrics .lr-line[data-dist="3"]{filter:blur(1.2px)}
+#np-lr-lines .lr-line[data-dist="4"],.rp-lyrics .lr-line[data-dist="4"]{filter:blur(1.8px)}
+body[data-theme="light"] .lr-line .kw{--kw-off:rgba(0,0,0,.5)}
+body[data-theme="light"] .microlabel{color:rgba(0,0,0,.5)}

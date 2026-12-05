@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.9',
+    appVersion:async()=>'1.0.10',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -42,20 +42,20 @@ const S = {
   queue:[], qIndex:-1,
   playing:false, shuffle:false, repeat:'off',
   volume:0.8, liked:new Set(), recent:[], lastTrackId:null,
-  playlists:[], theme:'dark', gridOn:true, lyricFont:'auto',
+  playlists:[], theme:'dark', gridOn:true, lyricFont:'auto', glassOn:false,
   eq:[0,0,0,0,0], eqPreset:'flat',
   sleepTimer:null, rightPanel:null, // 'queue' | 'lyrics'
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.9',
+  appVersion:'1.0.10',
   homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
   try{
     localStorage.setItem('beatify-state', JSON.stringify({
       liked:[...S.liked], online:Object.values(S.online).slice(-300), recent:S.recent.slice(0,30), volume:S.volume, theme:S.theme,
-      gridOn:S.gridOn, eq:S.eq, eqPreset:S.eqPreset, playlists:S.playlists, lastTrackId:S.lastTrackId, lyricFont:S.lyricFont
+      gridOn:S.gridOn, eq:S.eq, eqPreset:S.eqPreset, playlists:S.playlists, lastTrackId:S.lastTrackId, lyricFont:S.lyricFont, glassOn:S.glassOn
     }));
   }catch(e){}
 }
@@ -65,7 +65,7 @@ function restore(){
     if(!d) return;
     S.liked = new Set(d.liked||[]); S.recent = d.recent||[]; S.volume = d.volume ?? 0.8;
     S.theme = d.theme||'dark'; S.gridOn = d.gridOn !== false; S.eq = d.eq||[0,0,0,0,0];
-    S.eqPreset = d.eqPreset||'flat'; (d.online||[]).forEach(t=>{ S.online[t.id]=t; }); S.playlists = d.playlists||[]; S.lastTrackId = d.lastTrackId||null; S.lyricFont = d.lyricFont||'auto';
+    S.eqPreset = d.eqPreset||'flat'; (d.online||[]).forEach(t=>{ S.online[t.id]=t; }); S.playlists = d.playlists||[]; S.lastTrackId = d.lastTrackId||null; S.lyricFont = d.lyricFont||'auto'; S.glassOn = !!d.glassOn;
   }catch(e){}
 }
 
@@ -210,6 +210,7 @@ function applyTheme(){
   document.body.dataset.theme = S.theme;
   document.body.classList.toggle('no-grid', !S.gridOn);
   document.body.dataset.lyricFont = S.lyricFont||'auto';
+  document.body.dataset.glass = S.glassOn?'1':'0';
 }
 function renderAll(){
   applyTheme();
@@ -604,6 +605,7 @@ function viewSettings(){
       <h3>Playback &amp; Appearance</h3>
       <div class="set-row"><div class="sr-info"><div class="sr-name">Dark Theme</div><div class="sr-desc">OLED black canvas. Turn off for the light studio theme.</div></div><button class="toggle ${S.theme==='dark'?'on':''}" id="set-theme"></button></div>
       <div class="set-row"><div class="sr-info"><div class="sr-name">Subtle Dot-Matrix Grid</div><div class="sr-desc">Show 4px background grid across the workspace.</div></div><button class="toggle ${S.gridOn?'on':''}" id="set-grid"></button></div>
+      <div class="set-row"><div class="sr-info"><div class="sr-name">Liquid Glass UI</div><div class="sr-desc">Panels turn into translucent liquid glass with deep blur, refraction highlights and an ambient glow.</div></div><button class="toggle ${S.glassOn?'on':''}" id="set-glass"></button></div>
       <div class="set-row"><div class="sr-info"><div class="sr-name">Volume</div><div class="sr-desc">Master output level.</div></div><div class="vol-dots" id="set-vol">${volDots()}</div></div>
       <div class="set-row"><div class="sr-info"><div class="sr-name">Lyrics Font</div><div class="sr-desc">Font for the lyrics panel and full screen lyrics. Auto matches the Android app: pixel font on the current line.</div></div>
         <div class="seg" id="lr-font" style="flex:none">
@@ -940,6 +942,7 @@ function bindMain(){
   const st = $('#set-theme'); if(st) st.onclick=()=>{ toggleTheme(); };
   $$('#lr-font button').forEach(b=>b.onclick=()=>{ S.lyricFont=b.dataset.lf; persist(); applyTheme(); renderMain(); });
   const sg = $('#set-grid'); if(sg) sg.onclick=()=>{ S.gridOn=!S.gridOn; persist(); applyTheme(); renderMain(); };
+  const sgl = $('#set-glass'); if(sgl) sgl.onclick=()=>{ S.glassOn=!S.glassOn; persist(); applyTheme(); renderMain(); };
   bindVol($('#set-vol'));
   $$('#sleep-seg [data-sleep]',m).forEach(b=>b.onclick=()=>setSleep(+b.dataset.sleep));
   const cl = $('#clear-lib'); if(cl) cl.onclick=async()=>{ if(confirm('Clear the library? Files on disk are not touched.')){ S.tracks=[]; S.folders=[]; S.queue=[]; S.qIndex=-1; await B.saveLibrary({folders:[],tracks:[]}); renderAll(); } };
