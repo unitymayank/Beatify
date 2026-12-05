@@ -1412,13 +1412,15 @@ private fun BitChordApp(
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+    val settingsLabel = stringResource(R.string.settings)
+    // The bar is Home / Search / Library / Settings. Explore and Radio are still
+    // pages (selectedTab keeps its five values) but no longer have a tab.
+    val tabs = remember(homeLabel, libraryLabel, searchLabel, settingsLabel) {
         listOf(
             BottomTab(homeLabel, BitChordIcons.Home),
-            BottomTab(exploreLabel, BitChordIcons.TabExplore),
-            BottomTab(radioLabel, BitChordIcons.TabRadio),
-            BottomTab(libraryLabel, BitChordIcons.TabLibrary),
             BottomTab(searchLabel, BitChordIcons.TabSearch),
+            BottomTab(libraryLabel, BitChordIcons.TabLibrary),
+            BottomTab(settingsLabel, com.music.bitchord.ui.icons.SfIcons.Tune),
         )
     }
 
@@ -3380,6 +3382,16 @@ private fun BitChordApp(
                             SettingsScreen(
                                 section = (pageRoute as? AppRoute.SettingsSection)?.category,
                                 onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+                                onOpenExplore = {
+                                    navigator.clear()
+                                    viewModel.closeMoodGenre()
+                                    selectedTab = TAB_EXPLORE
+                                },
+                                onOpenRadio = {
+                                    navigator.clear()
+                                    viewModel.closeMoodGenre()
+                                    selectedTab = TAB_RADIO
+                                },
                                 onOpenChoice = { navigator.push(AppRoute.SettingsChoice(it)) },
                                 windowWidth = windowWidth,
                                 signedIn = signedIn,
@@ -4110,8 +4122,12 @@ private fun BitChordApp(
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title
                             selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
-                                if (it.label == "Play") stringResource(R.string.listen_now) else it.label
+                            else -> when (selectedTab) {
+                                TAB_EXPLORE -> exploreLabel
+                                TAB_RADIO -> radioLabel
+                                TAB_LIBRARY -> libraryLabel
+                                TAB_SEARCH -> searchLabel
+                                else -> homeLabel
                             }
                         }
                     },
@@ -4454,14 +4470,31 @@ private fun BitChordApp(
                 // One tab handler, whichever bar is drawing it.
                 // A tab is a fresh start: everything pushed over the old one —
                 // routes and release pages alike — goes with it.
-                val onTabSelected: (Int) -> Unit = { index ->
+                // Bar position -> page. Explore and Radio have no tab, so while one
+                // of them is up the bar shows Home as its parent.
+                val barIndex = when {
+                    AppRoute.Settings in navigator -> 3
+                    selectedTab == TAB_SEARCH -> 1
+                    selectedTab == TAB_LIBRARY -> 2
+                    else -> 0
+                }
+                val onTabSelected: (Int) -> Unit = { barPosition ->
+                    val index = when (barPosition) {
+                        1 -> TAB_SEARCH
+                        2 -> TAB_LIBRARY
+                        else -> TAB_HOME
+                    }
                     navigator.clear()
                     viewModel.closeMoodGenre()
-                    selectedTab = index
+                    if (barPosition == 3) {
+                        navigator.push(AppRoute.Settings)
+                    } else {
+                        selectedTab = index
+                    }
 
                     // Every search tab tap resets the field, focuses it, and opens
                     // the keyboard through SearchScreen's focus request.
-                    if (index == TAB_SEARCH) {
+                    if (index == TAB_SEARCH && barPosition == 1) {
                         viewModel.onQueryChange("")
                         searchFocusRequested = true
                     }
@@ -4497,7 +4530,7 @@ private fun BitChordApp(
                     // and the pair folds together on scroll. See [GlassNavBar].
                     GlassNavBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab,
+                        selectedIndex = barIndex,
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
@@ -4565,7 +4598,7 @@ private fun BitChordApp(
                     }
                     FloatingBottomBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab,
+                        selectedIndex = barIndex,
                         hazeState = hazeState,
                         onTabSelected = onTabSelected,
                         onActiveTabTap = onActiveTabTap,

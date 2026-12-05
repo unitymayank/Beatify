@@ -241,6 +241,9 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    /** Explore and Radio left the tab bar; these keep them one tap away. */
+    onOpenExplore: () -> Unit = {},
+    onOpenRadio: () -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -574,6 +577,35 @@ fun SettingsScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+            }
+
+            // Explore and Radio are out of the tab bar but stay reachable here.
+            if (!searching) {
+                GlassCard(
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                    radius = BDT.R20,
+                    padding = 16.dp,
+                ) {
+                    MonoLabel("DISCOVER", color = BDT.Muted)
+                    Spacer(Modifier.height(4.dp))
+                    listOf(
+                        stringResource(R.string.explore) to onOpenExplore,
+                        stringResource(R.string.radio) to onOpenRadio,
+                    ).forEach { (label, open) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable(onClick = open).padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = BDT.Text,
+                                modifier = Modifier.weight(1f),
+                            )
+                            MonoLabel("›", color = BDT.Muted)
+                        }
+                    }
                 }
             }
 
