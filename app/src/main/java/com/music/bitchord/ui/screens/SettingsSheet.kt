@@ -169,6 +169,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.design.BDT
 import com.music.bitchord.ui.design.Eyebrow
 import com.music.bitchord.ui.design.GlassCard
+import com.music.bitchord.ui.design.BeatifySegmented
 import com.music.bitchord.ui.design.MonoLabel
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
@@ -536,6 +537,42 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // The mockup's Appearance card: the theme as a segmented control.
+            if (!searching) {
+                GlassCard(
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                    radius = BDT.R20,
+                    padding = 16.dp,
+                ) {
+                    MonoLabel("APPEARANCE", color = BDT.Muted)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        stringResource(R.string.theme),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = BDT.Text,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    BeatifySegmented(
+                        options = listOf("Dark", "Light", "Auto"),
+                        selected = when (theme) {
+                            ThemeMode.DARK -> 0
+                            ThemeMode.LIGHT -> 1
+                            ThemeMode.SYSTEM -> 2
+                        },
+                        onSelect = { index ->
+                            AppSettings.setThemeMode(
+                                when (index) {
+                                    0 -> ThemeMode.DARK
+                                    1 -> ThemeMode.LIGHT
+                                    else -> ThemeMode.SYSTEM
+                                },
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
 
