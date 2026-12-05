@@ -2594,6 +2594,10 @@ fun NowPlayingScreen(
                                     onPrevious = onPrevious,
                                     onPlayPause = onPlayPause,
                                     onNext = onNext,
+                                    shuffleEnabled = shuffleEnabled,
+                                    repeatMode = repeatMode,
+                                    onToggleShuffle = onToggleShuffle,
+                                    onCycleRepeat = onCycleRepeat,
                                     compact = compact,
                                     animationsActive = !panelOpen,
                                 )
@@ -2724,7 +2728,7 @@ fun NowPlayingScreen(
                         .offset {
                             val sleeveBottom = dockFrame.sleeve.bottom
                             val y = if (sleeveBottom > 0f) {
-                                sleeveBottom - lyricsPillHeight / 2f
+                                sleeveBottom - lyricsPillHeight - 10.dp.toPx()
                             } else {
                                 playerBounds.height - 250.dp.toPx()
                             }

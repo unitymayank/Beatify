@@ -647,6 +647,12 @@ internal fun TransportRow(
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
+    // Mockup transport: shuffle and repeat ride the same row as the skips.
+    // Null leaves the three-button row (video fullscreen, landscape).
+    shuffleEnabled: Boolean? = null,
+    repeatMode: Int? = null,
+    onToggleShuffle: () -> Unit = {},
+    onCycleRepeat: () -> Unit = {},
     compact: Boolean = false,
     animationsActive: Boolean = true,
 ) {
@@ -670,6 +676,17 @@ internal fun TransportRow(
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (shuffleEnabled != null) {
+            ModeToggleGlyph(
+                icon = BitChordIcons.Shuffle,
+                contentDescription = stringResource(
+                    if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off,
+                ),
+                active = shuffleEnabled,
+                onClick = onToggleShuffle,
+                haptic = if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
+            )
+        }
         TransportGlyph(
             icon = Res.drawable.ic_player_previous,
             contentDescription = stringResource(Res.string.widget_previous),
@@ -713,6 +730,74 @@ internal fun TransportRow(
             enabled = nextEnabled,
             haptic = Haptic.SkipNext,
             skipMotion = nextMotion,
+        )
+        if (repeatMode != null) {
+            ModeToggleGlyph(
+                icon = BitChordIcons.Repeat,
+                contentDescription = when (repeatMode) {
+                    RepeatModes.ONE -> stringResource(Res.string.repeat_one)
+                    RepeatModes.ALL -> stringResource(Res.string.repeat_all)
+                    else -> stringResource(Res.string.repeat_off)
+                },
+                active = repeatMode != RepeatModes.OFF,
+                badge = if (repeatMode == RepeatModes.ONE) "1" else null,
+                onClick = onCycleRepeat,
+                haptic = when (repeatMode) {
+                    RepeatModes.OFF -> Haptic.ToggleOn
+                    RepeatModes.ONE -> Haptic.ToggleOff
+                    else -> Haptic.Select
+                },
+            )
+        }
+    }
+}
+
+/** Shuffle/repeat beside the skips: a plain glyph, red dot under it while on. */
+@Composable
+private fun ModeToggleGlyph(
+    icon: ImageVector,
+    contentDescription: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    haptic: Haptic = Haptic.Tap,
+    badge: String? = null,
+) {
+    val haptics = rememberHaptics()
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .size(PLAYER_SKIP_TOUCH_SIZE)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                haptics.play(haptic)
+                onClick()
+            },
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = PlayerInk.c.copy(alpha = if (active) 1f else 0.55f),
+                modifier = Modifier.size(28.dp),
+            )
+            if (badge != null) {
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PlayerInk.c,
+                    modifier = Modifier.offset(x = 6.dp, y = (-2).dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Box(
+            Modifier
+                .size(4.dp)
+                .clip(CircleShape)
+                .background(if (active) Color(0xFFFF2D2D) else Color.Transparent),
         )
     }
 }
@@ -1182,15 +1267,10 @@ private fun TransportGlyph(
             .size(touchSize)
             .then(
                 if (playPauseMotion != null) Modifier.drawBehind {
+                    // Mockup: solid signal-red disc under the white play glyph.
                     drawCircle(
-                        brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                            listOf(
-                                androidx.compose.ui.graphics.Color(0x66FF2A2A),
-                                androidx.compose.ui.graphics.Color.Transparent,
-                            ),
-                            radius = this.size.minDimension * 0.95f,
-                        ),
-                        radius = this.size.minDimension * 0.95f,
+                        color = androidx.compose.ui.graphics.Color(0xFFFF2D2D),
+                        radius = this.size.minDimension * 0.36f,
                     )
                 } else Modifier,
             )
@@ -1239,7 +1319,7 @@ private fun TransportGlyph(
                 playPainter = painterResource(Res.drawable.ic_player_play),
                 pausePainter = painterResource(Res.drawable.ic_player_pause),
                 contentDescription = contentDescription,
-                tint = PlayerInk.c.copy(alpha = alpha),
+                tint = Color.White.copy(alpha = alpha),
                 modifier = Modifier.size(size),
             )
         } else {
