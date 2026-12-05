@@ -2715,12 +2715,23 @@ fun NowPlayingScreen(
                     .then(dockHost)
                     .background(Color.Black),
             ) {
-                // Mockup: TAP FOR LYRICS / TAP FOR ARTWORK pill
+                // Mockup: TAP FOR LYRICS / TAP FOR ARTWORK pill, riding the
+                // sleeve's bottom edge; the sleeve rect is in this box's space.
+                var lyricsPillHeight by remember { mutableStateOf(0) }
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 250.dp)
+                        .align(Alignment.TopCenter)
+                        .offset {
+                            val sleeveBottom = dockFrame.sleeve.bottom
+                            val y = if (sleeveBottom > 0f) {
+                                sleeveBottom - lyricsPillHeight / 2f
+                            } else {
+                                playerBounds.height - 250.dp.toPx()
+                            }
+                            IntOffset(0, y.roundToInt().coerceAtLeast(0))
+                        }
                         .zIndex(5f)
+                        .onSizeChanged { lyricsPillHeight = it.height }
                         .clip(RoundedCornerShape(50))
                         .background(Color.White.copy(alpha = 0.12f))
                         .clickable { toggleLyrics() }
@@ -4237,6 +4248,7 @@ fun NowPlayingScreen(
                                     val artistColor = chromeWhite(0.55f)
                                     Column {
                                         MarqueeText(
+                                            startDelayMillis = 1800,
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(fontFamily = MaterialTheme.typography.headlineLarge.fontFamily,
                                                 fontSize = 26.sp,
@@ -4287,7 +4299,9 @@ fun NowPlayingScreen(
                                 hazeState = playerHaze,
                                 overlayOpen = { overlayOpen.value },
                             ) {
-                                if (signedIn || song.localUri != null) {
+                                // Mockup: the heart is always beside the title.
+                                // Signed-out, the tap lands in the local Liked collection.
+                                if (true) {
                                     val liked = likeStatus == LikeStatus.LIKE
                                     CircleGlyph(
                                         icon = if (liked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
