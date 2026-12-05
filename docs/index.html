@@ -217,6 +217,12 @@ body.lock{overflow:hidden}
 .ready .hero h1 .ch{opacity:1;transform:none}
 .eyebrow{display:flex;align-items:center;gap:16px}
 .eyebrow::after{content:"";flex:1;height:1px;background:var(--line)}
+.win-shots{display:grid;grid-template-columns:repeat(2,1fr);gap:24px;margin:48px 0 24px}
+.win-shots figure{margin:0}
+.win-shots img{width:100%;height:auto;display:block;border-radius:var(--r-lg,16px);border:1px solid var(--line)}
+.win-shots figcaption{margin-top:12px}
+@media(max-width:720px){.win-shots{grid-template-columns:1fr}}
+.dl .cta-row{flex-wrap:wrap}
 section.band{border-top:1px solid var(--line)}
 .split{display:grid;gap:16px 48px;grid-template-columns:1fr;align-items:end}
 @media(min-width:900px){.split{grid-template-columns:1fr 1fr}}
@@ -290,9 +296,10 @@ body{transition:background-color 300ms var(--ease),color 300ms var(--ease)}
     <li><a href="#features">Features</a></li>
     <li><a href="#design">Design</a></li>
     <li><a href="#screens">Screens</a></li>
+    <li><a href="#windows">Windows</a></li>
     <li><a href="https://github.com/unitymayank/Beatify">Repo</a></li>
   </ul>
-  <a class="btn btn-white btn-sm" href="https://github.com/unitymayank/Beatify">Download</a>
+  <a class="btn btn-white btn-sm" href="#download">Download</a>
 </nav>
 
 <div id="spkMsg" class="spk-msg" role="status" aria-live="polite"></div>
@@ -371,12 +378,12 @@ bgm.addEventListener('ended',spkOff);
 <section class="hero" id="top">
   <div class="hero-art" aria-hidden="true"><canvas id="sh"></canvas><canvas id="art" width="480" height="480"></canvas><div class="veil"></div></div>
   <div class="wrap hero-inner">
-    <div class="meta-row label"><span><span class="led" aria-hidden="true"></span>NOW PLAYING</span><span>ANDROID</span><span>OPEN SOURCE</span><span style="font-variant-numeric:tabular-nums">V1.0</span></div>
+    <div class="meta-row label"><span><span class="led" aria-hidden="true"></span>NOW PLAYING</span><span>ANDROID + WINDOWS</span><span>OPEN SOURCE</span><span style="font-variant-numeric:tabular-nums">V1.0</span></div>
     <h1 id="h1">Music, shown as a <em>machine.</em></h1>
     <p class="sub">A pure black music player. Dots, bars and LEDs show what is really playing. One red signal. Nothing else.</p>
     <div class="cta-row">
-      <a class="btn btn-white" href="https://github.com/unitymayank/Beatify">Download the app</a>
-      <a class="btn btn-ghost" href="https://github.com/unitymayank/Beatify">View on GitHub</a>
+      <a class="btn btn-white" href="https://github.com/unitymayank/Beatify/releases">Download for Android</a>
+      <a class="btn btn-ghost" href="https://github.com/unitymayank/Beatify/releases/download/desktop-v1.0.1/Beatify-1.0.1-win.zip">Download for Windows</a>
     </div>
     <div class="glass hero-card">
       <canvas id="eq" width="96" height="96" role="img" aria-label="Animated 8 by 8 dot equalizer"></canvas>
@@ -502,6 +509,23 @@ bgm.addEventListener('ended',spkOff);
   </div>
 </section>
 
+<!-- 4b. WINDOWS -->
+<section id="windows" class="band">
+  <div class="wrap">
+    <span class="label eyebrow">04b / WINDOWS</span>
+    <h2 class="rv">Now on Windows.</h2>
+    <p class="lead rv">The same black machine on your desktop. Plays your local files, with a 5-band dot equalizer, sleep timer, queue and lyrics panels, and full screen blurred lyrics. Free. Unzip and run Beatify.exe.</p>
+    <div class="cta-row rv"><a class="btn btn-white" href="https://github.com/unitymayank/Beatify/releases/download/desktop-v1.0.1/Beatify-1.0.1-win.zip">Download for Windows</a><a class="btn btn-ghost" href="https://github.com/unitymayank/Beatify/releases/tag/desktop-v1.0.1">Release notes</a></div>
+    <div class="win-shots">
+      <figure class="rv"><img src="img/windows-dark.webp" alt="Beatify for Windows, dark theme: home with continue listening, daily mix and lyrics panel" loading="lazy"><figcaption class="label">DARK THEME</figcaption></figure>
+      <figure class="rv"><img src="img/windows-light.webp" alt="Beatify for Windows, light theme home screen" loading="lazy"><figcaption class="label">LIGHT THEME</figcaption></figure>
+      <figure class="rv"><img src="img/windows-lyrics.webp" alt="Beatify for Windows full screen lyrics with blurred lines and the current word underlined in red" loading="lazy"><figcaption class="label">FULL SCREEN LYRICS</figcaption></figure>
+      <figure class="rv"><img src="img/windows-settings.webp" alt="Beatify for Windows audio tools and settings with equalizer and sleep timer" loading="lazy"><figcaption class="label">AUDIO TOOLS AND SETTINGS</figcaption></figure>
+    </div>
+    <p class="label cap">SCREENSHOTS OF THE WINDOWS APP WITH DEMO TRACKS. WINDOWS MAY SHOW A SMARTSCREEN WARNING (UNSIGNED APP): MORE INFO, THEN RUN ANYWAY.</p>
+  </div>
+</section>
+
 <!-- 5b. FAQ (Kilnwave blend): borderless, plus turns to minus -->
 <section class="band" id="faq">
   <div class="wrap">
@@ -522,9 +546,9 @@ bgm.addEventListener('ended',spkOff);
     <div class="dots-row" aria-hidden="true"><b></b><b></b><b></b><b class="r"></b><b></b><b></b><b></b></div>
     <span class="label eyebrow">06 / GET BEATIFY</span>
     <h2 class="rv">Press play on the machine.</h2>
-    <p class="lead rv">Free and open source. Grab the Android build from GitHub.</p>
-    <div class="cta-row rv"><a class="btn btn-white" href="https://github.com/unitymayank/Beatify">Download the app</a><a class="btn btn-ghost" href="https://github.com/unitymayank/Beatify">View the repository</a></div>
-    <p class="label micro">ANDROID / OPEN SOURCE / NO ADS</p>
+    <p class="lead rv">Free and open source. Grab the Android build or the Windows app from GitHub.</p>
+    <div class="cta-row rv"><a class="btn btn-white" href="https://github.com/unitymayank/Beatify/releases">Download for Android</a><a class="btn btn-white" href="https://github.com/unitymayank/Beatify/releases/download/desktop-v1.0.1/Beatify-1.0.1-win.zip">Download for Windows</a><a class="btn btn-ghost" href="https://github.com/unitymayank/Beatify">View the repository</a></div>
+    <p class="label micro">ANDROID / WINDOWS / OPEN SOURCE / NO ADS</p>
   </div>
 </section>
 </main>
