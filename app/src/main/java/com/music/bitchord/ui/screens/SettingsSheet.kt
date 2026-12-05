@@ -170,6 +170,7 @@ import com.music.bitchord.ui.design.BDT
 import com.music.bitchord.ui.design.Eyebrow
 import com.music.bitchord.ui.design.GlassCard
 import com.music.bitchord.ui.design.BeatifySegmented
+import com.music.bitchord.ui.design.BeatifyToggle
 import com.music.bitchord.ui.design.MonoLabel
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
@@ -624,6 +625,45 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                         )
                         MonoLabel("›", color = BDT.Muted)
+                    }
+                }
+            }
+
+            // The mockup's Storage card: Wi-Fi only downloads and the audio cache.
+            if (!searching) {
+                GlassCard(
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                    radius = BDT.R20,
+                    padding = 16.dp,
+                ) {
+                    MonoLabel("STORAGE", color = BDT.Muted)
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.download_wifi_only),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = BDT.Text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        BeatifyToggle(
+                            checked = wifiOnlyDownloads,
+                            onChange = { AppSettings.setWifiOnlyDownloads(it) },
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.clear_song_cache_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = BDT.Text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .border(1.dp, BDT.Border, RoundedCornerShape(50))
+                                .clickable { confirmClearSongCache = true }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        ) { MonoLabel("CLEAR", color = BDT.Text) }
                     }
                 }
             }
