@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.7',
+    appVersion:async()=>'1.0.8',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -48,7 +48,7 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.7',
+  appVersion:'1.0.8',
   homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
@@ -1057,7 +1057,7 @@ function lyricScrollTo(box,target,dur,instant){
 function lyricLineTarget(box,i){
   const el = box.querySelector(`[data-i="${i}"]`);
   if(!el) return 0;
-  const anchor = box.classList.contains('fs-lines') ? 0.32 : 0.5;
+  const anchor = box.classList.contains('fs-lines') ? 0.18 : 0.5;
   return el.offsetTop - box.clientHeight*anchor + el.offsetHeight/2;
 }
 function lrcBoxes(){

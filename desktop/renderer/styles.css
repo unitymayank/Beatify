@@ -270,7 +270,7 @@ body[data-theme="light"] .np-chip{background:rgba(255,255,255,.6);color:#0A0A0A}
 #np-lr-lines{height:216px;overflow-y:auto}
 .lrc-spacer{height:108px;flex:none}
 .lr-line{color:var(--text3);font-size:13.5px;padding:3px 0;transform-origin:left center;transition:opacity 400ms var(--lyric-ease),filter 400ms var(--lyric-ease),transform 400ms var(--lyric-ease),color 400ms var(--lyric-ease);will-change:opacity,filter,transform}
-.lr-line[data-dist="0"]{color:var(--text);font-weight:700;transform:scale(1.04)}
+.lr-line[data-dist="0"]{color:var(--text);font-weight:700;transform:scale(1.04);font-family:var(--font-dot);letter-spacing:.02em}
 .lr-line[data-dist="1"]{opacity:.8;filter:blur(1px)}
 .lr-line[data-dist="2"]{opacity:.7;filter:blur(1px)}
 .lr-line[data-dist="3"]{opacity:.58;filter:blur(1.7px)}
@@ -387,10 +387,10 @@ body[data-theme="light"] .np-chip{background:rgba(255,255,255,.6);color:#0A0A0A}
 #fullscreen-lyrics .fs-bg.dark-wash::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.38)}
 #fullscreen-lyrics .fs-bg.light-wash::after{content:"";position:absolute;inset:0;background:rgba(243,241,238,.42)}
 #fullscreen-lyrics .fs-esc{position:absolute;top:26px;right:36px;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;color:rgba(255,255,255,.55);z-index:2}
-#fullscreen-lyrics .fs-lines{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-start;gap:2.4vh;padding:36vh 7vw 70vh;z-index:1;overflow-y:auto}
+#fullscreen-lyrics .fs-lines{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-start;gap:2.4vh;padding:20vh 7vw 78vh;z-index:1;overflow-y:auto}
 .fs-lines .lrc-spacer{height:0}
 .fs-lines .lr-line{font-family:var(--font-display);font-weight:700;font-size:clamp(30px,4.6vh,52px);line-height:1.18;color:#fff;white-space:pre-wrap;padding:0;transform-origin:left center}
-.fs-lines .lr-line[data-dist="0"]{transform:scale(1.02)}
+.fs-lines .lr-line[data-dist="0"]{font-family:var(--font-dot);font-weight:400;font-size:clamp(34px,5.4vh,60px);letter-spacing:.02em;transform:none}
 .fs-lines .lr-gap i{background:#fff}
 #fullscreen-lyrics.light .fs-lines .lr-line{color:#0A0A0A}
 #fullscreen-lyrics.light .fs-lines .lr-gap i{background:#0A0A0A}
