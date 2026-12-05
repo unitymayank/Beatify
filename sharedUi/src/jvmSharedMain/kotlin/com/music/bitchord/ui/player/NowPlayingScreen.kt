@@ -42,6 +42,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -108,6 +109,8 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import com.music.bitchord.ui.design.BDT
+import com.music.bitchord.ui.design.RedDot
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -708,6 +711,22 @@ private fun videoFullscreenInPlace(windowWidth: Dp, windowHeight: Dp): Boolean =
 
 /** How long the player stands under the lyrics untouched before standing down. */
 private const val LYRICS_CONTROLS_IDLE_MS = 5_000L
+/** The mockup's artwork badge: a red dot and the quality label in a dark pill. */
+@Composable
+private fun ArtworkQualityPill(song: Song, isLoading: Boolean, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(BDT.Card.copy(alpha = 0.75f))
+            .border(1.dp, BDT.Border, RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RedDot(5.dp)
+        PlaybackQualityLabel(song = song, isLoading = isLoading, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
 /** Default Spotify Canvas delay before its optional automatic collapse. */
 private const val SPOTIFY_CANVAS_CONTROLS_IDLE_MS = 5_000L
 /** One shared travel time keeps the deck, credits and stats moving as a unit. */
@@ -2705,6 +2724,24 @@ fun NowPlayingScreen(
                     .then(dockHost)
                     .background(Color.Black),
             ) {
+                // The mockup's quality pill, bottom-right on the expanded card.
+                // Player coordinates like the sleeve's own rects; gone in the
+                // hero, video and collapsed shapes.
+                if (!heroMode && !videoMode && !collapseStarted && !expandedSquare.isEmpty) {
+                    ArtworkQualityPill(
+                        song = song,
+                        isLoading = isLoading,
+                        modifier = Modifier
+                            .zIndex(2f)
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(Constraints())
+                                val inset = 12.dp.toPx()
+                                val x = (expandedSquare.right - placeable.width - inset).roundToInt()
+                                val y = (expandedSquare.bottom - placeable.height - inset).roundToInt()
+                                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x, y) }
+                            },
+                    )
+                }
                 // Three themes, one rule between them: a full-screen Spotify Canvas
                 // is its own backdrop until a panel opens.
                 //
@@ -4630,15 +4667,7 @@ fun NowPlayingScreen(
                             ?.let { it.start..it.end },
                         onScrub = onScrub,
                         onScrubFinished = onScrubFinished,
-                    ) {
-                        PlaybackQualityLabel(
-                            song = song,
-                            isLoading = isLoading,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(horizontal = 8.dp),
-                        )
-                    }
+                    )
 
                     val transport: @Composable () -> Unit = {
                         TransportRow(
