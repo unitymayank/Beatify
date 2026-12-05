@@ -282,6 +282,9 @@ body[data-theme="light"] .np-chip{background:rgba(255,255,255,.6);color:#0A0A0A}
 .lr-gap i.on{opacity:.9;transform:scale(1)}
 .pb-strip{font-family:var(--font-dot);font-size:11px;letter-spacing:.04em;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:14px;line-height:14px;margin-top:2px;display:none}
 .pb-strip.on{display:block}
+body[data-lyric-font="dot"] .lr-line{font-family:var(--font-dot)!important;font-weight:400}
+body[data-lyric-font="display"] .lr-line{font-family:var(--font-display)!important}
+body[data-lyric-font="mono"] .lr-line{font-family:var(--font-mono)!important;font-weight:400}
 .np-foot{display:flex;justify-content:space-between;padding:14px 4px 4px;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.12em;color:var(--text3);text-transform:uppercase}
 
 /* ---------- right panel ---------- */

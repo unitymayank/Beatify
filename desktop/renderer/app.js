@@ -42,7 +42,7 @@ const S = {
   queue:[], qIndex:-1,
   playing:false, shuffle:false, repeat:'off',
   volume:0.8, liked:new Set(), recent:[], lastTrackId:null,
-  playlists:[], theme:'dark', gridOn:true,
+  playlists:[], theme:'dark', gridOn:true, lyricFont:'auto',
   eq:[0,0,0,0,0], eqPreset:'flat',
   sleepTimer:null, rightPanel:null, // 'queue' | 'lyrics'
   lyrics:null, lyricIdx:-1,
@@ -55,7 +55,7 @@ function persist(){
   try{
     localStorage.setItem('beatify-state', JSON.stringify({
       liked:[...S.liked], online:Object.values(S.online).slice(-300), recent:S.recent.slice(0,30), volume:S.volume, theme:S.theme,
-      gridOn:S.gridOn, eq:S.eq, eqPreset:S.eqPreset, playlists:S.playlists, lastTrackId:S.lastTrackId
+      gridOn:S.gridOn, eq:S.eq, eqPreset:S.eqPreset, playlists:S.playlists, lastTrackId:S.lastTrackId, lyricFont:S.lyricFont
     }));
   }catch(e){}
 }
@@ -65,7 +65,7 @@ function restore(){
     if(!d) return;
     S.liked = new Set(d.liked||[]); S.recent = d.recent||[]; S.volume = d.volume ?? 0.8;
     S.theme = d.theme||'dark'; S.gridOn = d.gridOn !== false; S.eq = d.eq||[0,0,0,0,0];
-    S.eqPreset = d.eqPreset||'flat'; (d.online||[]).forEach(t=>{ S.online[t.id]=t; }); S.playlists = d.playlists||[]; S.lastTrackId = d.lastTrackId||null;
+    S.eqPreset = d.eqPreset||'flat'; (d.online||[]).forEach(t=>{ S.online[t.id]=t; }); S.playlists = d.playlists||[]; S.lastTrackId = d.lastTrackId||null; S.lyricFont = d.lyricFont||'auto';
   }catch(e){}
 }
 
@@ -209,6 +209,7 @@ function toggleTheme(){
 function applyTheme(){
   document.body.dataset.theme = S.theme;
   document.body.classList.toggle('no-grid', !S.gridOn);
+  document.body.dataset.lyricFont = S.lyricFont||'auto';
 }
 function renderAll(){
   applyTheme();
@@ -604,6 +605,13 @@ function viewSettings(){
       <div class="set-row"><div class="sr-info"><div class="sr-name">Dark Theme</div><div class="sr-desc">OLED black canvas. Turn off for the light studio theme.</div></div><button class="toggle ${S.theme==='dark'?'on':''}" id="set-theme"></button></div>
       <div class="set-row"><div class="sr-info"><div class="sr-name">Subtle Dot-Matrix Grid</div><div class="sr-desc">Show 4px background grid across the workspace.</div></div><button class="toggle ${S.gridOn?'on':''}" id="set-grid"></button></div>
       <div class="set-row"><div class="sr-info"><div class="sr-name">Volume</div><div class="sr-desc">Master output level.</div></div><div class="vol-dots" id="set-vol">${volDots()}</div></div>
+      <div class="set-row"><div class="sr-info"><div class="sr-name">Lyrics Font</div><div class="sr-desc">Font for the lyrics panel and full screen lyrics. Auto matches the Android app: pixel font on the current line.</div></div>
+        <div class="seg" id="lr-font" style="flex:none">
+          <button class="${S.lyricFont==='auto'?'active':''}" data-lf="auto">AUTO</button>
+          <button class="${S.lyricFont==='dot'?'active':''}" data-lf="dot">PIXEL</button>
+          <button class="${S.lyricFont==='display'?'active':''}" data-lf="display">REGULAR</button>
+          <button class="${S.lyricFont==='mono'?'active':''}" data-lf="mono">MONO</button>
+        </div></div>
     </div>
     <div class="glass set-card">
       <h3>Keyboard Shortcuts &amp; Storage</h3>
@@ -930,6 +938,7 @@ function bindMain(){
   }));
   const eqr = $('#eq-reset'); if(eqr) eqr.onclick=()=>{ S.eq=[0,0,0,0,0]; S.eqPreset='flat'; applyEq(); persist(); renderMain(); };
   const st = $('#set-theme'); if(st) st.onclick=()=>{ toggleTheme(); };
+  $$('#lr-font button').forEach(b=>b.onclick=()=>{ S.lyricFont=b.dataset.lf; persist(); applyTheme(); renderMain(); });
   const sg = $('#set-grid'); if(sg) sg.onclick=()=>{ S.gridOn=!S.gridOn; persist(); applyTheme(); renderMain(); };
   bindVol($('#set-vol'));
   $$('#sleep-seg [data-sleep]',m).forEach(b=>b.onclick=()=>setSleep(+b.dataset.sleep));
