@@ -1,7 +1,7 @@
 {
   "name": "beatify",
   "productName": "Beatify",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Beatify - a Nothing-inspired desktop music player. Pixel and frosted glass.",
   "main": "main.js",
   "author": "unitymayank",

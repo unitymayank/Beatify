@@ -84,6 +84,10 @@ async function fetchLyrics(t) {
   const dir = path.join(app.getPath('userData'), 'lyrics'); fs.mkdirSync(dir, { recursive: true });
   const cf = path.join(dir, key + '.json');
   try { return JSON.parse(fs.readFileSync(cf, 'utf8')); } catch (e) {}
+  try {
+    const w = await wordLyrics(title, artist, dur);
+    if (w) { try { fs.writeFileSync(cf, JSON.stringify(w)); } catch (e) {} return w; }
+  } catch (e) { writeLog('word lyrics error: ' + (e && e.message)); }
   const H = { 'User-Agent': 'Beatify-Windows/1.0 (https://github.com/unitymayank/Beatify)' };
   const pick = (d) => d && !d.instrumental && (d.syncedLyrics || d.plainLyrics) ? d : null;
   let hit = null;
@@ -115,6 +119,83 @@ async function fetchLyrics(t) {
   const kg = await kugouLyrics(title, artist, dur);
   if (kg) return kg;
   return { kind: 'txt', text: hit.plainLyrics };
+}
+
+function ttmlTime(s) {
+  s = String(s || '').trim();
+  if (!s) return NaN;
+  if (/s$/.test(s)) return parseFloat(s);
+  const p = s.split(':').map(parseFloat);
+  if (p.some(isNaN)) return NaN;
+  return p.reduce((a, v) => a * 60 + v, 0);
+}
+function unent(s) {
+  return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&#(\d+);/g, (x, n) => String.fromCharCode(+n));
+}
+function parseTtmlWords(xml) {
+  const lines = [];
+  const pre = /<p\b([^>]*)>([\s\S]*?)<\/p>/g;
+  let pm;
+  while ((pm = pre.exec(xml))) {
+    const attrs = pm[1];
+    const bm = /begin="([^"]+)"/.exec(attrs), em = /end="([^"]+)"/.exec(attrs);
+    let inner = pm[2]
+      .replace(/<span\b[^>]*ttm:role="x-(?:translation|roman)"[^>]*>[\s\S]*?<\/span>/g, '')
+      .replace(/<span\b[^>]*ttm:role="x-bg"[^>]*>([\s\S]*?)<\/span>\s*<\/span>/g, (x, y) => y);
+    const words = [];
+    const sre = /<span\b([^>]*?)>([\s\S]*?)<\/span>|([^<]+)/g;
+    let sm, pendingSpace = false;
+    while ((sm = sre.exec(inner))) {
+      if (sm[3] !== undefined) { if (/\s/.test(sm[3]) && words.length) words[words.length - 1].sp = true; continue; }
+      const wb = /begin="([^"]+)"/.exec(sm[1]), we = /end="([^"]+)"/.exec(sm[1]);
+      const txt = unent(sm[2].replace(/<[^>]+>/g, ''));
+      if (!txt.trim()) { if (words.length) words[words.length - 1].sp = true; continue; }
+      if (!wb || !we) continue;
+      words.push({ t: ttmlTime(wb[1]), e: ttmlTime(we[1]), w: txt.trim(), sp: false });
+    }
+    if (!words.length || !bm) continue;
+    // join sub-word pieces that were not separated by a space
+    const t0 = ttmlTime(bm[1]);
+    lines.push({ t: isNaN(t0) ? words[0].t : t0, e: em ? ttmlTime(em[1]) : words[words.length - 1].e, txt: words.map(x => x.w + (x.sp ? ' ' : '')).join('').trim(), words });
+  }
+  return lines;
+}
+function parseQrc(text) {
+  const lines = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const lm = /^\[(\d+),(\d+)\](.*)$/.exec(raw);
+    if (!lm) continue;
+    const words = [];
+    const wre = /([^()]*?)\((\d+),(\d+)\)/g;
+    let wm;
+    while ((wm = wre.exec(lm[3]))) {
+      const w = wm[1];
+      const t = +wm[2] / 1000, e = (+wm[2] + +wm[3]) / 1000;
+      if (!w.trim()) { if (words.length) words[words.length - 1].sp = true; continue; }
+      words.push({ t, e, w: w.replace(/\s+$/, '').replace(/^\s+/, ''), sp: /\s$/.test(w) });
+    }
+    if (words.length) lines.push({ t: +lm[1] / 1000, e: (+lm[1] + +lm[2]) / 1000, txt: words.map(x => x.w + (x.sp ? ' ' : '')).join('').trim(), words });
+  }
+  return lines;
+}
+async function wordLyrics(title, artist, dur) {
+  const q = 's=' + encodeURIComponent(title) + '&a=' + encodeURIComponent(artist) + (dur ? '&d=' + dur : '');
+  const get = async (u) => { const c = new AbortController(); const tm = setTimeout(() => c.abort(), 9000); try { const r = await fetch(u, { signal: c.signal, headers: { 'User-Agent': 'Beatify-Windows/1.0' } }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(tm); } };
+  const [a, b] = await Promise.all([get('https://lyrics-api.boidu.dev/getLyrics?' + q), get('https://lyrics-api.boidu.dev/qq/getLyrics?' + q)]);
+  let best = null;
+  try { if (a && a.ttml) { const l = parseTtmlWords(unent(a.ttml.includes('<tt') ? a.ttml : '')); if (l.length >= 3) best = l; } } catch (e) {}
+  if (!best) {
+    try {
+      const x = b && (b.lyrics || '');
+      const mm = /LyricContent="([\s\S]*?)"\/>/.exec(x) || null;
+      const content = mm ? unent(mm[1]) : x;
+      const l = parseQrc(content);
+      if (l.length >= 3) best = l;
+    } catch (e) {}
+  }
+  if (!best) return null;
+  if (dur) { const last = best[best.length - 1].e || best[best.length - 1].t; if (last > dur + 20) return null; }
+  return { kind: 'words', lines: best };
 }
 
 async function kugouLyrics(title, artist, dur) {

@@ -48,3 +48,5 @@ no account or key, and can stop working whenever YouTube changes things;
 update Beatify when that happens. If a song will not play, the app shows the reason and saves it in a log file (Settings > Show Log). Home also shows suggested songs (trending in India) and adapts to what you play and like.
 
 Lyrics (v1.0.5): synced lyrics are fetched automatically for every song (LRCLIB first, then KuGou, the same sources the Android app uses) and highlighted line by line. Failed online songs retry with other methods, then try another version of the song.
+
+Word-by-word lyrics (v1.0.6): when the BetterLyrics service has word timing for a song, the lyrics fill word by word like karaoke. Other songs fall back to line-synced lyrics (LRCLIB, KuGou).

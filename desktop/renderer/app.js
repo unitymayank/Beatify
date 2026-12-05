@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.5',
+    appVersion:async()=>'1.0.6',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -48,7 +48,7 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.5',
+  appVersion:'1.0.6',
   homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
@@ -1015,7 +1015,8 @@ async function loadLyricsFor(t){
     const mine=t.id;
     let on=null; try{ on = await B.onlineLyrics({title:t.title, artist:t.artist, duration:t.duration||0}); }catch(e){}
     if(!current()||current().id!==mine) return;
-    if(on && on.kind==='lrc'){ const parsed=parseLrc(on.text); if(parsed&&parsed.length){ S.lyrics={synced:true, lines:parsed}; } }
+    if(on && on.kind==='words' && on.lines && on.lines.length){ S.lyrics={synced:true, words:true, lines:on.lines}; }
+    if(S.lyrics.loading && on && on.kind==='lrc'){ const parsed=parseLrc(on.text); if(parsed&&parsed.length){ S.lyrics={synced:true, lines:parsed}; } }
     if(!S.lyrics.synced && on && on.kind==='txt'){
       const raw=on.text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
       if(raw.length) S.lyrics={synced:false, lines: raw.map((txt,i)=>({t:i*(dur/raw.length), txt}))};
@@ -1040,17 +1041,37 @@ function updateLyricHighlight(pos){
   renderLyricsPanels();
   if(S.route==='nowplaying'){ /* panel re-rendered by renderLyricsPanels */ }
 }
+function lineWordsHtml(l){
+  if(!l.words) return esc(l.txt);
+  return l.words.map(w=>`<span class="kw" data-ws="${w.t}" data-we="${w.e}">${esc(w.w)}</span>${w.sp?' ':''}`).join('');
+}
+function karaokeTick(){
+  if(!S.lyrics||!S.lyrics.words) return;
+  const pos=audio.currentTime||0;
+  updateLyricHighlight(pos);
+  document.querySelectorAll('.kw').forEach(el=>{
+    const a=+el.dataset.ws, b=+el.dataset.we;
+    const p = pos>=b?1:(pos<=a?0:(pos-a)/Math.max(0.05,(b-a)));
+    el.style.setProperty('--p',(p*100).toFixed(1)+'%');
+    el.classList.toggle('kw-on', p>0 && p<1);
+  });
+}
+let kraf=null;
+function karaokeLoop(){ karaokeTick(); kraf = (!audio.paused && S.lyrics && S.lyrics.words) ? requestAnimationFrame(karaokeLoop) : null; }
+audio.addEventListener('play', ()=>{ if(!kraf) karaokeLoop(); });
+audio.addEventListener('seeked', ()=>{ karaokeTick(); });
+audio.addEventListener('pause', ()=>{ karaokeTick(); });
 function renderLyricsPanels(){
   if(!S.lyrics) return;
   const idx = S.lyricIdx<0?lyricIndexAt(audio.currentTime||0):S.lyricIdx;
   const win = (center)=> S.lyrics.lines.map((l,i)=>{
     const d = i-idx;
     const cls = d===0?'current':(Math.abs(d)===1?'near':'');
-    return `<div class="lr-line ${cls}" data-lt="${l.t}">${esc(l.txt)}</div>`;
+    return `<div class="lr-line ${cls}" data-lt="${l.t}">${d===0?lineWordsHtml(l):esc(l.txt)}</div>`;
   }).join('');
   const np = $('#np-lr-lines'); if(np) np.innerHTML = win();
   const rp = $('#rp-lr-lines'); if(rp) rp.innerHTML = win();
-  const kick = $('#lr-kicker'); if(kick) kick.textContent = S.lyrics.placeholder?'SAMPLE LINES — ADD A .LRC FILE NEXT TO THE TRACK':(S.lyrics.synced?'SYNCED':'PLAIN');
+  const kick = $('#lr-kicker'); if(kick) kick.textContent = S.lyrics.placeholder?'SAMPLE LINES — ADD A .LRC FILE NEXT TO THE TRACK':(S.lyrics.words?'WORD SYNC':S.lyrics.synced?'SYNCED':'PLAIN');
   const fsBox = $('#fullscreen-lyrics .fs-lines');
   if(fsBox && !$('#fullscreen-lyrics').classList.contains('hidden')) buildFsLines();
 }
@@ -1084,10 +1105,12 @@ function buildFsLines(){
     else if(d===-2||d===2) cls='blur2';
     else if(d===-1||d===1) cls='blur1';
     let txt = esc(lines[i].txt);
-    if(d===0){ const words = txt.split(' '); if(words.length>2){ const k = Math.floor(words.length/2); words[k] = `<span class="hot">${words[k]}</span>`; txt = words.join(' '); } }
+    if(d===0 && lines[i].words){ txt = lineWordsHtml(lines[i]); }
+    else if(d===0){ const words = txt.split(' '); if(words.length>2){ const k = Math.floor(words.length/2); words[k] = `<span class="hot">${words[k]}</span>`; txt = words.join(' '); } }
     html += `<div class="fs-line ${cls}">${txt}</div>`;
   }
   box.innerHTML = html;
+  if(S.lyrics.words){ if(!kraf) karaokeLoop(); else karaokeTick(); }
 }
 function exitFullscreenLyrics(){
   const fs = $('#fullscreen-lyrics');
