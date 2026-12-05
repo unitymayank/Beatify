@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -80,13 +81,25 @@ fun IosSwitch(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
         label = "iosSwitchStretch",
     )
+    // Spec (settings html): on = white track, black knob, signal-red core;
+    // off = container-high track, outline border, on-surface-variant knob.
     val track by animateColorAsState(
         targetValue = when {
-            checked && dark -> Color(0xFFFF3B30)
-            checked -> Color(0xFFE5342B)
-            else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
+            checked && dark -> Color(0xFFFFFFFF)
+            checked -> Color(0xFF0A0A0A)
+            dark -> Color(0xFF242424)
+            else -> Color(0xFFE6E6E4)
         },
         label = "iosSwitchTrack",
+    )
+    val knob by animateColorAsState(
+        targetValue = when {
+            checked && dark -> Color(0xFF000000)
+            checked -> Color(0xFFFFFFFF)
+            dark -> Color(0xFF999999)
+            else -> Color(0xFF595959)
+        },
+        label = "iosSwitchKnob",
     )
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
 
@@ -117,6 +130,13 @@ fun IosSwitch(
             )
             .size(TrackWidth, TrackHeight)
             .clip(CircleShape)
+            .then(
+                if (!checked) {
+                    Modifier.border(1.dp, if (dark) Color(0xFF383838) else Color(0xFFD9D9D7), CircleShape)
+                } else {
+                    Modifier
+                },
+            )
             .background(track),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -133,13 +153,18 @@ fun IosSwitch(
                 }
                 .size(ThumbWidth, ThumbHeight)
                 .shadow(2.dp, CircleShape)
-                .background(Color.White, CircleShape),
-        )
+                .background(knob, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFFF2D2D)))
+            }
+        }
     }
 }
 
-private val TrackWidth = 64.dp
+private val TrackWidth = 48.dp
 private val TrackHeight = 28.dp
-private val ThumbWidth = 40.dp
-private val ThumbHeight = 24.dp
-private val ThumbPadding = 2.dp
+private val ThumbWidth = 20.dp
+private val ThumbHeight = 20.dp
+private val ThumbPadding = 4.dp

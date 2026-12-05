@@ -97,6 +97,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import com.music.bitchord.ui.components.IosSwitch
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -2720,8 +2721,12 @@ internal fun SettingsGroup(
     if (header != null) {
         Text(
             text = header.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = 1.6.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = 1.6.sp, fontSize = 14.sp),
+            color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color(0xFF999999)
+            } else {
+                androidx.compose.ui.graphics.Color(0xFF595959)
+            },
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
