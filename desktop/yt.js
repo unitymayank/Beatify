@@ -6,7 +6,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 let ctx = { userData: null, execPath: process.execPath, log: () => {} };
-function init(c) { ctx = Object.assign(ctx, c); }
+function init(c) { ctx = Object.assign(ctx, c); loadCache(); }
 function log(msg) { try { ctx.log(msg); } catch (e) {} }
 
 function ytdlpPath() {
@@ -131,23 +131,57 @@ async function home(seeds) {
 }
 
 const CLIENTS = ['ANDROID', 'IOS', 'TV', 'WEB_EMBEDDED', 'MWEB', 'WEB'];
-const cache = new Map(); // id -> {url, ua, at}
+const cache = new Map(); // id -> {url, mime, headers, at, exp, client}
+
+/* stream URLs stay valid for hours (YouTube's expire param) - cache them that long and keep them across restarts */
+function streamTtl(url) {
+  try {
+    const ex = Number(new URL(url).searchParams.get('expire'));
+    if (ex) return Math.max(5 * 60 * 1000, Math.min(5 * 3600 * 1000, ex * 1000 - Date.now() - 10 * 60 * 1000));
+  } catch (e) {}
+  return 30 * 60 * 1000;
+}
+function cacheFile() { return ctx.userData ? path.join(ctx.userData, 'stream-cache.json') : null; }
+function loadCache() {
+  try {
+    const f = cacheFile(); if (!f) return;
+    const rows = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const now = Date.now();
+    for (const [id, r] of rows) if (r && r.url && r.exp > now) cache.set(id, r);
+    log('stream cache restored: ' + cache.size + ' entries');
+  } catch (e) {}
+}
+let saveTimer = null;
+function saveCache() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const f = cacheFile(); if (!f) return;
+      const now = Date.now();
+      const rows = [...cache.entries()].filter(([, r]) => r.exp > now).slice(-200);
+      fs.writeFileSync(f + '.tmp', JSON.stringify(rows));
+      fs.renameSync(f + '.tmp', f);
+    } catch (e) {}
+  }, 400);
+}
+function cachePut(id, r) { r.exp = Date.now() + streamTtl(r.url); cache.set(id, r); saveCache(); }
+function cacheHit(id) { const h = cache.get(id); return h && Date.now() < h.exp ? h : null; }
 
 async function resolve(id, attempt) {
   attempt = attempt || 0;
   if (attempt > 0) cache.delete(id);
-  const hit = cache.get(id);
-  if (hit && Date.now() - hit.at < 4 * 60 * 1000) return hit;
+  const hit = cacheHit(id);
+  if (hit) return hit;
   const errs = [];
   if (attempt !== 1) try {
     const r = await viaInnertube(id, attempt);
-    cache.set(id, r); log('stream ok ' + id + ' via ' + r.client + ' ' + r.mime + ' attempt ' + attempt); return r;
+    cachePut(id, r); log('stream ok ' + id + ' via ' + r.client + ' ' + r.mime + ' attempt ' + attempt); return r;
   } catch (e) { errs.push('innertube: ' + String(e && e.message || e).slice(0, 160)); }
   try {
     const r = await viaYtdlp(id, attempt);
     const st = await probeUrl(r.url, r.headers);
     if (st >= 400) throw new Error('stream http ' + st);
-    cache.set(id, r); log('stream ok ' + id + ' via yt-dlp attempt ' + attempt); return r;
+    cachePut(id, r); log('stream ok ' + id + ' via yt-dlp attempt ' + attempt); return r;
   } catch (e) { errs.push('yt-dlp: ' + String(e && e.message || e).slice(0, 220)); }
   const msg = errs.join(' | ');
   log('stream FAILED ' + id + ' attempt ' + attempt + ' :: ' + msg);
@@ -173,23 +207,28 @@ async function alt(title, artist, duration, excludeId) {
 
 async function viaInnertube(id, attempt) {
   const yt = await getYt();
-  let lastErr = null;
   const order = (attempt || 0) >= 2 ? CLIENTS.slice().reverse() : CLIENTS;
-  for (const client of order) {
-    try {
-      const info = await yt.getBasicInfo(id, { client });
-      const fmt = info.chooseFormat({ type: 'audio', quality: 'best' });
-      const url = await fmt.decipher(yt.session.player);
-      if (!url) continue;
-      const cua = (yt.session.context && yt.session.context.client && yt.session.context.client.userAgent) || undefined;
-      const headers = cua ? { 'User-Agent': cua } : {};
-      const st = await probeUrl(url, headers);
-      if (st >= 400) { lastErr = new Error(client + ' http ' + st); continue; }
-      return { url, mime: (fmt.mime_type || 'audio/mp4').split(';')[0], headers, at: Date.now(), client };
-    } catch (e) { lastErr = e; }
+  const one = async (client) => {
+    const info = await yt.getBasicInfo(id, { client });
+    const fmt = info.chooseFormat({ type: 'audio', quality: 'best' });
+    const url = await fmt.decipher(yt.session.player);
+    if (!url) throw new Error(client + ' no url');
+    const cua = (yt.session.context && yt.session.context.client && yt.session.context.client.userAgent) || undefined;
+    const headers = cua ? { 'User-Agent': cua } : {};
+    const st = await probeUrl(url, headers);
+    if (st >= 400) throw new Error(client + ' http ' + st);
+    return { url, mime: (fmt.mime_type || 'audio/mp4').split(';')[0], headers, at: Date.now(), client };
+  };
+  /* race the first 3 clients in parallel - a slow or dead client no longer stalls playback start */
+  let lastErr = null;
+  try { return await Promise.any(order.slice(0, 3).map(c => one(c))); }
+  catch (e) { lastErr = (e && e.errors && e.errors[e.errors.length - 1]) || e; }
+  for (const client of order.slice(3)) {
+    try { return await one(client); } catch (e) { lastErr = e; }
   }
   throw lastErr || new Error('no playable stream');
 }
+function warmup() { getYt().catch(() => {}); }
 
 let server = null;
 function startServer() {
@@ -258,4 +297,5 @@ function startServer() {
   });
 }
 
-module.exports = { _cache: cache, alt, init, home, search, startServer, resolve };
+module.exports = { _cache: cache, alt, init, home, search, startServer, resolve, warmup };
+

@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.8',
+    appVersion:async()=>'1.0.9',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -48,7 +48,7 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.8',
+  appVersion:'1.0.9',
   homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
@@ -194,7 +194,7 @@ function renderToolbar(){
   $('#nav-back').onclick = ()=>go('home');
   $('#tb-theme').onclick = toggleTheme;
   const inp = $('#gs-input');
-  inp.addEventListener('input', ()=>{ S.searchQuery = inp.value; scheduleYtSearch(); if(S.route!=='search') go('search'); else renderMain(); });
+  inp.addEventListener('input', ()=>{ S.searchQuery = inp.value; scheduleYtSearch(); if(S.route!=='search') go('search'); });
   inp.addEventListener('focus', ()=>{ if(S.route!=='search' && inp.value) go('search'); });
 }
 function go(route){
@@ -405,7 +405,7 @@ let ytTimer=null;
 function scheduleYtSearch(){
   clearTimeout(ytTimer);
   const q=S.searchQuery.trim();
-  if(!B.isElectron || q.length<2){ S.ytResults=[]; S.ytState='idle'; S.ytQuery=''; return; }
+  if(!B.isElectron || q.length<2){ S.ytResults=[]; S.ytState='idle'; S.ytQuery=''; if(S.route==='search') renderMain(); return; }
   if(q===S.ytQuery) return;
   ytTimer=setTimeout(async()=>{
     S.ytState='loading'; if(S.route==='search') renderMain();
@@ -1111,7 +1111,7 @@ function karaokeTick(){
   const pos = audio.currentTime||0;
   updateLyricHighlight(pos);
   if(S.lyrics.words){
-    document.querySelectorAll('.kw').forEach(el=>{
+    document.querySelectorAll('[data-dist="0"] .kw, #pb-strip .kw').forEach(el=>{
       const a=+el.dataset.ws, b=+el.dataset.we;
       const p = pos>=b?1:(pos<=a?0:(pos-a)/Math.max(0.05,(b-a)));
       el.style.setProperty('--p',(p*100).toFixed(1)+'%');

@@ -217,6 +217,7 @@ async function kugouLyrics(title, artist, dur) {
 
 app.whenReady().then(() => {
   yt.init({ userData: app.getPath('userData'), execPath: process.execPath, log: writeLog });
+  yt.warmup(); // pre-create the YouTube session in the background so the first search/play skips it
   const coversDir = path.join(app.getPath('userData'), 'covers');
   fs.mkdirSync(coversDir, { recursive: true });
 
