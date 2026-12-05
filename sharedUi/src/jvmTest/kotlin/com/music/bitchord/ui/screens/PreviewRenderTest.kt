@@ -2,7 +2,9 @@ package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -15,8 +17,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.ui.player.DotSlider
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
@@ -72,5 +76,20 @@ class PreviewRenderTest {
                 ShelfItem("Zero Crossing", "Nori Takahashi \u00B7 04:05", null, "q3", null),
             ),
         ) {}
+    }
+
+
+    /**
+     * Now Playing's rebuilt scrubber: the platform-backed wrappers
+     * (PlayerScrubber, PlayerActionRow) need PlayerPlatform.install(), so the
+     * render checks the drawn piece itself.
+     */
+    @Test fun nowPlayingPieces() = render("np", 400) {
+        Spacer(Modifier.height(40.dp))
+        DotSlider(
+            value = 0.45f,
+            onValueChange = {},
+            transitionWindow = 0.8f..0.95f,
+        )
     }
 }
