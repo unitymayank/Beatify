@@ -173,6 +173,8 @@
     <string name="selected">Selected</string>
     <string name="share">Share</string>
     <string name="sleep_timer">Sleep timer</string>
+    <string name="playing_from_label">Playing from</string>
+    <string name="collapse_player">Collapse player</string>
     <string name="shelf_artists_on_the_rise">Artists on the rise</string>
     <string name="shelf_chart">Chart</string>
     <string name="shelf_charts">Charts</string>

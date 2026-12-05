@@ -2812,6 +2812,7 @@ private fun BitChordApp(
                     context.startActivity(Intent.createChooser(sendIntent, song.title))
                 }
             },
+            onCollapseRequest = { dismissPlayer() },
             onJumpTo = { index ->
                 controller?.let { c ->
                     // The session applies the jump plan to its own player (see
