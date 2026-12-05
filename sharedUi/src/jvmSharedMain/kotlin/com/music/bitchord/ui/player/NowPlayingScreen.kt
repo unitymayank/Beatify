@@ -1923,6 +1923,8 @@ fun NowPlayingScreen(
                     onOpenMembers = openListenTogetherMembers,
                 )
             }
+            Spacer(Modifier.height(8.dp))
+            MadeWithLoveFooter()
         }
     }
 
@@ -4198,6 +4200,7 @@ fun NowPlayingScreen(
                             Column(
                                 Modifier
                                     .weight(1f)
+                                    .padding(end = 52.dp)
                                     // Scaling the already measured type is a draw-only
                                     // operation. Animating fontSize forced both marquee
                                     // texts through shaping and measurement every frame.
@@ -4287,7 +4290,7 @@ fun NowPlayingScreen(
                                 if (signedIn || song.localUri != null) {
                                     val liked = likeStatus == LikeStatus.LIKE
                                     CircleGlyph(
-                                        icon = if (liked) BitChordIcons.StarFilled else BitChordIcons.Star,
+                                        icon = if (liked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
                                         contentDescription = stringResource(
                                             if (liked) Res.string.remove_from_liked else Res.string.like,
                                         ),
@@ -4598,7 +4601,7 @@ fun NowPlayingScreen(
                             .height(lyricSlotHeight),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                    if (!lyricsOpen && syncedLyricsEnabled && !hideLyricsPreview) {
+                    if (!lyricsOpen && syncedLyricsEnabled && !hideLyricsPreview && !lyricsUnavailable) {
                         CurrentLyricStrip(
                             lines = lyricsTranslation.displayedLyrics,
                             trackKey = song.videoId,
@@ -4792,3 +4795,22 @@ private suspend fun AwaitPointerEventScope.dragQueueIn(
 }
 
 private fun Modifier.androidx_scrim(): Modifier = this.then(Modifier.drawWithContent { drawContent(); drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xB3000000), androidx.compose.ui.graphics.Color(0xEB000000)))) })
+
+
+@Composable
+private fun MadeWithLoveFooter() {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Text(
+            text = "MADE WITH LOVE by MAYANK ANURAGI",
+            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f),
+            fontSize = 10.sp,
+            letterSpacing = 1.6.sp,
+            modifier = Modifier.clickable { uri.openUri("https://github.com/unitymayank") },
+        )
+    }
+}
+

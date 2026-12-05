@@ -1126,6 +1126,12 @@ private fun BeatifyGreeting() {
             ),
             color = MaterialTheme.colorScheme.onBackground,
         )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Pick up where you left off.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(10.dp))
         Text(
             text = "Pick up where you left off",
@@ -1155,7 +1161,7 @@ private fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit)
                 model = hero.thumbnailUrl.artworkAt(CARD_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(112.dp).clip(RoundedCornerShape(18.dp)).background(ink.copy(alpha = 0.1f)).perforated(),
+                modifier = Modifier.size(112.dp).clip(RoundedCornerShape(18.dp)).background(ink.copy(alpha = 0.1f)).perforated(5f, 1.7f),
             )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {

@@ -1347,8 +1347,15 @@ private fun Pill(
     Row(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
+            .shadow(
+                elevation = 14.dp,
+                shape = CircleShape,
+                ambientColor = androidx.compose.ui.graphics.Color(0xFFFF2D3B).copy(alpha = 0.55f),
+                spotColor = androidx.compose.ui.graphics.Color(0xFFFF2D3B).copy(alpha = 0.55f),
+            )
             .clip(CircleShape)
-            .background(PlayerInk.c.copy(alpha = 0.12f))
+            .background(PlayerInk.c.copy(alpha = 0.16f))
+            .border(1.dp, PlayerInk.c.copy(alpha = 0.22f), CircleShape)
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = 0.82f,

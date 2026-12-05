@@ -1124,6 +1124,10 @@ object AppSettings {
         grain.value = prefs.getBoolean("grain", false)
         com.music.bitchord.ui.player.DotStyle.square = squareDots.value
         com.music.bitchord.ui.player.DotStyle.grain = grain.value
+        squareDots.value = prefs.getBoolean("square_dots", false)
+        grain.value = prefs.getBoolean("grain", false)
+        com.music.bitchord.ui.player.DotStyle.square = squareDots.value
+        com.music.bitchord.ui.player.DotStyle.grain = grain.value
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
@@ -1592,10 +1596,14 @@ object AppSettings {
         prefs.edit().putBoolean("grain", value).apply()
     }
 
+
+
     fun setAppSkin(value: AppSkin) {
         appSkin.value = value
         prefs.edit().putString("app_skin", value.name).apply()
     }
+
+
 
     fun setThemeMode(value: ThemeMode) {
         themeMode.value = value

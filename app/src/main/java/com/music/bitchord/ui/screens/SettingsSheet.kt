@@ -1162,6 +1162,26 @@ fun SettingsScreen(
                 onClick = { AppSettings.setGrain(!gr) },
             )
         }
+                        row("Dot style", "dots", "round", "square") {
+            val sq by AppSettings.squareDots.collectAsStateWithLifecycle()
+            SettingsRow(icon = Icons.Rounded.Brightness4, title = "Dot style")
+            SegmentedControl(
+                options = listOf("Round", "Square"),
+                selectedIndex = if (sq) 1 else 0,
+                onSelect = { AppSettings.setSquareDots(it == 1) },
+                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+        }
+        row("Grain", "grain", "film", "noise") {
+            val gr by AppSettings.grain.collectAsStateWithLifecycle()
+            SettingsRow(
+                icon = SfIcons.Gradient,
+                title = "Grain",
+                subtitle = "Light film grain over the app",
+                trailing = { IosSwitch(checked = gr, onCheckedChange = AppSettings::setGrain) },
+                onClick = { AppSettings.setGrain(!gr) },
+            )
+        }
         val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
                 SettingsRow(
@@ -2701,7 +2721,7 @@ internal fun SettingsGroup(
         Text(
             text = header.uppercase(Locale.ROOT),
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = 1.6.sp),
-            color = androidx.compose.ui.graphics.Color(0xFFFF3B30),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,

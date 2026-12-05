@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppFont
+import com.music.bitchord.data.settings.AppSkin
 
 // Apple Music's signature red. No longer the primary accent, but kept for the
 // spots (Replay's rank badge) that want that specific red regardless of theme.
@@ -163,20 +164,25 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
 fun BitChordTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
+    skin: AppSkin = AppSkin.BEATIFY,
     classic: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (true) (if (darkTheme) GlassColors else GlassLightColors) else if (darkTheme) DarkColors else LightColors,
+        colorScheme = when (skin) {
+            AppSkin.PIXEL_EXPERIENCE -> if (darkTheme) PixelDarkColors else PixelLightColors
+            AppSkin.BEATIFY -> if (darkTheme) GlassColors else GlassLightColors
+        },
         shapes = if (false) androidx.compose.material3.Shapes() else androidx.compose.material3.Shapes(
             extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
             small = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
             medium = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             large = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
             extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(40.dp)),
-        typography = when (font) {
-            AppFont.DEFAULT -> if (false) BitChordTypography else nothingTypography(BitChordTypography)
-            AppFont.LEGACY -> LegacyTypography
+        typography = when {
+            skin == AppSkin.PIXEL_EXPERIENCE -> Typography()
+            font == AppFont.LEGACY -> LegacyTypography
+            else -> nothingTypography(BitChordTypography)
         },
         content = content,
     )
@@ -230,3 +236,35 @@ private fun nothingTypography(t: Typography): Typography {
         labelSmall = t.labelSmall.copy(fontFamily = mono),
     )
 }
+
+
+// Stock Pixel look: Google blue accents on Material 3 surfaces, Roboto type.
+private val PixelLightColors = lightColorScheme(
+    primary = Color(0xFF0B57D0),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD3E3FD),
+    onPrimaryContainer = Color(0xFF041E49),
+    secondary = Color(0xFF5F6368),
+    background = Color.White,
+    onBackground = Color(0xFF1F1F1F),
+    surface = Color.White,
+    onSurface = Color(0xFF1F1F1F),
+    surfaceVariant = Color(0xFFE1E3E1),
+    onSurfaceVariant = Color(0xFF444746),
+    outline = Color(0xFF747775),
+)
+
+private val PixelDarkColors = darkColorScheme(
+    primary = Color(0xFFA8C7FA),
+    onPrimary = Color(0xFF062E6F),
+    primaryContainer = Color(0xFF0B50A0),
+    onPrimaryContainer = Color(0xFFD3E3FD),
+    secondary = Color(0xFFBDC1C6),
+    background = Color(0xFF131314),
+    onBackground = Color(0xFFE3E3E3),
+    surface = Color(0xFF131314),
+    onSurface = Color(0xFFE3E3E3),
+    surfaceVariant = Color(0xFF444746),
+    onSurfaceVariant = Color(0xFFC4C7C5),
+    outline = Color(0xFF8E918F),
+)
