@@ -25,10 +25,11 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.3',
+    appVersion:async()=>'1.0.4',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
-    ytHome:async()=>({ok:false})
+    ytHome:async()=>({ok:false}),
+    logLine:()=>{}
   };
 })();
 
@@ -45,7 +46,7 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.3',
+  appVersion:'1.0.4',
   homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
@@ -166,9 +167,12 @@ function renderSidebar(){
     <button class="side-sub" data-lib="downloads">${I.download}<span>Downloads</span></button>
     <div class="spacer"></div>
     <button class="nav-item ${S.route==='settings'?'active':''}" data-nav="settings">${I.settings}<span>Audio &amp; Settings</span></button>
-    <div class="profile-chip">
-      <div class="avatar">${esc((S.profileName||'Y').slice(0,1).toUpperCase())}</div>
-      <div class="pinfo"><div class="pname">${esc(S.profileName||'You')}</div><div class="psub">Local Studio</div></div>
+    <div class="side-bottom">
+      <div class="profile-chip">
+        <div class="avatar">${esc((S.profileName||'Y').slice(0,1).toUpperCase())}</div>
+        <div class="pinfo"><div class="pname">${esc(S.profileName||'You')}</div><div class="psub">Local Studio</div></div>
+      </div>
+      <button class="gear-btn ${S.route==='settings'?'active':''}" data-nav="settings" title="Settings">${I.settings}</button>
     </div>`;
   $$('#sidebar [data-nav]').forEach(b=>b.onclick=()=>go(b.dataset.nav));
   $$('#sidebar [data-lib]').forEach(b=>b.onclick=()=>{ S.libTab = b.dataset.lib; go('library'); });
@@ -311,14 +315,12 @@ function viewHome(){
   ${onlineHome()}`;
 }
 function emptyHome(){
+  const hour = new Date().getHours();
+  const greet = hour<12?'GOOD MORNING':hour<18?'GOOD AFTERNOON':'GOOD EVENING';
   return `
-  <div class="empty-state" style="padding-top:36px;padding-bottom:10px">
-    <div class="edots">${'<i></i>'.repeat(15)}</div>
-    <h2 style="font-family:var(--font-display)">Your library is empty</h2>
-    <p style="max-width:420px;text-align:center">Use the search bar to find and play songs from YouTube, or import a folder of music from this computer.</p>
-    <button class="pill-btn solid" id="empty-import" style="margin-top:10px">${I.folder.replace('width="1.8"','width="1.8"')} Import Local Folder</button>
-  </div>
-  <div style="margin-top:34px">${onlineHome()}</div>`;
+  <div style="margin:14px 2px 22px;display:flex;align-items:center;justify-content:space-between"><span class="micro-red">${greet}</span>
+    <button class="pill-btn" id="empty-import">${I.folder} Import Local Folder</button></div>
+  ${onlineHome()}`;
 }
 function artTag(t, cls, size){
   const src = coverOf(t, size===44||size===56?120:300);
@@ -681,7 +683,14 @@ audio.addEventListener('timeupdate', updateScrub);
 audio.addEventListener('ended', ()=>{ if(S.repeat==='one'){ audio.currentTime=0; audio.play(); } else next(true); });
 audio.addEventListener('play', ()=>{ S.playing=true; reflectPlayState(); });
 audio.addEventListener('pause', ()=>{ S.playing=false; reflectPlayState(); });
-audio.addEventListener('error', ()=>{ const c=current(); if(c) toast(c.yt?'Stream interrupted. Try again or pick another song':'Could not play this file'); });
+audio.addEventListener('error', ()=>{
+  const c=current(); if(!c) return;
+  if(!c.yt){ toast('Could not play this file'); return; }
+  const e=audio.error; const detail='media error '+(e?e.code:'?')+(e&&e.message?' ('+e.message+')':'');
+  if(B.logLine) B.logLine('audio element error for '+c.yt+': '+detail+' attempt '+(S.ytAttempt||0));
+  if((S.ytAttempt||0)<2 && S.ytAttemptId===c.id){ S.ytAttempt=(S.ytAttempt||0)+1; toast('Retrying with another method...'); playOnline(c,S.ytAttempt); return; }
+  toast('Cannot play: '+detail);
+});
 
 function setQueue(ids, startAt){
   S.queue = ids.slice(); S.qIndex = startAt ?? 0;
@@ -691,7 +700,8 @@ function playIndex(i){
   const t = byId(S.queue[i]); if(!t) return;
   S.qIndex = i; S.lastTrackId = t.id;
   S.recent = [t.id, ...S.recent.filter(x=>x!==t.id)].slice(0,30);
-  if(t.yt){ playOnline(t); return; }
+  if(t.yt){ S.ytAttempt=0; S.ytAttemptId=t.id; playOnline(t,0); return; }
+  audio.removeAttribute('crossorigin');
   const url = fileUrl(t.path);
   if(url){ audio.src = url; ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{}); }
   else { S.playing = true; } // demo mode: no real file
@@ -701,7 +711,7 @@ function playIndex(i){
   renderRightPanel();
   updatePlayerBar();
 }
-async function playOnline(t){
+async function playOnline(t,attempt){
   const mine=t.id;
   audio.pause();
   S.playing=true; reflectPlayState();
@@ -711,11 +721,11 @@ async function playOnline(t){
   renderRightPanel();
   updatePlayerBar();
   toast('Loading song...');
-  const r = await B.ytUrl(t.yt);
+  const r = await B.ytUrl(t.yt, attempt||0);
   if(!current()||current().id!==mine) return;
   const url = r && r.ok ? r.url : null;
   if(!url){ S.playing=false; reflectPlayState(); toast('Cannot stream: '+String((r&&r.error)||'unknown error').slice(0,230)); return; }
-  if(url){ audio.src=url; ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{}); }
+  if(url){ audio.crossOrigin='anonymous'; audio.src=url; ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{}); }
 }
 function playContext(tracks, startId){
   setQueue(tracks.map(t=>t.id), Math.max(0, tracks.findIndex(t=>t.id===startId)));

@@ -134,9 +134,10 @@ app.whenReady().then(() => {
     try { return { ok: true, sections: await yt.home(Array.isArray(seeds) ? seeds : []) }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
-  ipcMain.handle('yt-url', async (event, id) => {
+  ipcMain.handle('log-line', async (event, msg) => { writeLog('renderer: ' + String(msg).slice(0, 400)); return true; });
+  ipcMain.handle('yt-url', async (event, id, attempt) => {
     try {
-      await yt.resolve(String(id));
+      await yt.resolve(String(id), Number(attempt) || 0);
       const port = await yt.startServer();
       return { ok: true, url: 'http://127.0.0.1:' + port + '/s/' + encodeURIComponent(id) };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }

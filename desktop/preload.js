@@ -9,7 +9,8 @@ contextBridge.exposeInMainWorld('beatify', {
   toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   ytSearch: (q) => ipcRenderer.invoke('yt-search', q),
-  ytUrl: (id) => ipcRenderer.invoke('yt-url', id),
+  ytUrl: (id, attempt) => ipcRenderer.invoke('yt-url', id, attempt),
+  logLine: (m) => ipcRenderer.invoke('log-line', m),
   ytHome: (seeds) => ipcRenderer.invoke('yt-home', seeds),
   openLog: () => ipcRenderer.invoke('open-log'),
   appVersion: () => ipcRenderer.invoke('app-version')

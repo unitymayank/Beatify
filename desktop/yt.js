@@ -132,13 +132,15 @@ async function home(seeds) {
 const CLIENTS = ['ANDROID', 'IOS', 'TV', 'WEB_EMBEDDED', 'MWEB', 'WEB'];
 const cache = new Map(); // id -> {url, ua, at}
 
-async function resolve(id) {
+async function resolve(id, attempt) {
+  attempt = attempt || 0;
+  if (attempt > 0) cache.delete(id);
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < 4 * 60 * 1000) return hit;
   const errs = [];
-  try {
+  if (attempt === 0) try {
     const r = await viaInnertube(id);
-    cache.set(id, r); log('stream ok ' + id + ' via ' + r.client); return r;
+    cache.set(id, r); log('stream ok ' + id + ' via ' + r.client + ' ' + r.mime); return r;
   } catch (e) { errs.push('innertube: ' + String(e && e.message || e).slice(0, 160)); }
   try {
     const r = await viaYtdlp(id);
@@ -179,23 +181,52 @@ function startServer() {
       if (!m) { res.writeHead(404); return res.end(); }
       try {
         const info = await resolve(m[1]);
-        const headers = Object.assign({}, info.headers, { Range: req.headers.range || 'bytes=0-' });
-        delete headers['Accept-Encoding'];
-        let up = await fetch(info.url, { headers });
-        if (up.status >= 400) { cache.delete(m[1]); res.writeHead(502); return res.end(); }
-        const h = { 'Content-Type': info.mime, 'Accept-Ranges': 'bytes' };
-        for (const k of ['content-length', 'content-range']) { const v = up.headers.get(k); if (v) h[k] = v; }
-        res.writeHead(up.status, h);
-        Readable.fromWeb(up.body).on('error', () => res.destroy()).pipe(res);
-        req.on('close', () => { try { up.body.cancel(); } catch (e) {} });
+        const CH = 2 * 1024 * 1024;
+        const rm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+        let start = rm && rm[1] ? Number(rm[1]) : 0;
+        let reqEnd = rm && rm[2] ? Number(rm[2]) : null;
+        const base = Object.assign({}, info.headers);
+        delete base['Accept-Encoding'];
+        const get = (s, e) => fetch(info.url, { headers: Object.assign({}, base, { Range: 'bytes=' + s + '-' + e }) });
+        let up = await get(start, start + CH - 1);
+        if (up.status >= 400) { cache.delete(m[1]); log('proxy upstream error ' + up.status); res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); return res.end(); }
+        const cr = /bytes (\d+)-(\d+)\/(\d+|\*)/.exec(up.headers.get('content-range') || '');
+        const total = cr && cr[3] !== '*' ? Number(cr[3]) : (up.status === 200 ? Number(up.headers.get('content-length')) : null);
+        if (reqEnd === null || (total && reqEnd >= total)) reqEnd = total ? total - 1 : null;
+        const ctype = (up.headers.get('content-type') || info.mime).split(';')[0];
+        log('proxy ' + m[1] + ' range=' + (req.headers.range || '-') + ' upstream=' + up.status + ' type=' + ctype + ' total=' + total);
+        const h = { 'Content-Type': ctype, 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Length, Content-Range' };
+        if (total && reqEnd !== null) {
+          h['Content-Length'] = String(reqEnd - start + 1);
+          if (rm) h['Content-Range'] = 'bytes ' + start + '-' + reqEnd + '/' + total;
+        }
+        res.writeHead(rm ? 206 : 200, h);
+        let closed = false;
+        req.on('close', () => { closed = true; });
+        let pos = start;
+        while (!closed) {
+          if (up.status === 200 && !cr) { for await (const chunk of up.body) { if (closed) break; res.write(chunk); } break; }
+          let got = 0;
+          for await (const chunk of up.body) {
+            if (closed) break;
+            let buf = Buffer.from(chunk);
+            if (reqEnd !== null && pos + buf.length - 1 > reqEnd) buf = buf.subarray(0, reqEnd - pos + 1);
+            if (buf.length) res.write(buf);
+            pos += buf.length; got += buf.length;
+          }
+          if (closed || got === 0 || (reqEnd !== null && pos > reqEnd) || (total && pos >= total)) break;
+          up = await get(pos, pos + CH - 1);
+          if (up.status >= 400) { log('proxy chunk error ' + up.status + ' at ' + pos); break; }
+        }
+        res.end();
       } catch (e) {
+        log('proxy exception: ' + String(e && e.message || e).slice(0, 200));
         cache.delete(m[1]);
-        res.writeHead(502, { 'Content-Type': 'text/plain' });
-        res.end(String(e && e.message || e));
+        if (!res.headersSent) { res.writeHead(502, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' }); res.end(String(e && e.message || e)); } else { res.destroy(); }
       }
     });
     server.listen(0, '127.0.0.1', () => resolveP(server.address().port));
   });
 }
 
-module.exports = { init, home, search, startServer, resolve };
+module.exports = { _cache: cache, init, home, search, startServer, resolve };
