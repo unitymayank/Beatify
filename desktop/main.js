@@ -69,7 +69,12 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
+function writeLog(msg) {
+  try { fs.appendFileSync(userDataFile('beatify-log.txt'), new Date().toISOString() + ' ' + msg + '\n'); } catch (e) {}
+}
+
 app.whenReady().then(() => {
+  yt.init({ userData: app.getPath('userData'), execPath: process.execPath, log: writeLog });
   const coversDir = path.join(app.getPath('userData'), 'covers');
   fs.mkdirSync(coversDir, { recursive: true });
 
@@ -125,10 +130,18 @@ app.whenReady().then(() => {
     try { return { ok: true, tracks: await yt.search(String(q || '').slice(0, 200)) }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
-  ipcMain.handle('yt-url', async (event, id) => {
-    const port = await yt.startServer();
-    return 'http://127.0.0.1:' + port + '/s/' + encodeURIComponent(id);
+  ipcMain.handle('yt-home', async (event, seeds) => {
+    try { return { ok: true, sections: await yt.home(Array.isArray(seeds) ? seeds : []) }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
+  ipcMain.handle('yt-url', async (event, id) => {
+    try {
+      await yt.resolve(String(id));
+      const port = await yt.startServer();
+      return { ok: true, url: 'http://127.0.0.1:' + port + '/s/' + encodeURIComponent(id) };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
+  ipcMain.handle('open-log', async () => { shell.showItemInFolder(userDataFile('beatify-log.txt')); return true; });
 
   ipcMain.handle('app-version', async () => app.getVersion());
 

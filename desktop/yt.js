@@ -1,6 +1,73 @@
 // Online source for Beatify for Windows: YouTube Music search + audio stream proxy.
 const http = require('http');
 const { Readable } = require('stream');
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+let ctx = { userData: null, execPath: process.execPath, log: () => {} };
+function init(c) { ctx = Object.assign(ctx, c); }
+function log(msg) { try { ctx.log(msg); } catch (e) {} }
+
+function ytdlpPath() {
+  if (process.platform !== 'win32') return 'yt-dlp';
+  return path.join(ctx.userData, 'yt-dlp.exe');
+}
+async function ensureYtdlp(force) {
+  const p = ytdlpPath();
+  if (process.platform !== 'win32') return p;
+  if (!force && fs.existsSync(p) && fs.statSync(p).size > 5e6) return p;
+  log('downloading yt-dlp.exe');
+  const r = await fetch('https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe', { redirect: 'follow' });
+  if (!r.ok) throw new Error('yt-dlp download http ' + r.status);
+  const buf = Buffer.from(await r.arrayBuffer());
+  fs.writeFileSync(p + '.tmp', buf);
+  fs.renameSync(p + '.tmp', p);
+  return p;
+}
+function runYtdlp(exe, args, timeoutMs) {
+  return new Promise((resolveP, reject) => {
+    const env = Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1', PYTHONIOENCODING: 'utf-8' });
+    const child = spawn(exe, args, { env, windowsHide: true });
+    let out = '', err = '';
+    const t = setTimeout(() => { try { child.kill(); } catch (e) {} reject(new Error('yt-dlp timed out')); }, timeoutMs || 60000);
+    child.stdout.on('data', d => { out += d; });
+    child.stderr.on('data', d => { err += d; });
+    child.on('error', e => { clearTimeout(t); reject(e); });
+    child.on('close', code => { clearTimeout(t); code === 0 ? resolveP(out) : reject(new Error(lastLine(err) || ('yt-dlp exit ' + code))); });
+  });
+}
+function lastLine(s) {
+  const lines = String(s || '').split(/\r?\n/).filter(l => /ERROR/.test(l));
+  return (lines.pop() || String(s || '').trim().split(/\r?\n/).pop() || '').slice(0, 220);
+}
+let ytdlpUpdated = false;
+async function viaYtdlp(id) {
+  let exe = await ensureYtdlp(false);
+  const args = ['-j', '--no-playlist', '--no-warnings', '--no-update', '-f', 'bestaudio[ext=m4a]/bestaudio/best',
+    '--js-runtimes', 'node:' + ctx.execPath, '--extractor-args', 'youtube:player_client=default,-web,-web_safari',
+    'https://www.youtube.com/watch?v=' + id];
+  const env_run = async (e) => runYtdlp(e, args, 70000);
+  let out;
+  try { out = await env_run(exe); }
+  catch (e1) {
+    if (process.platform === 'win32' && !ytdlpUpdated) {
+      ytdlpUpdated = true;
+      try { exe = await ensureYtdlp(true); out = await env_run(exe); } catch (e2) { throw e2; }
+    } else throw e1;
+  }
+  const j = JSON.parse(out.split('\n').filter(Boolean).pop());
+  const headers = Object.assign({}, j.http_headers || {});
+  const ext = j.audio_ext || j.ext || 'm4a';
+  const mime = ext === 'webm' || ext === 'opus' ? 'audio/webm' : 'audio/mp4';
+  return { url: j.url, mime, headers, at: Date.now(), client: 'yt-dlp' };
+}
+async function probeUrl(url, headers) {
+  const h = Object.assign({}, headers, { Range: 'bytes=0-1' });
+  const r = await fetch(url, { headers: h });
+  try { r.body && r.body.cancel(); } catch (e) {}
+  return r.status;
+}
 
 let ytPromise = null;
 function getYt() {
@@ -38,12 +105,53 @@ async function search(query) {
   return out;
 }
 
+async function searchSafe(q, n) {
+  try { return (await search(q)).slice(0, n); } catch (e) { log('home search failed ' + q + ': ' + (e && e.message)); return []; }
+}
+let homeCache = new Map();
+async function home(seeds) {
+  seeds = (seeds || []).filter(Boolean).slice(0, 3).map(String);
+  const key = seeds.join('|');
+  const hit = homeCache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.sections;
+  const defs = [
+    { title: 'Trending in India', q: 'trending hindi songs this week' },
+    { title: 'Bollywood Hits', q: 'top bollywood songs' },
+    { title: 'Punjabi Popular', q: 'top punjabi songs' },
+    { title: 'Chill Hindi', q: 'chill hindi songs lofi' }
+  ];
+  const jobs = [];
+  seeds.forEach(a => jobs.push({ title: 'Because you listen to ' + a, q: a + ' best songs', skip: a }));
+  defs.forEach(d => jobs.push(d));
+  const results = await Promise.all(jobs.map(j => searchSafe(j.q, 12)));
+  const sections = jobs.map((j, i) => ({ title: j.title, tracks: results[i] })).filter(s => s.tracks.length);
+  if (sections.length) homeCache.set(key, { at: Date.now(), sections });
+  return sections;
+}
+
 const CLIENTS = ['ANDROID', 'IOS', 'TV', 'WEB_EMBEDDED', 'MWEB', 'WEB'];
 const cache = new Map(); // id -> {url, ua, at}
 
 async function resolve(id) {
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < 4 * 60 * 1000) return hit;
+  const errs = [];
+  try {
+    const r = await viaInnertube(id);
+    cache.set(id, r); log('stream ok ' + id + ' via ' + r.client); return r;
+  } catch (e) { errs.push('innertube: ' + String(e && e.message || e).slice(0, 160)); }
+  try {
+    const r = await viaYtdlp(id);
+    const st = await probeUrl(r.url, r.headers);
+    if (st >= 400) throw new Error('stream http ' + st);
+    cache.set(id, r); log('stream ok ' + id + ' via yt-dlp'); return r;
+  } catch (e) { errs.push('yt-dlp: ' + String(e && e.message || e).slice(0, 220)); }
+  const msg = errs.join(' | ');
+  log('stream FAILED ' + id + ' :: ' + msg);
+  throw new Error(msg);
+}
+
+async function viaInnertube(id) {
   const yt = await getYt();
   let lastErr = null;
   for (const client of CLIENTS) {
@@ -52,16 +160,11 @@ async function resolve(id) {
       const fmt = info.chooseFormat({ type: 'audio', quality: 'best' });
       const url = await fmt.decipher(yt.session.player);
       if (!url) continue;
-      const hdr = { Range: 'bytes=0-1' };
       const cua = (yt.session.context && yt.session.context.client && yt.session.context.client.userAgent) || undefined;
-      if (cua) hdr['User-Agent'] = cua;
-      const probe = await fetch(url, { headers: hdr });
-      try { probe.body && probe.body.cancel(); } catch (e) {}
-      if (probe.status >= 400) { lastErr = new Error('client ' + client + ' rejected: ' + probe.status); continue; }
-      const ua = (yt.session.context && yt.session.context.client && yt.session.context.client.userAgent) || undefined;
-      const r = { url, mime: (fmt.mime_type || 'audio/mp4').split(';')[0], ua, at: Date.now(), client, len: fmt.content_length ? Number(fmt.content_length) : null };
-      cache.set(id, r);
-      return r;
+      const headers = cua ? { 'User-Agent': cua } : {};
+      const st = await probeUrl(url, headers);
+      if (st >= 400) { lastErr = new Error(client + ' http ' + st); continue; }
+      return { url, mime: (fmt.mime_type || 'audio/mp4').split(';')[0], headers, at: Date.now(), client };
     } catch (e) { lastErr = e; }
   }
   throw lastErr || new Error('no playable stream');
@@ -76,8 +179,8 @@ function startServer() {
       if (!m) { res.writeHead(404); return res.end(); }
       try {
         const info = await resolve(m[1]);
-        const headers = { Range: req.headers.range || 'bytes=0-' };
-        if (info.ua) headers['User-Agent'] = info.ua;
+        const headers = Object.assign({}, info.headers, { Range: req.headers.range || 'bytes=0-' });
+        delete headers['Accept-Encoding'];
         let up = await fetch(info.url, { headers });
         if (up.status >= 400) { cache.delete(m[1]); res.writeHead(502); return res.end(); }
         const h = { 'Content-Type': info.mime, 'Accept-Ranges': 'bytes' };
@@ -95,4 +198,4 @@ function startServer() {
   });
 }
 
-module.exports = { search, startServer, resolve };
+module.exports = { init, home, search, startServer, resolve };

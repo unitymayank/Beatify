@@ -25,9 +25,10 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.2',
+    appVersion:async()=>'1.0.3',
     ytSearch:async()=>({ok:false}),
-    ytUrl:async()=>null
+    ytUrl:async()=>({ok:false,error:'not available'}),
+    ytHome:async()=>({ok:false})
   };
 })();
 
@@ -44,8 +45,8 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.2',
-  online:{}, ytResults:[], ytQuery:'', ytState:'idle'
+  appVersion:'1.0.3',
+  homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
   try{
@@ -192,6 +193,7 @@ function renderToolbar(){
 }
 function go(route){
   S.route = route;
+  if(route==='home') setTimeout(()=>loadHome(false),0);
   renderAll();
 }
 function toggleTheme(){
@@ -223,6 +225,41 @@ function renderMain(){
 }
 
 /* ---------------- home ---------------- */
+function homeSeeds(){
+  const cnt={};
+  const add=(id,w)=>{ const t=byId(id); if(!t||!t.artist||t.artist==='Unknown Artist') return; const a=t.artist.split(',')[0].trim(); cnt[a]=(cnt[a]||0)+w; };
+  S.recent.slice(0,20).forEach(id=>add(id,1));
+  [...S.liked].forEach(id=>add(id,2));
+  return Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
+}
+async function loadHome(force){
+  if(!B.isElectron) return;
+  const seeds=homeSeeds(), key=seeds.join('|');
+  if(!force && key===S.homeKey && S.homeSections.length) return;
+  S.homeKey=key; S.homeState='loading';
+  if(S.route==='home') renderMain();
+  const r=await B.ytHome(seeds);
+  if(r&&r.ok&&r.sections.length){
+    S.homeSections=r.sections; S.homeState='done';
+    r.sections.forEach(sec=>sec.tracks.forEach(t=>{ S.online[t.id]=t; }));
+  } else { S.homeState = S.homeSections.length?'done':'error'; S.homeKey=''; }
+  if(S.route==='home') renderMain();
+}
+function onlineHome(){
+  if(!B.isElectron) return '';
+  if(S.homeState==='loading' && !S.homeSections.length) return `<div class="section-head"><h2>Suggested for you</h2><span class="microlabel">LOADING FROM YOUTUBE...</span></div>`;
+  if(S.homeState==='error' && !S.homeSections.length) return `<div class="section-head"><h2>Suggested for you</h2><button class="more" id="home-retry">Retry</button></div><div class="empty-state" style="padding:20px">Could not load suggestions. Check your internet connection.</div>`;
+  return S.homeSections.map((sec,i)=>`
+  <div class="section-head"><h2>${esc(sec.title)}</h2><button class="more" data-homeplay="${i}">Play All</button></div>
+  <div class="shelf" style="margin-bottom:10px">
+    ${sec.tracks.slice(0,8).map(t=>`
+    <div class="album-card" data-play="${t.id}" data-ctx="${i}">
+      <div class="artwrap">${artTag(t,'')}<button class="play-fab">${I.play}</button></div>
+      <div class="aname">${esc(t.title)}</div>
+      <div class="aartist">${esc(t.artist)}</div>
+    </div>`).join('')}
+  </div>`).join('');
+}
 function viewHome(){
   if(!S.tracks.length) return emptyHome();
   const last = byId(S.lastTrackId) || S.tracks[0];
@@ -270,16 +307,18 @@ function viewHome(){
   <div class="section-head"><h2>New Releases &amp; Made For You</h2><button class="more" id="nr-viewall">View All</button></div>
   <div class="shelf">
     ${albums.slice(0,8).map(a=>albumCard(a)).join('')}
-  </div>`;
+  </div>
+  ${onlineHome()}`;
 }
 function emptyHome(){
   return `
-  <div class="empty-state" style="padding-top:130px">
+  <div class="empty-state" style="padding-top:36px;padding-bottom:10px">
     <div class="edots">${'<i></i>'.repeat(15)}</div>
     <h2 style="font-family:var(--font-display)">Your library is empty</h2>
     <p style="max-width:420px;text-align:center">Use the search bar to find and play songs from YouTube, or import a folder of music from this computer.</p>
     <button class="pill-btn solid" id="empty-import" style="margin-top:10px">${I.folder.replace('width="1.8"','width="1.8"')} Import Local Folder</button>
-  </div>`;
+  </div>
+  <div style="margin-top:34px">${onlineHome()}</div>`;
 }
 function artTag(t, cls, size){
   const src = coverOf(t, size===44||size===56?120:300);
@@ -574,6 +613,7 @@ function viewSettings(){
       </div>
       <div class="set-row" style="margin-top:8px"><div class="sr-info"><div class="sr-name">Library</div><div class="sr-desc">${S.tracks.length} tracks from ${S.folders.length} folder${S.folders.length===1?'':'s'}</div></div><button class="danger-link" id="clear-lib">Clear Library</button></div>
       <div class="set-row"><div class="sr-info"><div class="sr-name">About</div><div class="sr-desc">Beatify for Windows · v${esc(S.appVersion)} · Local files plus YouTube search · Made by Mayank Anuragi.</div></div><button class="danger-link" id="check-update" style="color:var(--text2)">Check for Updates</button></div>
+      <div class="set-row"><div class="sr-info"><div class="sr-name">Streaming log</div><div class="sr-desc">If a YouTube song will not play, the reason is saved in a log file.</div></div><button class="danger-link" id="open-log" style="color:var(--text2)">Show Log</button></div>
       <div class="set-row" id="update-row" style="display:${S.updateInfo?'flex':'none'}"><div class="sr-info"><div class="sr-name" style="color:var(--red)">Update available${S.updateInfo?': v'+esc(S.updateInfo.version):''}</div><div class="sr-desc">Download the latest Beatify for Windows from GitHub.</div></div><button class="pill-btn solid" id="set-update-btn">Download</button></div>
     </div>
   </div>`;
@@ -641,7 +681,7 @@ audio.addEventListener('timeupdate', updateScrub);
 audio.addEventListener('ended', ()=>{ if(S.repeat==='one'){ audio.currentTime=0; audio.play(); } else next(true); });
 audio.addEventListener('play', ()=>{ S.playing=true; reflectPlayState(); });
 audio.addEventListener('pause', ()=>{ S.playing=false; reflectPlayState(); });
-audio.addEventListener('error', ()=>{ const c=current(); if(c) toast(c.yt?'Could not stream this song. Try another one or check your connection':'Could not play this file'); });
+audio.addEventListener('error', ()=>{ const c=current(); if(c) toast(c.yt?'Stream interrupted. Try again or pick another song':'Could not play this file'); });
 
 function setQueue(ids, startAt){
   S.queue = ids.slice(); S.qIndex = startAt ?? 0;
@@ -670,8 +710,11 @@ async function playOnline(t){
   if(S.route==='nowplaying') renderMain();
   renderRightPanel();
   updatePlayerBar();
-  const url = await B.ytUrl(t.yt);
+  toast('Loading song...');
+  const r = await B.ytUrl(t.yt);
   if(!current()||current().id!==mine) return;
+  const url = r && r.ok ? r.url : null;
+  if(!url){ S.playing=false; reflectPlayState(); toast('Cannot stream: '+String((r&&r.error)||'unknown error').slice(0,230)); return; }
   if(url){ audio.src=url; ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{}); }
 }
 function playContext(tracks, startId){
@@ -787,9 +830,11 @@ function bindMain(){
   $$('[data-play]',m).forEach(el=>el.addEventListener('click',(e)=>{
     if(e.target.closest('[data-like]')) return;
     const id = el.dataset.play;
-    const context = id.startsWith('yt:') ? S.ytResults : S.tracks;
+    const context = el.dataset.ctx!==undefined ? S.homeSections[+el.dataset.ctx].tracks : id.startsWith('yt:') ? S.ytResults : S.tracks;
     playContext(context, id);
   }));
+  $$('[data-homeplay]',m).forEach(b=>b.onclick=()=>{ const sec=S.homeSections[+b.dataset.homeplay]; if(sec&&sec.tracks.length) playContext(sec.tracks, sec.tracks[0].id); });
+  const hr=$('#home-retry'); if(hr) hr.onclick=()=>loadHome(true);
   $$('[data-playalbum]',m).forEach(b=>b.onclick=(e)=>{
     e.stopPropagation();
     const [name,artist] = b.dataset.playalbum.split('|');
@@ -848,6 +893,7 @@ function bindMain(){
   bindVol($('#set-vol'));
   $$('#sleep-seg [data-sleep]',m).forEach(b=>b.onclick=()=>setSleep(+b.dataset.sleep));
   const cl = $('#clear-lib'); if(cl) cl.onclick=async()=>{ if(confirm('Clear the library? Files on disk are not touched.')){ S.tracks=[]; S.folders=[]; S.queue=[]; S.qIndex=-1; await B.saveLibrary({folders:[],tracks:[]}); renderAll(); } };
+  const ol = $('#open-log'); if(ol) ol.onclick=()=>{ if(B.openLog) B.openLog(); };
   const cu = $('#check-update'); if(cu) cu.onclick=()=>{ checkUpdates(true); };
   const sub = $('#set-update-btn'); if(sub) sub.onclick=()=>{ if(S.updateInfo) B.openExternal(S.updateInfo.url); };
   enumerateOutputs();
@@ -1139,6 +1185,7 @@ document.addEventListener('keydown',(e)=>{
     else if(t) loadLyricsFor(t);
     updatePlayerBar();
   }
+  loadHome(true);
   checkUpdates(false);
   setInterval(()=>checkUpdates(false), 30*60*1000);
 })();

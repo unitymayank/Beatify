@@ -45,4 +45,4 @@ Instrument Sans, Space Mono, DotGothic16) are bundled.
 Type in the search bar to also search YouTube and play songs from the
 internet. This uses YouTube's unofficial web interface (youtubei.js), needs
 no account or key, and can stop working whenever YouTube changes things;
-update Beatify when that happens.
+update Beatify when that happens. If a song will not play, the app shows the reason and saves it in a log file (Settings > Show Log). Home also shows suggested songs (trending in India) and adapts to what you play and like.
