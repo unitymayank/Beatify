@@ -744,6 +744,13 @@ private fun BitChordApp(
     var menuFromQueue by remember { mutableStateOf(false) }
     /** Whether the track menu was opened from the History screen. */
     var menuFromHistory by remember { mutableStateOf(false) }
+    /** The track menu opens straight on its sleep-timer page. */
+    var menuSleepDirect by remember { mutableStateOf(false) }
+    // A one-open pass: closing the menu clears it, or the next menu from any
+    // row would land on the sleep-timer page again.
+    LaunchedEffect(songActions) {
+        if (songActions == null) menuSleepDirect = false
+    }
     /**
      * The row or card that was held to open the track menu, or null when it
      * was opened any other way. Non-null lifts that item into
@@ -2782,6 +2789,28 @@ private fun BitChordApp(
                 // PlaybackService owns the setting and queue extension so
                 // this path and the notification use exactly one loader.
                 controller?.toggleAutoplay()
+            },
+            // The pill's bedtime button: the same menu the more button opens,
+            // landed on its sleep-timer page.
+            onOpenSleepTimer = {
+                menuFromQueue = false
+                menuFromPlayer = true
+                songMenuOrigin = null
+                songMenuAnchor = MenuAnchor.consume()
+                songActions = song
+                menuSleepDirect = true
+                if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
+            },
+            // Shares the playing track's YouTube Music link through the system
+            // sheet; nothing to share for a file with no id behind it.
+            onShareSong = song.videoId.takeIf { it.isNotBlank() }?.let { videoId ->
+                {
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=$videoId")
+                    }
+                    context.startActivity(Intent.createChooser(sendIntent, song.title))
+                }
             },
             onJumpTo = { index ->
                 controller?.let { c ->
@@ -4851,6 +4880,7 @@ private fun BitChordApp(
                 // looked up as the menu opens — see `needsLinks` above.
                 resolvingLinks = if (fromPlayer && !fromQueue) linksLoading else needsLinks && menuLinksLoading,
                 showSleepTimer = fromPlayer && !fromQueue,
+                startAtSleepTimer = menuSleepDirect,
                 // Offered for every playing track with a YouTube upload
                 // behind it, not only for one an upgrade visibly swapped:
                 // a source ranked above YouTube can be playing its own

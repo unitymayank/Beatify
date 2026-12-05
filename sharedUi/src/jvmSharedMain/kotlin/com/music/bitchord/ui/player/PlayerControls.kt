@@ -74,9 +74,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Watch
@@ -881,13 +883,17 @@ internal fun PlayerActionRow(
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
+    /** Straight to the sleep-timer page of the song menu. */
+    onOpenSleepTimer: () -> Unit = {},
+    /** The system share sheet for the playing track; null when it has no link. */
+    onShareSong: (() -> Unit)? = null,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val badge = rememberPartyBadge()
     val output = rememberOutputGlyph()
     // One frosted capsule for the whole row: lyrics, queue, where the sound
     // goes, the party when there is one, and autoplay. Shuffle and repeat
-    // moved up beside play; the sleep timer stays in the song menu.
+    // moved up beside play. Sleep timer and share close the row.
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Pill {
             PillSegment(
@@ -940,6 +946,20 @@ internal fun PlayerActionRow(
                 haptic = if (autoplayEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
                 tapWindowMs = AUTOPLAY_TAP_WINDOW_MS,
             )
+            PillDivider()
+            PillSegment(
+                icon = Icons.Rounded.Bedtime,
+                contentDescription = stringResource(Res.string.sleep_timer),
+                onClick = onOpenSleepTimer,
+            )
+            onShareSong?.let { share ->
+                PillDivider()
+                PillSegment(
+                    icon = Icons.Rounded.IosShare,
+                    contentDescription = stringResource(Res.string.share),
+                    onClick = share,
+                )
+            }
         }
     }
 }
