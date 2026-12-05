@@ -2715,34 +2715,6 @@ fun NowPlayingScreen(
                     .then(dockHost)
                     .background(Color.Black),
             ) {
-                // Mockup: TAP FOR LYRICS / TAP FOR ARTWORK pill, riding the
-                // sleeve's bottom edge; the sleeve rect is in this box's space.
-                var lyricsPillHeight by remember { mutableStateOf(0) }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset {
-                            val sleeveBottom = dockFrame.sleeve.bottom
-                            val y = if (sleeveBottom > 0f) {
-                                sleeveBottom - lyricsPillHeight - 10.dp.toPx()
-                            } else {
-                                playerBounds.height - 250.dp.toPx()
-                            }
-                            IntOffset(0, y.roundToInt().coerceAtLeast(0))
-                        }
-                        .zIndex(5f)
-                        .onSizeChanged { lyricsPillHeight = it.height }
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .clickable { toggleLyrics() }
-                        .padding(horizontal = 16.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        text = if (lyricsOpen) "TAP FOR ARTWORK" else "TAP FOR LYRICS",
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp),
-                        color = Color.White.copy(alpha = 0.75f),
-                    )
-                }
                 // Three themes, one rule between them: a full-screen Spotify Canvas
                 // is its own backdrop until a panel opens.
                 //
