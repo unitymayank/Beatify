@@ -166,6 +166,10 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.design.BDT
+import com.music.bitchord.ui.design.Eyebrow
+import com.music.bitchord.ui.design.GlassCard
+import com.music.bitchord.ui.design.MonoLabel
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.AudioOutputStatus
@@ -466,6 +470,9 @@ fun SettingsScreen(
             .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
+        if (section == null) {
+            Eyebrow("SYSTEM · HARDWARE PREFS", Modifier.padding(start = 20.dp, top = 8.dp))
+        }
         SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
         if (section == null) {
             SearchField(
@@ -475,6 +482,62 @@ fun SettingsScreen(
                 placeholder = stringResource(R.string.settings_search_hint),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             )
+
+            // The mockup's Account card: the YouTube sign-in, moved off Home.
+            if (!searching) {
+                GlassCard(
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+                    radius = BDT.R20,
+                    padding = 16.dp,
+                ) {
+                    MonoLabel("ACCOUNT", color = BDT.Muted)
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
+                        if (avatarUrl != null) {
+                            AsyncImage(
+                                model = avatarUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(40.dp).clip(CircleShape),
+                            )
+                        } else {
+                            Box(
+                                Modifier.size(40.dp).clip(CircleShape).background(BDT.High),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(SfIcons.Person, contentDescription = null, tint = BDT.Muted) }
+                        }
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(
+                                account?.name?.takeIf { signedIn && it.isNotBlank() }
+                                    ?: stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = BDT.Text,
+                                maxLines = 1,
+                            )
+                            Text(
+                                account?.email?.takeIf { signedIn && it.isNotBlank() }
+                                    ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BDT.Muted,
+                                maxLines = 1,
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .border(1.dp, BDT.Border, RoundedCornerShape(50))
+                                .clickable { if (signedIn) onSignOut() else onSignIn() }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            MonoLabel(
+                                stringResource(if (signedIn) R.string.sign_out else R.string.sign_in),
+                                color = BDT.Text,
+                            )
+                        }
+                    }
+                }
+            }
 
             SearchableSettingsGroup(search) {
                 val accountTitle = stringResource(R.string.account_integrations)
