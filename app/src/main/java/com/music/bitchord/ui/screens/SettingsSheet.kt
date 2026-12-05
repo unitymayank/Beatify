@@ -576,6 +576,58 @@ fun SettingsScreen(
                 }
             }
 
+            // The mockup's Playback & Audio card: crossfade plus the two pages.
+            if (!searching) {
+                GlassCard(
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                    radius = BDT.R20,
+                    padding = 16.dp,
+                ) {
+                    MonoLabel("PLAYBACK & AUDIO", color = BDT.Muted)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        stringResource(R.string.crossfade),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = BDT.Text,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    val fadeSteps = listOf(0, 4, 8, 12)
+                    BeatifySegmented(
+                        options = listOf("Off", "4s", "8s", "12s"),
+                        selected = fadeSteps.indexOf(crossfade),
+                        onSelect = { AppSettings.setCrossfadeSeconds(fadeSteps[it]) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clickable(onClick = onEqualizer).padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Equalizer",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = BDT.Text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MonoLabel("›", color = BDT.Muted)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable { onOpenSection(SettingsCategory.PLAYBACK) }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.audio_quality),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = BDT.Text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MonoLabel("›", color = BDT.Muted)
+                    }
+                }
+            }
+
             SearchableSettingsGroup(search) {
                 val accountTitle = stringResource(R.string.account_integrations)
                 // What the row opens is the scrobbling screen, so the services it
