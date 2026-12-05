@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.10',
+    appVersion:async()=>'1.0.11',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -48,7 +48,7 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.10',
+  appVersion:'1.0.11',
   homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
@@ -88,6 +88,40 @@ function coverOf(t, size){
   if(t && t.coverPath) return fileUrl(t.coverPath);
   return window.beatifyArt((t?t.album+'|'+t.artist:'beatify'), size||300);
 }
+/* album art fallback chain: rewritten thumb -> alternate size -> youtube hq/mq -> local cover -> generated art */
+function artCandidates(t){
+  const out = [];
+  if(t && t.thumb){
+    out.push(t.thumb);
+    if(/=w\d+-h\d+/.test(t.thumb)) out.push(t.thumb.replace(/=w\d+-h\d+[^&]*$/,'=w240-h240-l90-rj'));
+  }
+  if(t && t.yt){
+    out.push('https://i.ytimg.com/vi/'+t.yt+'/hqdefault.jpg');
+    out.push('https://i.ytimg.com/vi/'+t.yt+'/mqdefault.jpg');
+  }
+  if(t && t.coverPath) out.push(fileUrl(t.coverPath));
+  return out;
+}
+/* CSP blocks inline handlers, so art errors are caught in the capture phase */
+document.addEventListener('error', (e)=>{ const img = e.target; if(img && img.tagName==='IMG' && img.dataset && img.dataset.cands) artFail(img); }, true);
+/* YouTube serves a 120x90 grey placeholder for missing thumbnails - treat it as a failure too */
+document.addEventListener('load', (e)=>{ const img = e.target; if(img && img.tagName==='IMG' && img.dataset && img.dataset.cands && img.naturalWidth===120 && img.naturalHeight===90) artFail(img); }, true);
+window.artFail = function(img){
+  try{
+    const cands = JSON.parse(img.dataset.cands||'[]');
+    const i = +(img.dataset.artIdx||0);
+    if(img.dataset.retried!=='1'){ /* one retry of the same URL (transient 429/expiry) */
+      img.dataset.retried='1';
+      const s = cands[i];
+      setTimeout(()=>{ img.src = s + (s.indexOf('?')>=0?'&':'?') + 'r=' + Date.now(); }, 500);
+      return;
+    }
+    const n = i+1;
+    if(n<cands.length){ img.dataset.artIdx=n; img.dataset.retried='0'; img.src=cands[n]; return; }
+    img.onerror = null;
+    img.src = window.beatifyArt(img.dataset.seed||'beatify', 300);
+  }catch(e){ img.onerror = null; }
+};
 function byId(id){ return S.online[id] || S.tracks.find(t=>t.id===id); }
 function current(){ return S.qIndex>=0 ? byId(S.queue[S.qIndex]) : null; }
 function albumsOf(){
@@ -327,8 +361,10 @@ function emptyHome(){
   ${onlineHome()}`;
 }
 function artTag(t, cls, size){
-  const src = coverOf(t, size===44||size===56?120:300);
-  return `<img class="${cls}" src="${src}" ${size?`style="width:${size}px;height:${size}px"`:''} alt="">`;
+  const cands = artCandidates(t);
+  const seed = (t?t.album+'|'+t.artist:'beatify');
+  const src = cands.length ? cands[0] : window.beatifyArt(seed, 300);
+  return `<img class="${cls}" src="${src}" data-cands="${esc(JSON.stringify(cands))}" data-art-idx="0" data-retried="0" data-seed="${esc(seed)}" ${size?`style="width:${size}px;height:${size}px"`:''} alt="">`;
 }
 function albumCard(a){
   const rep = a.tracks[0];
@@ -1183,11 +1219,19 @@ function enterFullscreenLyrics(){
   fs.classList.remove('hidden');
   fs.classList.toggle('light', S.theme==='light');
   const t = current();
-  const bg = coverOf(t, 600);
+  const bgCands = artCandidates(t);
+  const bg = bgCands[0] || coverOf(t, 600);
   fs.innerHTML = `
     <div class="fs-bg ${S.theme==='light'?'light-wash':'dark-wash'}" style="background-image:url('${bg}')"></div>
     <div class="fs-esc">ESC TO EXIT</div>
     <div class="fs-lines lrc-box"></div>`;
+  /* probe the backdrop image; walk the same fallback chain if it fails */
+  (function probeBg(i){
+    if(i>=bgCands.length) return;
+    const im = new Image();
+    im.onerror = ()=>{ const n=i+1; if(n<bgCands.length){ const el=$('.fs-bg'); if(el) el.style.backgroundImage=`url('${bgCands[n]}')`; probeBg(n); } };
+    im.src = bgCands[i];
+  })(0);
   buildFsLines();
   if(B.isElectron) B.toggleFullscreen();
   fs.onclick = exitFullscreenLyrics;

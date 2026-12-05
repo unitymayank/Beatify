@@ -81,7 +81,10 @@ function getYt() {
 
 function bigThumb(u) {
   if (!u) return null;
-  return u.replace(/=w\d+-h\d+[^&]*$/, '=w400-h400-l90-rj').replace(/^\/\//, 'https://');
+  u = u.replace(/^\/\//, 'https://');
+  /* only rewrite google-hosted thumbs that carry a size suffix; anything else is kept as-is */
+  if (!/(googleusercontent|ggpht)\.com/.test(u)) return u;
+  return u.replace(/=w\d+-h\d+[^&]*$/, '=w400-h400-l90-rj');
 }
 
 async function search(query) {
