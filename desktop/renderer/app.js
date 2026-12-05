@@ -25,7 +25,9 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.1'
+    appVersion:async()=>'1.0.2',
+    ytSearch:async()=>({ok:false}),
+    ytUrl:async()=>null
   };
 })();
 
@@ -42,12 +44,13 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.1'
+  appVersion:'1.0.2',
+  online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
   try{
     localStorage.setItem('beatify-state', JSON.stringify({
-      liked:[...S.liked], recent:S.recent.slice(0,30), volume:S.volume, theme:S.theme,
+      liked:[...S.liked], online:Object.values(S.online).slice(-300), recent:S.recent.slice(0,30), volume:S.volume, theme:S.theme,
       gridOn:S.gridOn, eq:S.eq, eqPreset:S.eqPreset, playlists:S.playlists, lastTrackId:S.lastTrackId
     }));
   }catch(e){}
@@ -58,7 +61,7 @@ function restore(){
     if(!d) return;
     S.liked = new Set(d.liked||[]); S.recent = d.recent||[]; S.volume = d.volume ?? 0.8;
     S.theme = d.theme||'dark'; S.gridOn = d.gridOn !== false; S.eq = d.eq||[0,0,0,0,0];
-    S.eqPreset = d.eqPreset||'flat'; S.playlists = d.playlists||[]; S.lastTrackId = d.lastTrackId||null;
+    S.eqPreset = d.eqPreset||'flat'; (d.online||[]).forEach(t=>{ S.online[t.id]=t; }); S.playlists = d.playlists||[]; S.lastTrackId = d.lastTrackId||null;
   }catch(e){}
 }
 
@@ -77,10 +80,11 @@ function fileUrl(p){
   return 'file:///' + p.replace(/\\/g,'/').replace(/^\//,'').split('/').map(encodeURIComponent).join('/');
 }
 function coverOf(t, size){
+  if(t && t.thumb) return t.thumb;
   if(t && t.coverPath) return fileUrl(t.coverPath);
   return window.beatifyArt((t?t.album+'|'+t.artist:'beatify'), size||300);
 }
-function byId(id){ return S.tracks.find(t=>t.id===id); }
+function byId(id){ return S.online[id] || S.tracks.find(t=>t.id===id); }
 function current(){ return S.qIndex>=0 ? byId(S.queue[S.qIndex]) : null; }
 function albumsOf(){
   const map = new Map();
@@ -176,14 +180,14 @@ function renderToolbar(){
       <button class="arrow-btn" disabled>${I.fwd}</button>
     </div>
     <div id="page-title">${titles[S.route]||'Home'}</div>
-    <div id="global-search">${I.search}<input id="gs-input" placeholder="Search tracks, artists, albums" value="${esc(S.searchQuery)}" autocomplete="off"><kbd>CTRL+K</kbd></div>
+    <div id="global-search">${I.search}<input id="gs-input" placeholder="Search songs, artists, YouTube" value="${esc(S.searchQuery)}" autocomplete="off"><kbd>CTRL+K</kbd></div>
     <div style="flex:1"></div>
     <div class="device-chip" id="device-chip" title="Audio output"><i></i><span id="device-name">System Output</span></div>
     <button class="icon-btn" id="tb-theme" title="Toggle dark / light">${I.moon}</button>`;
   $('#nav-back').onclick = ()=>go('home');
   $('#tb-theme').onclick = toggleTheme;
   const inp = $('#gs-input');
-  inp.addEventListener('input', ()=>{ S.searchQuery = inp.value; if(S.route!=='search') go('search'); else renderMain(); });
+  inp.addEventListener('input', ()=>{ S.searchQuery = inp.value; scheduleYtSearch(); if(S.route!=='search') go('search'); else renderMain(); });
   inp.addEventListener('focus', ()=>{ if(S.route!=='search' && inp.value) go('search'); });
 }
 function go(route){
@@ -273,7 +277,7 @@ function emptyHome(){
   <div class="empty-state" style="padding-top:130px">
     <div class="edots">${'<i></i>'.repeat(15)}</div>
     <h2 style="font-family:var(--font-display)">Your library is empty</h2>
-    <p style="max-width:420px;text-align:center">Import a folder of music to fill Beatify with your collection. Everything stays on this computer.</p>
+    <p style="max-width:420px;text-align:center">Use the search bar to find and play songs from YouTube, or import a folder of music from this computer.</p>
     <button class="pill-btn solid" id="empty-import" style="margin-top:10px">${I.folder.replace('width="1.8"','width="1.8"')} Import Local Folder</button>
   </div>`;
 }
@@ -302,6 +306,7 @@ function viewSearch(){
   const topArtist = artists[0];
   const genres = [...new Set(S.tracks.map(t=>t.genre).filter(Boolean))];
   let body = '';
+  const yres = onlineBlock(q);
   if(S.searchTab==='all'||S.searchTab==='artists'){
     if(topArtist) body += `
     <div class="search-cols" style="margin-bottom:8px">
@@ -320,9 +325,9 @@ function viewSearch(){
       </div>
     </div>`;
     else if(!q) body += '';
-    else body += `<div class="empty-state"><div class="edots">${'<i></i>'.repeat(15)}</div><p>No results for "${esc(S.searchQuery)}"</p></div>`;
+    else if(!yres) body += `<div class="empty-state"><div class="edots">${'<i></i>'.repeat(15)}</div><p>No results for "${esc(S.searchQuery)}"</p></div>`;
   }
-  if(S.searchTab==='songs') body += res.map(t=>songRow(t)).join('') || emptyNote();
+  if(S.searchTab==='songs') body += (res.map(t=>songRow(t)).join('') || (yres?'':emptyNote())) + yres;
   if(S.searchTab==='artists') body += artists.map(a=>`
     <div class="artist-row" data-playartist="${esc(a.name)}">
       <div class="aavatar">${esc(a.name.slice(0,1))}</div>
@@ -330,6 +335,7 @@ function viewSearch(){
     </div>`).join('') || emptyNote();
   if(S.searchTab==='albums') body += `<div class="shelf">${albums.map(a=>albumCard(a)).join('')}</div>` || emptyNote();
   if(S.searchTab==='playlists') body += playlistList();
+  if(S.searchTab==='all') body += yres;
   if(S.searchTab==='all' && genres.length){
     body += `<div class="section-head"><h2>Browse Genres &amp; Moods</h2><span class="microlabel">FROM YOUR LIBRARY</span></div>
     <div class="genre-grid">${genres.slice(0,8).map((g,i)=>`
@@ -342,6 +348,30 @@ function viewSearch(){
     <div class="search-meta" style="margin:0">${res.length} MATCHES // ${ms}S</div>
   </div>
   ${body || `<div class="empty-state" style="padding-top:90px"><div class="edots">${'<i></i>'.repeat(15)}</div><p>Type in the search bar above to scan your library.</p></div>`}`;
+}
+function onlineBlock(q){
+  if(!B.isElectron || !q) return '';
+  const head = (r)=>`<div class="section-head" style="margin-top:22px"><h2>From YouTube</h2><span class="microlabel">${r}</span></div>`;
+  if(S.ytState==='loading') return head('SEARCHING...');
+  if(S.ytState==='error') return head('OFFLINE OR BLOCKED')+'<div class="empty-state" style="padding:24px">Could not reach YouTube. Check your internet connection.</div>';
+  if(!S.ytResults.length) return S.ytState==='done'?head('NO RESULTS'):'';
+  return head(S.ytResults.length+' SONGS // ONLINE')+S.ytResults.map(t=>songRow(t)).join('');
+}
+let ytTimer=null;
+function scheduleYtSearch(){
+  clearTimeout(ytTimer);
+  const q=S.searchQuery.trim();
+  if(!B.isElectron || q.length<2){ S.ytResults=[]; S.ytState='idle'; S.ytQuery=''; return; }
+  if(q===S.ytQuery) return;
+  ytTimer=setTimeout(async()=>{
+    S.ytState='loading'; if(S.route==='search') renderMain();
+    const r=await B.ytSearch(q);
+    if(q!==S.searchQuery.trim()) return;
+    S.ytQuery=q;
+    if(r&&r.ok){ S.ytResults=r.tracks; r.tracks.forEach(t=>{ S.online[t.id]=t; }); S.ytState='done'; }
+    else { S.ytResults=[]; S.ytState='error'; }
+    if(S.route==='search') renderMain();
+  },450);
 }
 function emptyNote(){ return '<div class="empty-state" style="padding:36px">Nothing here yet</div>'; }
 function songRow(t){
@@ -360,7 +390,7 @@ function viewLibrary(){
   const tab = S.libTab;
   const albums = albumsOf();
   const artists = artistsOf();
-  const likedTracks = S.tracks.filter(t=>S.liked.has(t.id));
+  const likedTracks = S.tracks.concat(Object.values(S.online)).filter(t=>S.liked.has(t.id));
   let body = '';
   if(tab==='all'||tab==='liked'){
     body += `
@@ -543,7 +573,7 @@ function viewSettings(){
         <div class="key-row"><span>Next / Previous</span><kbd>CTRL+→/←</kbd></div>
       </div>
       <div class="set-row" style="margin-top:8px"><div class="sr-info"><div class="sr-name">Library</div><div class="sr-desc">${S.tracks.length} tracks from ${S.folders.length} folder${S.folders.length===1?'':'s'}</div></div><button class="danger-link" id="clear-lib">Clear Library</button></div>
-      <div class="set-row"><div class="sr-info"><div class="sr-name">About</div><div class="sr-desc">Beatify for Windows · v${esc(S.appVersion)} · Local playback only, no streaming · Made by Mayank Anuragi.</div></div><button class="danger-link" id="check-update" style="color:var(--text2)">Check for Updates</button></div>
+      <div class="set-row"><div class="sr-info"><div class="sr-name">About</div><div class="sr-desc">Beatify for Windows · v${esc(S.appVersion)} · Local files plus YouTube search · Made by Mayank Anuragi.</div></div><button class="danger-link" id="check-update" style="color:var(--text2)">Check for Updates</button></div>
       <div class="set-row" id="update-row" style="display:${S.updateInfo?'flex':'none'}"><div class="sr-info"><div class="sr-name" style="color:var(--red)">Update available${S.updateInfo?': v'+esc(S.updateInfo.version):''}</div><div class="sr-desc">Download the latest Beatify for Windows from GitHub.</div></div><button class="pill-btn solid" id="set-update-btn">Download</button></div>
     </div>
   </div>`;
@@ -611,7 +641,7 @@ audio.addEventListener('timeupdate', updateScrub);
 audio.addEventListener('ended', ()=>{ if(S.repeat==='one'){ audio.currentTime=0; audio.play(); } else next(true); });
 audio.addEventListener('play', ()=>{ S.playing=true; reflectPlayState(); });
 audio.addEventListener('pause', ()=>{ S.playing=false; reflectPlayState(); });
-audio.addEventListener('error', ()=>{ if(current()) toast('Could not play this file'); });
+audio.addEventListener('error', ()=>{ const c=current(); if(c) toast(c.yt?'Could not stream this song. Try another one or check your connection':'Could not play this file'); });
 
 function setQueue(ids, startAt){
   S.queue = ids.slice(); S.qIndex = startAt ?? 0;
@@ -621,6 +651,7 @@ function playIndex(i){
   const t = byId(S.queue[i]); if(!t) return;
   S.qIndex = i; S.lastTrackId = t.id;
   S.recent = [t.id, ...S.recent.filter(x=>x!==t.id)].slice(0,30);
+  if(t.yt){ playOnline(t); return; }
   const url = fileUrl(t.path);
   if(url){ audio.src = url; ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{}); }
   else { S.playing = true; } // demo mode: no real file
@@ -629,6 +660,19 @@ function playIndex(i){
   if(S.route==='nowplaying') renderMain();
   renderRightPanel();
   updatePlayerBar();
+}
+async function playOnline(t){
+  const mine=t.id;
+  audio.pause();
+  S.playing=true; reflectPlayState();
+  loadLyricsFor(t);
+  persist();
+  if(S.route==='nowplaying') renderMain();
+  renderRightPanel();
+  updatePlayerBar();
+  const url = await B.ytUrl(t.yt);
+  if(!current()||current().id!==mine) return;
+  if(url){ audio.src=url; ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{}); }
 }
 function playContext(tracks, startId){
   setQueue(tracks.map(t=>t.id), Math.max(0, tracks.findIndex(t=>t.id===startId)));
@@ -669,7 +713,7 @@ function renderPlayerBar(){
   pb.innerHTML = `
     <div class="pb-left" id="pb-open-np" style="cursor:pointer">
       ${t?artTag(t,'art',46):'<div class="art" style="width:46px;height:46px"></div>'}
-      <div style="min-width:0"><div class="t">${t?esc(t.title):'Nothing playing'}</div><div class="a">${t?esc(t.artist):'Import music to begin'}</div></div>
+      <div style="min-width:0"><div class="t">${t?esc(t.title):'Nothing playing'}</div><div class="a">${t?esc(t.artist):'Search a song to begin'}</div></div>
       ${t?`<button class="icon-btn ${S.liked.has(t.id)?'on':''}" data-like="${t.id}" title="Like">${S.liked.has(t.id)?I.heartFill:I.heart}</button>`:''}
     </div>
     <div class="pb-center">
@@ -743,7 +787,7 @@ function bindMain(){
   $$('[data-play]',m).forEach(el=>el.addEventListener('click',(e)=>{
     if(e.target.closest('[data-like]')) return;
     const id = el.dataset.play;
-    const context = S.tracks;
+    const context = id.startsWith('yt:') ? S.ytResults : S.tracks;
     playContext(context, id);
   }));
   $$('[data-playalbum]',m).forEach(b=>b.onclick=(e)=>{
@@ -993,7 +1037,7 @@ function showFirstRun(){
       <div>
         <div class="microlabel">STEP 01 OF 01 // LIBRARY SOURCE</div>
         <div class="fr-headline">ENGINEERED FOR<br>PURE LISTENING.</div>
-        <div class="fr-desc">Point Beatify at a folder of music. Your files stay on this computer; Beatify builds the library, artwork and playback around them.</div>
+        <div class="fr-desc">Search any song from YouTube in the Search bar, or point Beatify at a folder of music on this computer.</div>
         <div class="fr-actions">
           <button class="pill-btn" id="fr-import">${I.folder}&nbsp;Import Local Folder</button>
           <button class="pill-btn solid" id="fr-launch">Launch Player →</button>
@@ -1001,7 +1045,7 @@ function showFirstRun(){
         <div class="fr-steps"><i class="on"></i><i class="red"></i><i></i><i></i><i></i></div>
       </div>
     </div>
-    <div class="fr-foot"><span class="microlabel">LOCAL PLAYBACK ONLY</span><span class="microlabel">OLED CANVAS // 4PX DOT GRID</span></div>`;
+    <div class="fr-foot"><span class="microlabel">LOCAL FILES + YOUTUBE</span><span class="microlabel">OLED CANVAS // 4PX DOT GRID</span></div>`;
   const cv = $('#fr-canvas');
   const img = new Image();
   img.onload = ()=>cv.getContext('2d').drawImage(img,0,0,400,400);
@@ -1087,10 +1131,11 @@ document.addEventListener('keydown',(e)=>{
   if(h==='firstrun') showFirstRun();
   if(!S.tracks.length && B.isElectron) showFirstRun();
   if(S.lastTrackId && byId(S.lastTrackId)){
-    S.queue = S.tracks.map(t=>t.id);
-    S.qIndex = S.queue.indexOf(S.lastTrackId);
     const t = byId(S.lastTrackId);
-    if(t && B.isElectron && t.path){ audio.src = fileUrl(t.path); loadLyricsFor(t); }
+    S.queue = t&&t.yt ? [t.id] : S.tracks.map(x=>x.id);
+    S.qIndex = S.queue.indexOf(S.lastTrackId);
+    if(t && t.yt){ loadLyricsFor(t); }
+    else if(t && B.isElectron && t.path){ audio.src = fileUrl(t.path); loadLyricsFor(t); }
     else if(t) loadLyricsFor(t);
     updatePlayerBar();
   }

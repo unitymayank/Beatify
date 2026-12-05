@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const yt = require('./yt');
 
 const AUDIO_EXTS = new Set(['.mp3', '.flac', '.wav', '.ogg', '.oga', '.m4a', '.aac', '.wma', '.opus', '.aiff', '.aif']);
 let win = null;
@@ -118,6 +119,15 @@ app.whenReady().then(() => {
   ipcMain.handle('open-external', async (event, url) => {
     if (typeof url === 'string' && url.startsWith('https://')) { shell.openExternal(url); return true; }
     return false;
+  });
+
+  ipcMain.handle('yt-search', async (event, q) => {
+    try { return { ok: true, tracks: await yt.search(String(q || '').slice(0, 200)) }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
+  ipcMain.handle('yt-url', async (event, id) => {
+    const port = await yt.startServer();
+    return 'http://127.0.0.1:' + port + '/s/' + encodeURIComponent(id);
   });
 
   ipcMain.handle('app-version', async () => app.getVersion());

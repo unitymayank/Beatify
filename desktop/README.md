@@ -2,7 +2,7 @@
 
 A Nothing-inspired desktop music player. Pixel and frosted glass: OLED-black
 canvas, dot-matrix details, one signal-red accent. Plays the music files
-already on your computer. No streaming, no account, no tracking.
+already on your computer, plus YouTube search. No account, no tracking.
 
 ## Download
 
@@ -39,3 +39,10 @@ npm run dist     # build Windows installer + portable exe into dist/
 
 Everything is free and offline after install. Fonts (Space Grotesk,
 Instrument Sans, Space Mono, DotGothic16) are bundled.
+
+## Online songs (v1.0.2)
+
+Type in the search bar to also search YouTube and play songs from the
+internet. This uses YouTube's unofficial web interface (youtubei.js), needs
+no account or key, and can stop working whenever YouTube changes things;
+update Beatify when that happens.

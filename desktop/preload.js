@@ -8,5 +8,7 @@ contextBridge.exposeInMainWorld('beatify', {
   findLyrics: (p) => ipcRenderer.invoke('find-lyrics', p),
   toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
+  ytSearch: (q) => ipcRenderer.invoke('yt-search', q),
+  ytUrl: (id) => ipcRenderer.invoke('yt-url', id),
   appVersion: () => ipcRenderer.invoke('app-version')
 });
