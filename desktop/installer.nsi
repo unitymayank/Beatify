@@ -1,6 +1,6 @@
 ; Beatify for Windows - per-user installer (wizard), builds without wine
 !define APPNAME "Beatify"
-!define VERSION "1.0.12"
+!define VERSION "1.0.13"
 !define PUBLISHER "Mayank Anuragi"
 !define APPDIR "$LOCALAPPDATA\Programs\Beatify"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Beatify"
