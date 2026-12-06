@@ -1,7 +1,5 @@
 package com.music.bitchord.ui.player
 
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
@@ -25,7 +23,6 @@ import dev.chrisbanes.haze.HazeState
 import com.music.bitchord.ui.components.liveMenuFrost
 import com.music.bitchord.ui.components.MenuFrostDark
 import com.music.bitchord.playback.PlaybackPosition
-import com.music.bitchord.ui.design.BDT
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -107,7 +104,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shadow
@@ -219,88 +215,6 @@ internal val SCRUBBER_LABEL_LIFT = 9.dp
  * The seek bar, with elapsed and remaining either side under it and
  * [centerLabel] — the quality badge — between them.
  */
-/**
- * The mockup scrubber: a row of hairline dots, the played ones lit, a single
- * red playhead dot at the position, and the Automix window a brighter stretch
- * of the unplayed dots. Same seek contract as [ThinSlider]: tap and drag.
- * The version-switch sheen is not carried onto the dots yet; their wait state
- * is a dimmed playhead.
- */
-@Composable
-private fun DotSlider(
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-    onValueChangeFinished: (() -> Unit)? = null,
-    mixPulse: MixPulse? = null,
-    loading: Boolean = false,
-    transitionWindow: ClosedFloatingPointRange<Float>? = null,
-    activeColor: Color = Color.White,
-    inactiveColor: Color = Color.White.copy(alpha = 0.5f),
-    markerColor: Color = Color.White.copy(alpha = 0.5f),
-    dots: Int = 48,
-) {
-    var dragFraction by remember { mutableStateOf<Float?>(null) }
-    val shown = dragFraction ?: value
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(20.dp)
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    onValueChange((offset.x / size.width).coerceIn(0f, 1f))
-                    onValueChangeFinished?.invoke()
-                }
-            }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                        onValueChange(dragFraction!!)
-                    },
-                    onDragEnd = {
-                        onValueChangeFinished?.invoke()
-                        dragFraction = null
-                    },
-                    onDragCancel = { dragFraction = null },
-                ) { change, _ ->
-                    dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                    onValueChange(dragFraction!!)
-                }
-            }
-            .drawBehind {
-                val step = size.width / (dots - 1)
-                val cy = size.height / 2
-                val blending = mixPulse?.active == true
-                val dotR = 1.5.dp.toPx()
-                for (i in 0 until dots) {
-                    val x = i * step
-                    val f = x / size.width
-                    val past = blending || f <= shown
-                    val inWindow = transitionWindow != null &&
-                        f >= transitionWindow.start && f <= transitionWindow.endInclusive
-                    val base = when {
-                        past -> activeColor
-                        inWindow -> markerColor
-                        else -> inactiveColor
-                    }
-                    val a = if (past) base.alpha else base.alpha * 0.45f
-                    val alpha = if (blending) mixPulse?.alpha(a) ?: a else a
-                    drawCircle(base.copy(alpha = alpha), dotR, Offset(x, cy))
-                }
-                // The red playhead: swells under a finger, dims while a
-                // version switch loads, breathes with a blend.
-                val headR = if (dragFraction != null) 4.dp.toPx() else 2.5.dp.toPx()
-                val headA = when {
-                    blending -> mixPulse?.alpha(1f) ?: 1f
-                    loading -> 0.55f
-                    else -> 1f
-                }
-                drawCircle(BDT.Red.copy(alpha = headA), headR, Offset(shown * size.width, cy))
-            },
-    )
-}
-
 @Composable
 internal fun PlayerScrubber(
     /**
@@ -332,13 +246,15 @@ internal fun PlayerScrubber(
     val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
     Column(Modifier.fillMaxWidth()) {
         val ink = sliderInk()
-        DotSlider(
+        ThinSlider(
             value = shown,
             onValueChange = onScrub,
             onValueChangeFinished = onScrubFinished,
-            mixPulse = mixPulse,
             loading = loading,
+            mixing = mixing,
+            mixPulse = mixPulse,
             transitionWindow = transitionWindow,
+            vibrant = ink != null,
             activeColor = ink?.active ?: PlayerInk.c.copy(alpha = 1f),
             inactiveColor = ink?.inactive ?: PlayerInk.c.copy(alpha = 0.5f),
             markerColor = ink?.marker ?: PlayerInk.c.copy(alpha = 0.5f),
@@ -362,7 +278,7 @@ internal fun PlayerScrubber(
             ) {
                 Text(
                     text = formatTime((shown * durationMs).toLong()),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = MaterialTheme.typography.labelSmall.fontFamily),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = MaterialTheme.typography.headlineLarge.fontFamily),
                     color = timeColor,
                 )
                 Text(
@@ -371,7 +287,7 @@ internal fun PlayerScrubber(
                     } else {
                         "-" + formatTime(durationMs - (shown * durationMs).toLong())
                     },
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = MaterialTheme.typography.labelSmall.fontFamily),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = MaterialTheme.typography.headlineLarge.fontFamily),
                     color = timeColor,
                 )
             }
