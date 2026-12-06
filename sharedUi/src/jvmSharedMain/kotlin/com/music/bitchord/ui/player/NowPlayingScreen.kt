@@ -2733,31 +2733,6 @@ fun NowPlayingScreen(
                 // Player coordinates like the sleeve's own rects; gone in the
                 // hero, video and collapsed shapes.
                 if (!heroMode && !videoMode && !collapseStarted && !expandedSquare.isEmpty) {
-                    // The mockup's glass frame: a 28dp glass ring one dot unit
-                    // outside the card. The card's own corners stay the sleeve's
-                    // 8dp - the card-to-thumb morph shares one shape.
-                    Box(
-                        Modifier
-                            .zIndex(1.5f)
-                            .layout { measurable, constraints ->
-                                val pad = 4.dp.toPx()
-                                val placeable = measurable.measure(
-                                    Constraints.fixed(
-                                        (expandedSquare.width + 2 * pad).roundToInt(),
-                                        (expandedSquare.height + 2 * pad).roundToInt(),
-                                    ),
-                                )
-                                layout(constraints.maxWidth, constraints.maxHeight) {
-                                    placeable.place(
-                                        (expandedSquare.left - pad).roundToInt(),
-                                        (expandedSquare.top - pad).roundToInt(),
-                                    )
-                                }
-                            }
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(28.dp)),
-                    )
                     ArtworkQualityPill(
                         song = song,
                         isLoading = isLoading,
