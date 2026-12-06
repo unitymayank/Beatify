@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.13',
+    appVersion:async()=>'1.0.14',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -48,7 +48,7 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.13',
+  appVersion:'1.0.14',
   homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
@@ -1580,6 +1580,7 @@ function mpBuild(){
       <button class="mp-op" data-mp="prev" aria-label="Previous">${I.prev}</button>
       <button class="mp-op lead" data-mp="play" aria-label="Play or pause"><svg class="mp-mark" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path class="mk-l" d=""/><path class="mk-r" d=""/></svg></button>
       <button class="mp-op" data-mp="next" aria-label="Next">${I.next}</button>
+      ${wakeSlider('mp-vol',10)}
     </span>
   </div>`;
   el.querySelector('.mp-tap').onclick = ()=>mpFlip();
@@ -1599,6 +1600,7 @@ function mpBuild(){
     if(c==='next') next(false);
     if(c==='prev') prev();
   });
+  bindWake(el.querySelector('#mp-vol'));
   el.querySelector('.mp-bar').onclick = (e)=>{
     const dur = audio.duration || (current()?current().duration:0) || 0; if(!dur) return;
     const r = el.querySelector('.mp-rail').getBoundingClientRect();
@@ -1657,6 +1659,8 @@ function mpApply(){
   const like = box.querySelector('.mp-like');
   like.style.opacity = late;
   like.style.pointerEvents = late>0.9 ? 'auto':'none';
+  const vol = box.querySelector('#mp-vol');
+  if(vol){ vol.style.width = (late*66).toFixed(1)+'px'; vol.style.opacity = late; vol.style.pointerEvents = late>0.9 ? 'auto':'none'; }
   const tap = box.querySelector('.mp-tap');
   tap.style.left = tap.style.top = mixN(0,MP_PAD,p).toFixed(2)+'px';
   tap.style.width = mixN(MP_W, MP_W-MP_PAD*2, p).toFixed(2)+'px';
@@ -1693,7 +1697,6 @@ function renderMiniP(){
   const show = !!t && S.route!=='nowplaying';
   el.classList.toggle('hidden', !show);
   if(!show){ document.removeEventListener('pointerdown', mpAway, true); return; }
-  el.style.right = S.rightPanel ? '324px' : '24px';
   const box = el.firstElementChild;
   const art = box.querySelector('.mp-art');
   const bg = `url('${coverOf(t)}')`;
