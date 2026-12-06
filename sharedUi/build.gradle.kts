@@ -91,7 +91,6 @@ kotlin {
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation("junit:junit:4.13.2")
-        implementation("org.jetbrains.compose.desktop:desktop-jvm-linux-x64:$CMP_DESKTOP")
         }
         androidMain.dependencies {
             // The phone's own versions, so nothing here moves them.
