@@ -912,10 +912,6 @@ fun NowPlayingScreen(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onToggleAutoplay: () -> Unit,
-    /** Straight to the sleep-timer page of the song menu. */
-    onOpenSleepTimer: () -> Unit = {},
-    /** The system share sheet for the playing track; null when it has no link. */
-    onShareSong: (() -> Unit)? = null,
     onJumpTo: (Int) -> Unit,
     onRemoveFromQueue: (Int) -> Unit,
     onMoveInQueue: (Int, Int) -> Unit,
@@ -1907,11 +1903,26 @@ fun NowPlayingScreen(
             onOpenOutput = openAudioOutput,
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
-            onOpenSleepTimer = onOpenSleepTimer,
-            onShareSong = onShareSong,
         )
-        // The design footer is the pill alone: the output caption and the
-        // credit moved off the player, the credit to Settings' About card.
+        // Keep the current output caption visible in every state, except on
+        // a phone on its side: its left column is only a phone's width tall,
+        // and the sleeve needs that room more than the caption does. A
+        // tablet's landscape has room for both.
+        if (!(sideways && !fullscreenInPlace)) {
+            Spacer(Modifier.height(18.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth().height(20.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                OutputCaption(
+                    accountName = accountName,
+                    onOpenOutput = openAudioOutput,
+                    onOpenMembers = openListenTogetherMembers,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            MadeWithLoveFooter()
+        }
     }
 
     // The drawers and dialogs the player raises over itself. Mounted beside
