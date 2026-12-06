@@ -3964,6 +3964,7 @@ private fun BitChordApp(
                                     LibraryReplayEntry(
                                         cards = replayCards,
                                         loading = replay.loading,
+                                        summary = replay.summary,
                                         holder = account?.name.orEmpty(),
                                         memberSince = replay.memberSince,
                                         onOpenReplay = { page ->
@@ -3980,6 +3981,12 @@ private fun BitChordApp(
                                 contentPadding = listPadding,
                                 links = libraryLinks(),
                                 deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                headerEyebrow = stringResource(R.string.library_eyebrow, BuildConfig.VERSION_NAME),
+                                historyLabel = stringResource(R.string.listening_history),
+                                onHistory = {
+                                    navigator.push(AppRoute.History)
+                                    viewModel.loadHistory()
+                                },
                             )
                         }
                     }
@@ -4244,23 +4251,8 @@ private fun BitChordApp(
                         // None on Settings or the pages opened from it: those are
                         // about the account, and the photo would only reopen them.
                         if (!(route != null && AppRoute.Settings in navigator)) {
-                            // Left of the account photo, and only on Library itself:
-                            // a history is a record of what was played, which reads
-                            // as that tab's business rather than every tab's.
-                            if (route == null && detail == null && selectedTab == TAB_LIBRARY) {
-                                IconButton(
-                                    onClick = {
-                                        navigator.push(AppRoute.History)
-                                        viewModel.loadHistory()
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.History,
-                                        contentDescription = stringResource(R.string.listening_history),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
+                            // Library's history button lives in the page's own
+                            // header now — see LibraryScreen's LibraryHeader.
                             // Left of the account photo, and only on a Library
                             // "Show all" grid — the same control the Downloads
                             // folder offers (see `LocalSearchField`), adapted to

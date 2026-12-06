@@ -1498,4 +1498,11 @@
     <string name="replay_year_summary_minutes">Minutes listened</string>
     <string name="replay_year_mute">Mute the story</string>
     <string name="replay_year_unmute">Unmute the story</string>
+    <string name="library_eyebrow">V%1$s · Collection</string>
+    <string name="linked">Linked</string>
+    <string name="replay_entry_eyebrow">Replay · %1$d</string>
+    <string name="replay_entry_title">Your Year in Telemetry</string>
+    <string name="replay_stats_hours">%1$d hrs</string>
+    <string name="replay_stats_artists">%1$d artists</string>
+    <string name="replay_stats_top">Top: %1$s</string>
 </resources>

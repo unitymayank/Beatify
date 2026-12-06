@@ -291,4 +291,11 @@
     <string name="queue_download">Download</string>
     <string name="queue_selection_remove">Remove</string>
     <string name="queue_add_all_to_playlist">Add all to playlist</string>
+    <string name="sources">Sources</string>
+    <string name="channels_and_podcasts">Channels &amp; Podcasts</string>
+    <string name="channels_count">%1$d channels</string>
+    <string name="shows_count">%1$d shows</string>
+    <string name="yt_music">YT Music</string>
+    <string name="sync_lists">Sync lists</string>
+    <string name="podcasts">Podcasts</string>
 </resources>
