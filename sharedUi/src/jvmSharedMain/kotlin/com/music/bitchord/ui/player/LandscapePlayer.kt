@@ -328,14 +328,14 @@ internal fun LandscapeArtwork(
                     shape = sleeveShape()
                     clip = true
                 }
-                .background(Color.Black.copy(alpha = 0.18f)),
+                .background(PlayerInk.c.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center,
         ) {
             if (!artLoaded && !canvasRendered) {
                 Icon(
                     imageVector = BitChordIcons.MusicNote,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.35f),
+                    tint = PlayerInk.c.copy(alpha = 0.35f),
                     modifier = Modifier.fillMaxSize(0.36f),
                 )
             }
@@ -481,7 +481,7 @@ internal fun LandscapeCredits(
                 MarqueeText(
                     text = song.title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
+                    color = PlayerInk.c,
                     onOverflowChange = { titleOverflowing = it },
                     // Before the title, in the artist line's colour.
                     leading = if (song.isExplicit == true) {
@@ -575,7 +575,7 @@ internal fun LandscapeLyricsPane(
                 Text(
                     text = placeholder,
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.6f),
+                    color = PlayerInk.c.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.Center),
                 )

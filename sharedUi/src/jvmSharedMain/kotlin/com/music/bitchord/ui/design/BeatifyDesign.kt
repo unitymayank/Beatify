@@ -10,6 +10,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,18 +28,47 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 
-/** Design tokens from the HTML spec (beatify design system). */
+/**
+ * Design tokens from the HTML spec (beatify design system).
+ *
+ * The colors are snapshot state, not constants: the app shipped dark-only with
+ * these values hardcoded, so the dark set below *is* the spec, and the light
+ * set is its structural mirror — every step keeps its role (Bg under Surface
+ * under Card under High, text against all four, the hairline between them),
+ * only the direction of the ladder flips. [applyTheme] swaps the sets; reads
+ * from compositions and draw lambdas subscribe and repaint, and reads outside
+ * composition (PlayerInk-style globals, remember blocks) see the current set.
+ * The dark set is bit-for-bit what shipped, so dark mode cannot drift.
+ */
 object BDT {
-    val Bg = Color(0xFF000000)
-    val Surface = Color(0xFF0A0A0A)
-    val Card = Color(0xFF141414)
-    val High = Color(0xFF242424)
-    val Text = Color(0xFFFFFFFF)
-    val Muted = Color(0xFF8A8A8A)
-    val Red = Color(0xFFFF2D2D)
-    val Border = Color(0x1FFFFFFF)
+    var Bg by mutableStateOf(Color(0xFF000000)); private set
+    var Surface by mutableStateOf(Color(0xFF0A0A0A)); private set
+    var Card by mutableStateOf(Color(0xFF141414)); private set
+    var High by mutableStateOf(Color(0xFF242424)); private set
+    var Text by mutableStateOf(Color(0xFFFFFFFF)); private set
+    var Muted by mutableStateOf(Color(0xFF8A8A8A)); private set
+    var Red by mutableStateOf(Color(0xFFFF2D2D)); private set
+    var Border by mutableStateOf(Color(0x1FFFFFFF)); private set
+
+    /** True while the dark set is active — for the few places that branch rather than swap a token. */
+    var IsDark by mutableStateOf(true); private set
+
     val R8 = 8.dp; val R12 = 12.dp; val R20 = 20.dp; val R28 = 28.dp
     val Unit = 4.dp
+
+    /** Swap the token set. Dark is the shipped spec; Light mirrors it. */
+    fun applyTheme(dark: Boolean) {
+        IsDark = dark
+        if (dark) {
+            Bg = Color(0xFF000000); Surface = Color(0xFF0A0A0A); Card = Color(0xFF141414)
+            High = Color(0xFF242424); Text = Color(0xFFFFFFFF); Muted = Color(0xFF8A8A8A)
+            Red = Color(0xFFFF2D2D); Border = Color(0x1FFFFFFF)
+        } else {
+            Bg = Color(0xFFF2F2F0); Surface = Color(0xFFECECEA); Card = Color(0xFFFFFFFF)
+            High = Color(0xFFE2E2DE); Text = Color(0xFF0A0A0A); Muted = Color(0xFF6E6E6A)
+            Red = Color(0xFFFF2D2D); Border = Color(0x1F000000)
+        }
+    }
 }
 
 @Composable
@@ -105,7 +137,7 @@ fun DotProgress(progress: Float, modifier: Modifier = Modifier, dots: Int = 40, 
                 for (i in 0 until dots) {
                     val x = i * step
                     val past = x / size.width <= p
-                    drawCircle(if (past) BDT.Text.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.2f), 1.5.dp.toPx(), Offset(x, cy))
+                    drawCircle(if (past) BDT.Text.copy(alpha = 0.85f) else BDT.Text.copy(alpha = 0.2f), 1.5.dp.toPx(), Offset(x, cy))
                 }
                 drawCircle(BDT.Red, 5.dp.toPx(), Offset(p * size.width, cy))
             },
@@ -138,11 +170,11 @@ fun BeatifyToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modif
     val shape = RoundedCornerShape(50)
     Box(
         modifier.size(width = 48.dp, height = 28.dp).clip(shape)
-            .background(if (checked) Color.White else BDT.High)
+            .background(if (checked) BDT.Text else BDT.High)
             .clickable { onChange(!checked) }.padding(3.dp),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Box(Modifier.size(22.dp).clip(CircleShape).background(if (checked) Color.Black else Color(0xFF666666)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(22.dp).clip(CircleShape).background(if (checked) BDT.Bg else Color(0xFF666666)), contentAlignment = Alignment.Center) {
             if (checked) RedDot(6.dp)
         }
     }
@@ -153,7 +185,7 @@ fun BeatifyToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modif
 fun GlassPill(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val shape = RoundedCornerShape(50)
     Row(
-        modifier.clip(shape).background(Color(0xE6141414)).border(1.dp, BDT.Border, shape).padding(horizontal = 8.dp, vertical = 6.dp),
+        modifier.clip(shape).background(BDT.Card.copy(alpha = 0.9f)).border(1.dp, BDT.Border, shape).padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, content = content,
     )
 }

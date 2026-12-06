@@ -21,7 +21,7 @@ fun DrawScope.drawBeatifyDotRing(progress: Float) {
             else -> Offset(inset, inset + s - r)
         }
         if (i == cur) drawDot(Color(0xFFFF2D2D), rad * 2.1f, p)
-        else if (i < cur) drawDot(Color.White.copy(alpha = 0.92f), rad, p)
-        else drawDot(Color.White.copy(alpha = 0.3f), rad, p)
+        else if (i < cur) drawDot(PlayerInk.c.copy(alpha = 0.92f), rad, p)
+        else drawDot(PlayerInk.c.copy(alpha = 0.3f), rad, p)
     }
 }

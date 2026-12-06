@@ -3283,7 +3283,7 @@ internal fun SliderRow(
                     for (i in 0 until n) {
                         val on = i.toFloat() / (n - 1) <= frac
                         drawCircle(
-                            if (on) androidx.compose.ui.graphics.Color(0xFFFF3B30) else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f),
+                            if (on) androidx.compose.ui.graphics.Color(0xFFFF3B30) else com.music.bitchord.ui.design.BDT.Text.copy(alpha = 0.25f),
                             if (on) 2.6.dp.toPx() else 2.dp.toPx(),
                             androidx.compose.ui.geometry.Offset(i * step, size.height / 2),
                         )

@@ -1140,9 +1140,9 @@ internal fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit
             com.music.bitchord.ui.design.DotProgress(0f)
             Spacer(Modifier.height(16.dp))
             Box(
-                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50)).background(Color.White).clickable { onClick(hero) },
+                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50)).background(com.music.bitchord.ui.design.BDT.Text).clickable { onClick(hero) },
                 contentAlignment = Alignment.Center,
-            ) { com.music.bitchord.ui.design.MonoLabel("RESUME", color = Color.Black, size = 12) }
+            ) { com.music.bitchord.ui.design.MonoLabel("RESUME", color = com.music.bitchord.ui.design.BDT.Bg, size = 12) }
         }
         if (mix.isNotEmpty()) {
             com.music.bitchord.ui.design.GlassCard(onClick = { onClick(mix[0]) }) {
@@ -1154,12 +1154,12 @@ internal fun BeatifyHomeTop(items: List<ShelfItem>, onClick: (ShelfItem) -> Unit
                         Spacer(Modifier.height(4.dp))
                         com.music.bitchord.ui.design.MonoLabel("${mix.size} tracks")
                     }
-                    Box(Modifier.size(44.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).background(com.music.bitchord.ui.design.BDT.Text, CircleShape), contentAlignment = Alignment.Center) {
                         androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
                             val path = androidx.compose.ui.graphics.Path().apply {
                                 moveTo(size.width * 0.1f, 0f); lineTo(size.width, size.height / 2); lineTo(size.width * 0.1f, size.height); close()
                             }
-                            drawPath(path, Color.Black)
+                            drawPath(path, com.music.bitchord.ui.design.BDT.Bg)
                         }
                     }
                 }
@@ -1187,6 +1187,7 @@ internal fun Modifier.perforated(spacingDp: Float = 5f, radiusDp: Float = 1.7f):
 
 /** Soft light edge along the top of a glass surface. */
 internal fun Modifier.topHighlight(): Modifier = this.drawBehind {
+    if (!com.music.bitchord.ui.design.BDT.IsDark) return@drawBehind
     drawLine(
         color = Color.White.copy(alpha = 0.38f),
         start = androidx.compose.ui.geometry.Offset(size.width * 0.18f, 1.dp.toPx()),
@@ -1251,7 +1252,7 @@ internal fun BeatifyQuickPicks(items: List<ShelfItem>, onClick: (ShelfItem) -> U
                 }
                 androidx.compose.foundation.Canvas(Modifier.size(48.dp)) {
                     val c = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2)
-                    for (d in -1..1) drawCircle(Color(0xFF8A8A8A), 2.dp.toPx(), androidx.compose.ui.geometry.Offset(c.x, c.y + d * 6.dp.toPx()))
+                    for (d in -1..1) drawCircle(com.music.bitchord.ui.design.BDT.Muted, 2.dp.toPx(), androidx.compose.ui.geometry.Offset(c.x, c.y + d * 6.dp.toPx()))
                 }
             }
         }

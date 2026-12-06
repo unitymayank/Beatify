@@ -160,7 +160,7 @@ internal fun GlowingAvatar(
                 modifier = Modifier
                     .size(size)
                     .clip(CircleShape)
-                    .border(2.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                    .border(2.dp, com.music.bitchord.ui.design.BDT.Text.copy(alpha = 0.12f), CircleShape),
             )
         } else {
             Box(
@@ -168,7 +168,7 @@ internal fun GlowingAvatar(
                     .size(size)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .border(2.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                    .border(2.dp, com.music.bitchord.ui.design.BDT.Text.copy(alpha = 0.12f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

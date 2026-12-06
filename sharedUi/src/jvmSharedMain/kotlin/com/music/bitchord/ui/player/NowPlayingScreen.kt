@@ -2734,9 +2734,18 @@ fun NowPlayingScreen(
                 val legacyMeshBackdrop = !tabletArtworkBackdrop && !spotifyCanvasPresentation &&
                     playerTheme == PlayerTheme.LEGACY
                 val artworkMeshBackdrop = !tabletArtworkBackdrop && playerTheme == PlayerTheme.DEFAULT && BeatifyFlags.fullArt
+                val lightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+                // Light theme over a bright sleeve: the blurred-cover backdrop
+                // goes light-on-light, scrim or not. Take the flat washed
+                // player there instead; dark sleeves keep the blur. Dark theme
+                // never takes this branch, so it ships unchanged.
+                val blurPalette = rememberArtworkColors(ambientBlurUrl)
+                val brightBlurCover = lightSurface &&
+                    blurPalette.colors.map { it.luminance() }.average() > 0.5
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
                         !legacyMeshBackdrop &&
+                        !brightBlurCover &&
                         (tabletArtworkBackdrop || blurAvailable) &&
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
                         (!artworkMeshBackdrop || lyricsOpen || queueOpen)
@@ -2744,7 +2753,9 @@ fun NowPlayingScreen(
                     animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
                 )
-                val lightPlayer = MaterialTheme.colorScheme.surface.luminance() > 0.5f && fullArtworkBackdropAlpha < 0.5f
+                // A full-screen Spotify Canvas is its own backdrop in every
+                // theme: washing it out to the page colour would fight the video.
+                val lightPlayer = lightSurface && fullArtworkBackdropAlpha < 0.5f && !spotifyCanvasPresentation
                 PlayerInk.c = if (lightPlayer) Color(0xFF111111) else Color.White
                 HeartPulse.playing = isPlaying
                 // One layer for all three, recorded for a shared lyrics card.

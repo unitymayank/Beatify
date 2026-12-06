@@ -423,7 +423,7 @@ fun MiniPlayer(
             .border(
                 1.dp,
                 androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.08f)),
+                    listOf(com.music.bitchord.ui.design.BDT.Text.copy(alpha = 0.30f), com.music.bitchord.ui.design.BDT.Text.copy(alpha = 0.08f)),
                 ),
                 shape,
             )

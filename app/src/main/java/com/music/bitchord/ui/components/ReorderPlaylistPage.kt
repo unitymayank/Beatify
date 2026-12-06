@@ -127,9 +127,9 @@ fun ReorderPlaylistPage(
                 onClick = { onSave(order.toList()) },
                 enabled = changed && !saving,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Color.Black,
-                    disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                    containerColor = com.music.bitchord.ui.design.BDT.Text,
+                    contentColor = com.music.bitchord.ui.design.BDT.Bg,
+                    disabledContainerColor = com.music.bitchord.ui.design.BDT.Text.copy(alpha = 0.16f),
                     disabledContentColor = palette.onBackgroundVariant,
                 ),
             ) {

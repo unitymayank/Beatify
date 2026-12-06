@@ -462,6 +462,9 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
+            // The design tokens follow the resolved theme; the dark set is the
+            // shipped spec, so dark mode cannot drift.
+            androidx.compose.runtime.SideEffect { com.music.bitchord.ui.design.BDT.applyTheme(darkTheme) }
             BitChordTheme(darkTheme = darkTheme, font = appFont, skin = appSkin, classic = false) {
                 UpdateSuccessGate()
                 // The glass surfaces sample this layer, and a layer records only

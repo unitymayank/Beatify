@@ -819,7 +819,9 @@ internal fun LocalFolderSelectionBar(
     val allSelected = songs.isNotEmpty() && songs.all { it.videoId in state.selectedIds }
     fun chosen() = songs.filter { it.videoId in state.selectedIds }.also { state.clear() }
     val shape = RoundedCornerShape(14.dp)
-    val dark = isSystemInDarkTheme()
+    // Follow the app theme, not the phone's: an in-app Light override on a
+    // dark phone is still Light here.
+    val dark = com.music.bitchord.ui.design.BDT.IsDark
     Row(
         modifier = modifier
             .fillMaxWidth()
