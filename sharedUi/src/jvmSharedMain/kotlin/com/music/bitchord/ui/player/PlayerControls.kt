@@ -952,7 +952,7 @@ private const val BOTTOM_ROW_BRIGHT = true
  * a dodge of about 3x rather than 2.5x. Short of the 3.4x that flattened
  * bright, saturated covers to one loud colour.
  */
-private val BrightChromeInk: Color @Composable get() = if (com.music.bitchord.ui.design.BDT.IsDark) Color(0xFFAAAAAA) else Color(0xFF555555)
+private val BrightChromeInk: Color @Composable @ReadOnlyComposable get() = if (com.music.bitchord.ui.design.BDT.IsDark) Color(0xFFAAAAAA) else Color(0xFF555555)
 
 /**
  * The timestamps and the quality badge between them dodged as the bottom row's
@@ -970,7 +970,7 @@ private fun brightRowInk(): Color = when {
 }
 
 /** [BrightChromeInk] a touch down, about 2.75x, for [LocalChromeSoftened]. */
-private val SoftenedChromeInk: Color @Composable get() = if (com.music.bitchord.ui.design.BDT.IsDark) Color(0xFFA2A2A2) else Color(0xFF5E5E5E)
+private val SoftenedChromeInk: Color @Composable @ReadOnlyComposable get() = if (com.music.bitchord.ui.design.BDT.IsDark) Color(0xFFA2A2A2) else Color(0xFF5E5E5E)
 
 private fun Modifier.brightRowChrome(chrome: Boolean): Modifier = vibrantChrome(chrome)
 
@@ -984,10 +984,10 @@ private const val SLIDERS_DODGED = true
  * The bars' ink: a shade lighter than the bottom row's, for about 3.2x. A bar
  * is a thin line too, and at the glyphs' strength it read as dim.
  */
-private val SliderChromeInk: Color @Composable get() = if (com.music.bitchord.ui.design.BDT.IsDark) Color(0xFFB0B0B0) else Color(0xFF505050)
+private val SliderChromeInk: Color @Composable @ReadOnlyComposable get() = if (com.music.bitchord.ui.design.BDT.IsDark) Color(0xFFB0B0B0) else Color(0xFF505050)
 
 /** [SliderChromeInk] a touch down, about 2.9x, for [LocalChromeSoftened]. */
-private val SoftenedSliderInk: Color @Composable get() = if (com.music.bitchord.ui.design.BDT.IsDark) Color(0xFFA8A8A8) else Color(0xFF585858)
+private val SoftenedSliderInk: Color @Composable @ReadOnlyComposable get() = if (com.music.bitchord.ui.design.BDT.IsDark) Color(0xFFA8A8A8) else Color(0xFF585858)
 
 @Composable
 @ReadOnlyComposable
