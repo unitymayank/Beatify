@@ -68,7 +68,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -111,9 +110,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.music.bitchord.ui.design.BDT
-import com.music.bitchord.ui.design.MonoLabel
 import com.music.bitchord.ui.design.RedDot
-import com.music.bitchord.ui.design.RoundIconButton
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -938,8 +935,6 @@ fun NowPlayingScreen(
     onOpenSleepTimer: () -> Unit = {},
     /** The system share sheet for the playing track; null when it has no link. */
     onShareSong: (() -> Unit)? = null,
-    /** Collapses the player to the mini player (the header band's chevron). */
-    onCollapseRequest: () -> Unit = {},
     onJumpTo: (Int) -> Unit,
     onRemoveFromQueue: (Int) -> Unit,
     onMoveInQueue: (Int, Int) -> Unit,
@@ -2746,36 +2741,6 @@ fun NowPlayingScreen(
                                 layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x, y) }
                             },
                     )
-                }
-
-                // The mockup header band: collapse chevron, PLAYING FROM with
-                // the queue's source, and the menu. Opened out only; the row
-                // owns no gestures, so the dismiss band under it still drags.
-                if (!collapseStarted) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .zIndex(2f)
-                            .padding(top = statusBarTop + 8.dp, start = 10.dp, end = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RoundIconButton(
-                            Icons.Rounded.KeyboardArrowDown,
-                            stringResource(Res.string.collapse_player),
-                            onCollapseRequest,
-                        )
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            song.playbackSource?.takeIf { it.isNotBlank() }?.let { source ->
-                                MonoLabel(stringResource(Res.string.playing_from_label), color = BDT.Muted)
-                                MonoLabel(source, color = BDT.Text)
-                            }
-                        }
-                        RoundIconButton(
-                            Icons.Rounded.MoreHoriz,
-                            stringResource(Res.string.more),
-                            onOpenMenu,
-                        )
-                    }
                 }
                 // Three themes, one rule between them: a full-screen Spotify Canvas
                 // is its own backdrop until a panel opens.
