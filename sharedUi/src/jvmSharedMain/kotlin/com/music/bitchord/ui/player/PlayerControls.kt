@@ -227,7 +227,7 @@ internal val SCRUBBER_LABEL_LIFT = 9.dp
  * is a dimmed playhead.
  */
 @Composable
-internal fun DotSlider(
+private fun DotSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
