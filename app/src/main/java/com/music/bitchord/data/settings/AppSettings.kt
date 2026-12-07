@@ -169,6 +169,9 @@ enum class AppFont {
 
     /** Bebas Neue — all-caps display. */
     DISPLAY,
+
+    /** BBH Bartle — a chunky display face. */
+    BARTLE,
 }
 
 /**

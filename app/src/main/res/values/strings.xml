@@ -390,6 +390,8 @@
     <string name="font_serif">Serif</string>
     <string name="font_condensed">Condensed</string>
     <string name="font_display">Display</string>
+    <string name="font_bartle">BBH Bartle</string>
+    <string name="font_bartle_subtitle">BBH Bartle · chunky display</string>
     <string name="font_instrument_subtitle">Instrument Sans</string>
     <string name="font_grotesk_subtitle">Space Grotesk</string>
     <string name="font_mono_subtitle">Space Mono</string>

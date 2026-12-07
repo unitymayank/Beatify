@@ -137,6 +137,7 @@ val Poppins = FontFamily(Font(R.font.poppins_regular, FontWeight.W400), Font(R.f
 val PtSerif = FontFamily(Font(R.font.pt_serif_regular, FontWeight.W400), Font(R.font.pt_serif_bold, FontWeight.W700))
 val Oswald = FontFamily(Font(R.font.oswald, FontWeight.W400), Font(R.font.oswald, FontWeight.W700))
 val BebasNeue = FontFamily(Font(R.font.bebas_neue, FontWeight.W400))
+val BbhBartle = FontFamily(Font(R.font.bbh_bartle, FontWeight.W400))
 
 /**
  * The family a picked [AppFont] draws with; null for the two cuts with their
@@ -152,6 +153,7 @@ fun appFontFamily(font: AppFont): FontFamily? = when (font) {
     AppFont.SERIF -> PtSerif
     AppFont.CONDENSED -> Oswald
     AppFont.DISPLAY -> BebasNeue
+    AppFont.BARTLE -> BbhBartle
 }
 
 // Heavy, tight typography — the original scale [AppFont.LEGACY] restores.

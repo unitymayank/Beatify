@@ -2590,6 +2590,7 @@ private fun AppFont.localizedLabel(): String = stringResource(
         AppFont.SERIF -> R.string.font_serif
         AppFont.CONDENSED -> R.string.font_condensed
         AppFont.DISPLAY -> R.string.font_display
+        AppFont.BARTLE -> R.string.font_bartle
     },
 )
 
@@ -2607,6 +2608,7 @@ private fun AppFont.description(): String = stringResource(
         AppFont.SERIF -> R.string.font_serif_subtitle
         AppFont.CONDENSED -> R.string.font_condensed_subtitle
         AppFont.DISPLAY -> R.string.font_display_subtitle
+        AppFont.BARTLE -> R.string.font_bartle_subtitle
     },
 )
 
