@@ -276,7 +276,7 @@ private fun rememberSkeletonSweep(active: Boolean): State<Float> {
     return rememberInfiniteTransition(label = "mixSkeleton").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(SKELETON_SWEEP_MS, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(com.music.bitchord.ui.design.bdtTween(SKELETON_SWEEP_MS, easing = LinearEasing)),
         label = "mixSkeletonSweep",
     )
 }
@@ -628,7 +628,7 @@ private fun rememberWaveColors(artworkUrl: String?): WaveColors {
         WaveColorCache[url] = colors
         target = colors
     }
-    val fade = tween<Color>(WAVE_COLOR_FADE_MS, easing = FastOutSlowInEasing)
+    val fade = com.music.bitchord.ui.design.bdtTween<Color>(WAVE_COLOR_FADE_MS, easing = FastOutSlowInEasing)
     val low by animateColorAsState(target.low, fade, label = "waveLow")
     val mid by animateColorAsState(target.mid, fade, label = "waveMid")
     val high by animateColorAsState(target.high, fade, label = "waveHigh")

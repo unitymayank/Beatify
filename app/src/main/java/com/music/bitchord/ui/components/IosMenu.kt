@@ -485,7 +485,7 @@ fun <T : Any> IosMenuPopover(
                 },
             )
         } else {
-            progress.animateTo(0f, tween(durationMillis = if (reduceMotion) 100 else 170, easing = FastOutSlowInEasing))
+            progress.animateTo(0f, com.music.bitchord.ui.design.bdtTween(durationMillis = if (reduceMotion) 100 else 170, easing = FastOutSlowInEasing))
             last = null
         }
     }

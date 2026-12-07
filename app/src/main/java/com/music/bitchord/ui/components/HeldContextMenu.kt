@@ -135,7 +135,7 @@ fun <T : Any> HeldContextMenu(
         } else {
             progress.animateTo(
                 0f,
-                tween(durationMillis = if (reduceMotion) 110 else 230, easing = FastOutSlowInEasing),
+                com.music.bitchord.ui.design.bdtTween(durationMillis = if (reduceMotion) 110 else 230, easing = FastOutSlowInEasing),
             )
             last = null
         }

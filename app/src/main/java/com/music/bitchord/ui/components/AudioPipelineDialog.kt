@@ -208,7 +208,7 @@ fun AudioPipelineDialog(
 
     val flowAlpha by animateFloatAsState(
         targetValue = if (isSignalActive) 1f else 0f,
-        animationSpec = tween(
+        animationSpec = com.music.bitchord.ui.design.bdtTween(
             durationMillis = if (isSignalActive) 450 else 320,
             easing = if (isSignalActive) LinearOutSlowInEasing else FastOutLinearInEasing,
         ),
@@ -228,7 +228,7 @@ fun AudioPipelineDialog(
             anim.snapTo(0f)
             anim.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(
+                animationSpec = com.music.bitchord.ui.design.bdtTween(
                     durationMillis = 2400,
                     easing = LinearEasing,
                 ),

@@ -173,12 +173,12 @@ fun ThinSlider(
     }
     val windowAlpha by animateFloatAsState(
         targetValue = if (transitionWindow != null) 1f else 0f,
-        animationSpec = tween(durationMillis = WINDOW_FADE_MS, easing = FastOutSlowInEasing),
+        animationSpec = com.music.bitchord.ui.design.bdtTween(durationMillis = WINDOW_FADE_MS, easing = FastOutSlowInEasing),
         label = "transitionWindowAlpha",
     )
     val fillFactor by animateFloatAsState(
         targetValue = if (sheenVisible) 0f else 1f,
-        animationSpec = tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing),
+        animationSpec = com.music.bitchord.ui.design.bdtTween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing),
         label = "fillFactor",
     )
 
@@ -306,13 +306,13 @@ dotRow(activeColor.copy(alpha = alpha), filled.coerceAtMost(size.width))
             // capsule is full-bleed, so that slide started past the screen
             // edge and flew in from outside the display. Same duration and
             // curve as the fill's retraction, so the swap reads as one morph.
-            enter = fadeIn(tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)) +
+            enter = fadeIn(com.music.bitchord.ui.design.bdtTween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)) +
                 scaleIn(
-                    animationSpec = tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing),
+                    animationSpec = com.music.bitchord.ui.design.bdtTween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing),
                     initialScale = 0f,
                     transformOrigin = TransformOrigin(0f, 0.5f),
                 ),
-            exit = fadeOut(tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)),
+            exit = fadeOut(com.music.bitchord.ui.design.bdtTween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)),
         ) {
             // Outside the dodge, so in plain white rather than its grey ink.
             MixSheen(height = height, color = if (vibrant) Color.White.copy(alpha = 0.92f) else activeColor)
@@ -393,7 +393,7 @@ fun rememberMixPulse(mixBlend: () -> MixBlend?, enabled: Boolean): MixPulse {
         launch {
             pulse.coverAnim.animateTo(
                 if (active) 1f else 0f,
-                tween(durationMillis = COVER_MS, easing = FastOutSlowInEasing),
+                com.music.bitchord.ui.design.bdtTween(durationMillis = COVER_MS, easing = FastOutSlowInEasing),
             )
         }
         launch {
@@ -401,7 +401,7 @@ fun rememberMixPulse(mixBlend: () -> MixBlend?, enabled: Boolean): MixPulse {
             // over silence — and the frame clock below gets to stop.
             pulse.depthAnim.animateTo(
                 if (active && playing && enabled) 1f else 0f,
-                tween(durationMillis = PULSE_FADE_MS, easing = FastOutSlowInEasing),
+                com.music.bitchord.ui.design.bdtTween(durationMillis = PULSE_FADE_MS, easing = FastOutSlowInEasing),
             )
         }
         if (!enabled) return@LaunchedEffect

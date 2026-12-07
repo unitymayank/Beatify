@@ -465,7 +465,7 @@ internal fun ArtworkMeshBackdrop(
         incoming = next
         fadingToFallback = next == null
         fade.snapTo(0f)
-        fade.animateTo(1f, tween(MESH_FADE_MS, easing = FastOutSlowInEasing))
+        fade.animateTo(1f, com.music.bitchord.ui.design.bdtTween(MESH_FADE_MS, easing = FastOutSlowInEasing))
         shown = next
         incoming = null
         fadingToFallback = false

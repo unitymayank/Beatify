@@ -201,11 +201,11 @@ internal fun LandscapePlayerLayout(
                     targetState = pane,
                     transitionSpec = {
                         fadeIn(
-                            tween(
+                            com.music.bitchord.ui.design.bdtTween(
                                 LANDSCAPE_PANE_FADE_IN_MS,
                                 delayMillis = LANDSCAPE_PANE_FADE_IN_DELAY_MS,
                             ),
-                        ) togetherWith fadeOut(tween(LANDSCAPE_PANE_FADE_OUT_MS))
+                        ) togetherWith fadeOut(com.music.bitchord.ui.design.bdtTween(LANDSCAPE_PANE_FADE_OUT_MS))
                     },
                     contentAlignment = Alignment.Center,
                     modifier = Modifier

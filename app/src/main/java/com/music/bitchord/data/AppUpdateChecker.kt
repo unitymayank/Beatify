@@ -82,7 +82,14 @@ object AppUpdateChecker {
             val body = Http.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) null else response.body?.string()
             } ?: return@runCatching
-            val release = (json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonArray)?.firstOrNull { (it as? JsonObject)?.get("draft")?.jsonPrimitive?.contentOrNull != "true" } as? JsonObject ?: return@runCatching
+            val release = (json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonArray)?.firstOrNull { entry ->
+                val o = entry as? JsonObject ?: return@firstOrNull false
+                val draft = o["draft"]?.jsonPrimitive?.contentOrNull == "true"
+                val pre = o["prerelease"]?.jsonPrimitive?.contentOrNull == "true"
+                // A test build follows test releases; a stable build is never
+                // offered one.
+                !draft && (!pre || BuildConfig.VERSION_NAME.contains('-'))
+            } as? JsonObject ?: return@runCatching
             val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
             val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
             val asset = selectUpdateApk(release, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX)

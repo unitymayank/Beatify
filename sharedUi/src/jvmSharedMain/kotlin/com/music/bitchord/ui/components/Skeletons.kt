@@ -66,7 +66,7 @@ fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = BlockShape) {
     val sweep = rememberInfiniteTransition(label = "skeleton").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(SHIMMER_PERIOD_MS, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(com.music.bitchord.ui.design.bdtTween(SHIMMER_PERIOD_MS, easing = LinearEasing)),
         label = "sweep",
     )
     Box(

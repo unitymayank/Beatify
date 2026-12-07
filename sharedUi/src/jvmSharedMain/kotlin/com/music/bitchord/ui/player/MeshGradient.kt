@@ -150,7 +150,7 @@ internal fun MeshGradientBackground(
 
     // Each colour slot crossfades independently when the track (palette) changes,
     // unless "reduce animation" is on, in which case colours snap straight to target.
-    val colorSpec: AnimationSpec<Color> = if (directStill || reduceAnimation || !animated) snap() else tween(colorFadeMillis)
+    val colorSpec: AnimationSpec<Color> = if (directStill || reduceAnimation || !animated) snap() else com.music.bitchord.ui.design.bdtTween(colorFadeMillis)
     val (animatedColors, baseColor) = key(snapKey) {
         val slots = tuned.mapIndexed { index, color ->
             animateColorAsState(color, colorSpec, label = "meshColor$index")

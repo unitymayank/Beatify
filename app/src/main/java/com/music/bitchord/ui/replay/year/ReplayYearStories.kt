@@ -329,12 +329,12 @@ private fun transitionInto(slide: YearSlide, forward: Boolean, reduceMotion: Boo
     val enterMs = 420
     val exitMs = 320
     return when (slide.ordinal % 3) {
-        0 -> (scaleIn(tween(enterMs), initialScale = if (forward) 0.82f else 1.18f) + fadeIn(tween(enterMs))) togetherWith
-            (scaleOut(tween(exitMs), targetScale = if (forward) 1.2f else 0.85f) + fadeOut(tween(exitMs)))
-        1 -> (slideInVertically(tween(enterMs)) { if (forward) it / 2 else -it / 2 } + fadeIn(tween(enterMs))) togetherWith
-            (slideOutVertically(tween(exitMs)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(exitMs)))
-        else -> (slideInHorizontally(tween(enterMs)) { if (forward) it else -it } + fadeIn(tween(enterMs / 2))) togetherWith
-            (slideOutHorizontally(tween(exitMs)) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(exitMs)))
+        0 -> (scaleIn(com.music.bitchord.ui.design.bdtTween(enterMs), initialScale = if (forward) 0.82f else 1.18f) + fadeIn(com.music.bitchord.ui.design.bdtTween(enterMs))) togetherWith
+            (scaleOut(com.music.bitchord.ui.design.bdtTween(exitMs), targetScale = if (forward) 1.2f else 0.85f) + fadeOut(com.music.bitchord.ui.design.bdtTween(exitMs)))
+        1 -> (slideInVertically(com.music.bitchord.ui.design.bdtTween(enterMs)) { if (forward) it / 2 else -it / 2 } + fadeIn(com.music.bitchord.ui.design.bdtTween(enterMs))) togetherWith
+            (slideOutVertically(com.music.bitchord.ui.design.bdtTween(exitMs)) { if (forward) -it / 4 else it / 4 } + fadeOut(com.music.bitchord.ui.design.bdtTween(exitMs)))
+        else -> (slideInHorizontally(com.music.bitchord.ui.design.bdtTween(enterMs)) { if (forward) it else -it } + fadeIn(com.music.bitchord.ui.design.bdtTween(enterMs / 2))) togetherWith
+            (slideOutHorizontally(com.music.bitchord.ui.design.bdtTween(exitMs)) { if (forward) -it / 3 else it / 3 } + fadeOut(com.music.bitchord.ui.design.bdtTween(exitMs)))
     }
 }
 
@@ -361,7 +361,7 @@ private fun clipOf(
 @Composable
 private fun Building() {
     val clock = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { clock.animateTo(1f, tween(BUILD_MAX_MS.toInt(), easing = LinearEasing)) }
+    LaunchedEffect(Unit) { clock.animateTo(1f, com.music.bitchord.ui.design.bdtTween(BUILD_MAX_MS.toInt(), easing = LinearEasing)) }
     Column(
         Modifier.fillMaxSize().padding(28.dp),
         verticalArrangement = Arrangement.Center,

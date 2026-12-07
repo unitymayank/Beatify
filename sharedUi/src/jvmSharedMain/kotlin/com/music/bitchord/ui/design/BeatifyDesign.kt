@@ -216,3 +216,20 @@ fun BeatifyNavPill(tabs: List<Pair<String, ImageVector>>, selected: Int, onSelec
         }
     }
 }
+
+
+/**
+ * [androidx.compose.animation.core.tween] at the app's animation speed: the
+ * Animation scale setting (1x to 5x) divides both the duration and the delay.
+ * Cosmetic motion only: lyric timing that follows the music uses plain tween.
+ */
+fun <T> bdtTween(
+    durationMillis: Int = androidx.compose.animation.core.DefaultDurationMillis,
+    delayMillis: Int = 0,
+    easing: androidx.compose.animation.core.Easing = androidx.compose.animation.core.FastOutSlowInEasing,
+): androidx.compose.animation.core.TweenSpec<T> =
+    androidx.compose.animation.core.tween(
+        durationMillis = BDT.speedMs(durationMillis),
+        delayMillis = if (delayMillis <= 0) 0 else BDT.speedMs(delayMillis),
+        easing = easing,
+    )

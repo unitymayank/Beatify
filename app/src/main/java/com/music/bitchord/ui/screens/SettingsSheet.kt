@@ -1678,6 +1678,11 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        // Lyrics get a group of their own under Appearance. The rows are the
+        // ones that used to trail the Appearance group, on the same settings.
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.lyrics_group)) {
             // This row replaced the old "Synced lyrics" switch, which is still
             // the setting that turns the lookup itself off. Someone who switched
             // that off before the change would be left without lyrics and no

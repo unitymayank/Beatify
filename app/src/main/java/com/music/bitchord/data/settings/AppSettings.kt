@@ -1059,6 +1059,15 @@ object AppSettings {
      */
     fun init(context: Context, authStore: AuthStore) {
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+        // A fresh install has stored nothing at all yet: crossfade and Automix
+        // start on for it. Anyone with a stored setting, on or off, keeps theirs.
+        if (prefs.all.isEmpty()) {
+            prefs.edit()
+                .putInt(KEY_CROSSFADE, 8)
+                .putBoolean(KEY_SMART_FADE, true)
+                .putBoolean(KEY_PROGRESSIVE_BLUR, true)
+                .apply()
+        }
         this.authStore = authStore
         moveSecretsOutOfSettings()
         com.music.bitchord.data.spotify.LocalPlaylistStore.init(context)

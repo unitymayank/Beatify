@@ -68,6 +68,8 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -722,7 +724,7 @@ private const val SPOTIFY_DECK_TOP_FADE_FRACTION = 0.28f
 // specification here prevents a busy frame from exposing slightly different
 // timings between the surface and the player drawn over it.
 private fun playerDeckSlideIn() = slideInVertically(
-    animationSpec = tween(
+    animationSpec = com.music.bitchord.ui.design.bdtTween(
         SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS,
         easing = FastOutSlowInEasing,
     ),
@@ -730,7 +732,7 @@ private fun playerDeckSlideIn() = slideInVertically(
 )
 
 private fun playerDeckSlideOut() = slideOutVertically(
-    animationSpec = tween(
+    animationSpec = com.music.bitchord.ui.design.bdtTween(
         SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS,
         easing = FastOutSlowInEasing,
     ),
@@ -786,7 +788,7 @@ private fun SlidingPlayerDeck(
                 mounted = true
                 reveal.animateTo(
                     1f,
-                    tween(
+                    com.music.bitchord.ui.design.bdtTween(
                         SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS,
                         easing = FastOutSlowInEasing,
                     ),
@@ -795,7 +797,7 @@ private fun SlidingPlayerDeck(
         } else {
             reveal.animateTo(
                 0f,
-                tween(
+                com.music.bitchord.ui.design.bdtTween(
                     SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS,
                     easing = FastOutSlowInEasing,
                 ),
@@ -870,6 +872,9 @@ fun NowPlayingScreen(
     /** A version switch (video vs audio-only), triggered from the player's
      * menu, is fetching and measuring the target cut. */
     audioVersionSwitching: Boolean,
+    /** "Music and video version": show the button that switches this song between its cuts. */
+    versionToggleAvailable: Boolean = false,
+    onToggleVersion: () -> Unit = {},
     /** The player has just swapped this item to a higher-quality source. */
     qualityUpgraded: Boolean,
     queue: List<Song>,
@@ -1086,7 +1091,7 @@ fun NowPlayingScreen(
     LaunchedEffect(retiringCanvas?.url) {
         canvasRetire.snapTo(0f)
         if (retiringCanvas != null) {
-            canvasRetire.animateTo(1f, tween(AUTOMIX_CANVAS_RETIRE_MS, easing = FastOutSlowInEasing))
+            canvasRetire.animateTo(1f, com.music.bitchord.ui.design.bdtTween(AUTOMIX_CANVAS_RETIRE_MS, easing = FastOutSlowInEasing))
         }
     }
     val canvasRetired by remember { derivedStateOf { canvasRetire.value >= 1f } }
@@ -1111,6 +1116,11 @@ fun NowPlayingScreen(
         if (!fullscreenInPlace || !videoMode) inPlaceFullscreen = false
     }
     val videoFullscreen = videoMode && if (fullscreenInPlace) inPlaceFullscreen else sideways
+    // Music playing (no video picture) held sideways can go full screen too.
+    var musicFullscreen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(videoMode, sideways) {
+        if (videoMode || !sideways) musicFullscreen = false
+    }
     val enterFullscreen = {
         if (fullscreenInPlace) {
             inPlaceFullscreen = true
@@ -1365,6 +1375,10 @@ fun NowPlayingScreen(
         enabled = if (fullscreenInPlace) videoFullscreen else sideways && (videoMode || fullscreenRequested),
         onBack = exitFullscreen,
     )
+    PlayerBackHandler(
+        enabled = musicFullscreen && !videoMode,
+        onBack = { musicFullscreen = false },
+    )
 
     // Back out of the lyrics panel to the player, and only from the player
     // itself out to the mini player.
@@ -1438,7 +1452,7 @@ fun NowPlayingScreen(
         animate(
             initialValue = from,
             targetValue = target,
-            animationSpec = tween(
+            animationSpec = com.music.bitchord.ui.design.bdtTween(
                 durationMillis = (QUEUE_TRAVEL_MS * abs(target - from)).roundToInt(),
                 easing = FastOutSlowInEasing,
             ),
@@ -2321,6 +2335,71 @@ fun NowPlayingScreen(
                                 trackKey = song.videoId,
                                 playhead = lyricsPlayhead,
                                 isPlaying = isPlaying && position.advancing,
+                                durationMs = durationMs,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
+        } else if (musicFullscreen && landscape && !videoMode) {
+            val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
+            val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
+            Box(modifier = Modifier.fillMaxSize().then(dockHost)) {
+                FullscreenMusicPlayer(
+                    song = song,
+                    isPlaying = isPlaying,
+                    background = { backgroundModifier -> fullArtworkBlurContent(backgroundModifier) },
+                    onExitFullscreen = { musicFullscreen = false },
+                    scrubber = {
+                        PlayerScrubber(
+                            shown = shown,
+                            durationMs = durationMs,
+                            loading = versionAligning || audioVersionSwitching,
+                            mixing = mixing && !scrub.scrubbing,
+                            transitionWindow = transitionWindow
+                                ?.takeIf { !scrub.scrubbing && it.end > it.start }
+                                ?.let { it.start..it.end },
+                            onScrub = onScrub,
+                            onScrubFinished = onScrubFinished,
+                        ) {
+                            PlaybackQualityLabel(
+                                song = song,
+                                isLoading = isLoading,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(horizontal = 8.dp),
+                            )
+                        }
+                    },
+                    transport = {
+                        TransportRow(
+                            isPlaying = isPlaying,
+                            isLoading = isLoading || audioVersionSwitching,
+                            previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),
+                            nextEnabled = !controlsLocked && hasNext,
+                            onPrevious = onPrevious,
+                            onPlayPause = onPlayPause,
+                            onNext = onNext,
+                            compact = true,
+                        )
+                    },
+                    lyrics = if (!lyrics.isNullOrEmpty()) {
+                        {
+                            LyricsPanel(
+                                lines = lyrics.orEmpty(),
+                                subLines = lyricsTranslation.subLines,
+                                trackKey = song.videoId,
+                                playhead = lyricsPlayhead,
+                                looking = !lyricsUnavailable,
+                                isPlaying = isPlaying && position.advancing,
+                                onSeekToLine = seekToLyric,
+                                controlsOpen = true,
+                                onRevealControls = {},
+                                onHideControls = {},
+                                centerFocus = true,
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                     } else {
@@ -2337,7 +2416,7 @@ fun NowPlayingScreen(
                     scrub.scrubbing -> ARTWORK_DRAG_SHRINK_SCALE
                     else -> ARTWORK_EXPANDED_SCALE
                 },
-                animationSpec = tween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
+                animationSpec = com.music.bitchord.ui.design.bdtTween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
                 label = "landscapeArtworkScale",
             )
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
@@ -2520,6 +2599,15 @@ fun NowPlayingScreen(
                                         }
                                     }
                                 }
+                            }
+                            if (!videoMode && !panelOpen) {
+                                MusicFullscreenButton(
+                                    onClick = { musicFullscreen = true },
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(10.dp)
+                                        .graphicsLayer { alpha = dockFade() },
+                                )
                             }
                             // The stats belong to the player, not to the sleeve, so
                             // they leave it along with the rest of the player.
@@ -3070,8 +3158,8 @@ fun NowPlayingScreen(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .fillMaxHeight(0.56f),
-                    enter = fadeIn(tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS)) + playerDeckSlideIn(),
-                    exit = fadeOut(tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS)) + playerDeckSlideOut(),
+                    enter = fadeIn(com.music.bitchord.ui.design.bdtTween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS)) + playerDeckSlideIn(),
+                    exit = fadeOut(com.music.bitchord.ui.design.bdtTween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS)) + playerDeckSlideOut(),
                 ) {
                     // Subscribe only while Spotify's glass layer exists. Static art and
                     // non-Spotify motion covers do not observe this new state at all.
@@ -3142,7 +3230,7 @@ fun NowPlayingScreen(
                 // beneath it never reached the glass and the deck stayed bright.
                 val spotifyCanvasDim = animateFloatAsState(
                     targetValue = if (spotifyCanvasPresentation && spotifyCanvasControlsOpen) 0.5f else 0f,
-                    animationSpec = tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS),
+                    animationSpec = com.music.bitchord.ui.design.bdtTween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS),
                     label = "spotifyCanvasDim",
                 )
                 val spotifyCanvasDimShowing by remember { derivedStateOf { spotifyCanvasDim.value > 0f } }
@@ -4295,6 +4383,18 @@ fun NowPlayingScreen(
                                 hazeState = playerHaze,
                                 overlayOpen = { overlayOpen.value },
                             ) {
+                                // "Music and video version": which cut is playing, and a
+                                // button for the other one.
+                                if (versionToggleAvailable) {
+                                    val showingVideo = song.isVideo
+                                    CircleGlyph(
+                                        icon = if (showingVideo) Icons.Rounded.MusicNote else Icons.Rounded.Videocam,
+                                        contentDescription = if (showingVideo) "Switch to music version" else "Switch to video version",
+                                        onClick = onToggleVersion,
+                                        haptic = Haptic.Tap,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
                                 // Mockup: the heart is always beside the title.
                                 // Signed-out, the tap lands in the local Liked collection.
                                 if (true) {
@@ -4419,7 +4519,7 @@ fun NowPlayingScreen(
                             val translateShown = lyricsPanelVisible && lyricsControlsOpen
                             val translateFade by animateFloatAsState(
                                 targetValue = if (translateShown) 1f else 0f,
-                                animationSpec = tween(if (translateShown) 220 else 160),
+                                animationSpec = com.music.bitchord.ui.design.bdtTween(if (translateShown) 220 else 160),
                                 label = "translateFade",
                             )
                             if (translateFade > 0.01f && !lyricPicker.picking) {

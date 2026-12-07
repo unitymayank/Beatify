@@ -188,7 +188,7 @@ fun ReplayStories(
         if (held || paused) return@LaunchedEffect
         // On the final slide: animate progress to 1f then close the replay.
         if (current == pages.lastIndex) {
-            progress.animateTo(1f, tween(PAGE_MILLIS.toInt(), easing = LinearEasing))
+            progress.animateTo(1f, com.music.bitchord.ui.design.bdtTween(PAGE_MILLIS.toInt(), easing = LinearEasing))
             scope.launch { onClose() }
             return@LaunchedEffect
         }

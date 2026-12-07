@@ -163,6 +163,7 @@ import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AppSkin
+import com.music.bitchord.data.settings.PlaybackVersion
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.ui.AddonBlockedAlert
 import com.music.bitchord.data.settings.LibrarySort
@@ -837,6 +838,7 @@ private fun BitChordApp(
     }
     val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
     val partyState by ListenTogether.state.collectAsStateWithLifecycle()
+    val playbackVersionSetting by AppSettings.playbackVersion.collectAsStateWithLifecycle()
     // The same answer the playback service acts on, rather than a second one
     // derived here — see [autoplayEnabledFor]. Drawing the local preference in
     // a party made the toggle lie in both directions: a listener whose own
@@ -1596,6 +1598,56 @@ private fun BitChordApp(
         } finally {
             if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = false
             switchingAudioVersion = false
+        }
+    }
+
+    /**
+     * The player's own music/video button ("Music and video version"): the
+     * same switch the ⋯ menu offers, for the track playing now.
+     */
+    fun toggleVersionFromPlayer(song: Song) {
+        if (partyState.inParty) {
+            showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
+            return
+        }
+        if (switchingAudioVersion) return
+        val c = controller ?: return
+        if (c.currentMediaItem?.mediaId != song.videoId) return
+        val effective = optimisticVersionSong?.takeIf {
+            it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
+                it.videoId == YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
+                it.videoId == YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId
+        } ?: song
+        fun alignmentPending(targetId: String): Boolean =
+            AppSettings.smartVersionAlignment.value &&
+                VersionAudioAligner.getCachedOffsetMs(song.videoId, targetId) == null &&
+                YtMusicRepository.versionTimeMap(song.videoId, targetId) == null
+        val original = convertedFromVideo
+        val originalAudio = convertedFromAudio
+        when {
+            original != null && (
+                convertedAudioId == song.videoId ||
+                    convertedAudioId == effective.videoId ||
+                    convertedAudioId == optimisticVersionSong?.videoId
+                ) -> {
+                keepVideoId = original.videoId
+                convertedFromVideo = null
+                convertedAudioId = null
+                if (!alignmentPending(original.videoId)) optimisticVersionSong = original
+                c.swapToVersion(original)
+            }
+            originalAudio != null && (
+                convertedVideoId == song.videoId ||
+                    convertedVideoId == effective.videoId ||
+                    convertedVideoId == optimisticVersionSong?.videoId
+                ) -> {
+                convertedFromAudio = null
+                convertedVideoId = null
+                if (!alignmentPending(originalAudio.videoId)) optimisticVersionSong = originalAudio
+                c.swapToVersion(originalAudio)
+            }
+            effective.isVideo || song.isVideo -> scope.launch { switchToMusicOnly(song, pauseWhileResolving = false) }
+            else -> scope.launch { switchToVideo(song, pauseWhileResolving = false) }
         }
     }
 
@@ -2678,6 +2730,10 @@ private fun BitChordApp(
             position = player.position,
             durationMs = player.durationMs,
             audioVersionSwitching = switchingAudioVersion,
+            versionToggleAvailable = playbackVersionSetting == PlaybackVersion.MUSIC_AND_VIDEO &&
+                !partyState.inParty && !displayedSong.videoId.startsWith("content://") &&
+                !displayedSong.videoId.startsWith("file://"),
+            onToggleVersion = { toggleVersionFromPlayer(song) },
             qualityUpgraded = player.isQualityUpgraded,
             onPlayPause = {
                 togglePlayPause()
@@ -3126,7 +3182,7 @@ private fun BitChordApp(
                         if (tabSwap || libraryShowAllSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(180))
+                            fadeIn(com.music.bitchord.ui.design.bdtTween(180)) togetherWith fadeOut(com.music.bitchord.ui.design.bdtTween(180))
                         }
                     },
                     modifier = Modifier
@@ -5759,7 +5815,7 @@ private fun BitChordApp(
             visibleState = onboardingShown,
             enter = EnterTransition.None,
             exit = slideOutVertically(
-                tween<IntOffset>(durationMillis = 560, easing = OnboardingDismissEasing),
+                com.music.bitchord.ui.design.bdtTween<IntOffset>(durationMillis = 560, easing = OnboardingDismissEasing),
             ) { it },
         ) {
             OnboardingScreen(
@@ -6452,7 +6508,7 @@ private fun FrostedSortMenu(
             selected == SongSort.DATE_ADDED_DESC
         val arrowRotation by animateFloatAsState(
             targetValue = if (selected == SongSort.DATE_ADDED_ASC) 180f else 0f,
-            animationSpec = tween(durationMillis = 200),
+            animationSpec = com.music.bitchord.ui.design.bdtTween(durationMillis = 200),
             label = "dateAddedArrow",
         )
         Row(
@@ -6751,7 +6807,7 @@ private suspend fun LazyListState.scrollToTopEased() {
         if (remainingOffset > 0) {
             this.animateScrollBy(
                 value = -remainingOffset,
-                animationSpec = tween(SCROLL_TO_TOP_DURATION_MS, easing = FastOutSlowInEasing),
+                animationSpec = com.music.bitchord.ui.design.bdtTween(SCROLL_TO_TOP_DURATION_MS, easing = FastOutSlowInEasing),
             )
         }
     } else {
@@ -6759,7 +6815,7 @@ private suspend fun LazyListState.scrollToTopEased() {
         if (estimatedDistance > 0) {
             this.animateScrollBy(
                 value = -estimatedDistance,
-                animationSpec = tween(SCROLL_TO_TOP_DURATION_MS, easing = FastOutSlowInEasing),
+                animationSpec = com.music.bitchord.ui.design.bdtTween(SCROLL_TO_TOP_DURATION_MS, easing = FastOutSlowInEasing),
             )
         }
     }

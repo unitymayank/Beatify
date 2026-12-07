@@ -152,7 +152,7 @@ internal fun keepScrollInList(listState: LazyListState) = object : NestedScrollC
  * newly current row and the AutoPlay heading trade places, and a low-stiffness
  * spring is still visibly settling that trade long after the track changed.
  */
-private val QUEUE_ROW_MOTION = tween<IntOffset>(durationMillis = 200, easing = FastOutSlowInEasing)
+private val QUEUE_ROW_MOTION = com.music.bitchord.ui.design.bdtTween<IntOffset>(durationMillis = 200, easing = FastOutSlowInEasing)
 
 /** Softens the list where it meets the header and the scrubber. */
 internal fun Modifier.fadingEdges(bottomInset: Dp = 0.dp): Modifier = this

@@ -107,7 +107,7 @@ internal fun GlowingAvatar(
         initialValue = 0.92f,
         targetValue = 1.14f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2_600, easing = FastOutSlowInEasing),
+            animation = com.music.bitchord.ui.design.bdtTween(2_600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "partyGlowSpread",
@@ -119,7 +119,7 @@ internal fun GlowingAvatar(
             // Deliberately not the spread's period: equal periods make the
             // brightest frame always the widest one, which reads as one object
             // throbbing instead of light moving.
-            animation = tween(3_400, easing = FastOutSlowInEasing),
+            animation = com.music.bitchord.ui.design.bdtTween(3_400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "partyGlowIntensity",

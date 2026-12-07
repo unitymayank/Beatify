@@ -153,7 +153,7 @@ fun OnboardingScreen(
             targetState = page,
             transitionSpec = {
                 val forward = targetState > initialState
-                val slide = tween<IntOffset>(420)
+                val slide = com.music.bitchord.ui.design.bdtTween<IntOffset>(420)
                 (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(BDT.speedMs(320), 100)))
                     .togetherWith(
                         slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(BDT.speedMs(200))),

@@ -42,6 +42,10 @@ import dev.chrisbanes.haze.HazeState
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +95,11 @@ internal fun FullscreenVideoPlayer(
     modifier: Modifier = Modifier,
 ) {
     HideSystemBars(true)
+    // Full screen is always 1080p.
+    DisposableEffect(Unit) {
+        PlayerPlatform.host.setMusicVideoFullscreen(true)
+        onDispose { PlayerPlatform.host.setMusicVideoFullscreen(false) }
+    }
     var controlsShown by remember { mutableStateOf(true) }
     // Bumped by every touch on the controls, so the idle timer starts over.
     var touches by remember { mutableIntStateOf(0) }
@@ -114,7 +123,9 @@ internal fun FullscreenVideoPlayer(
         if (!rendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
         MusicVideoSurface(
             videoId = song.videoId,
-            fit = true,
+            // Fills the whole screen, cropping what overflows, rather than
+            // letterboxing in black.
+            fit = false,
             onRenderedChanged = onRenderedChanged,
             modifier = Modifier.fillMaxSize(),
         )
@@ -387,5 +398,149 @@ private fun QualityRow(name: String, detail: String?, active: Boolean, onSelect:
                 )
             }
         }
+    }
+}
+
+
+/**
+ * Music playback held sideways, full screen: the cover blurred over the whole
+ * screen, with larger lyrics — word by word, as in the lyrics panel — over it.
+ * A tap brings the title, the transport and the scrubber up over it, and they
+ * stand down again a few seconds after the last touch while it plays.
+ */
+@Composable
+internal fun FullscreenMusicPlayer(
+    song: Song,
+    isPlaying: Boolean,
+    background: @Composable (Modifier) -> Unit,
+    onExitFullscreen: () -> Unit,
+    scrubber: @Composable () -> Unit,
+    transport: @Composable () -> Unit,
+    lyrics: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    HideSystemBars(true)
+    // Over the blurred cover under a dark wash the lyrics' ink is white in
+    // every theme; the player's own ink comes back on the way out.
+    val inkBefore = remember { PlayerInk.c }
+    androidx.compose.runtime.SideEffect { PlayerInk.c = Color.White }
+    DisposableEffect(Unit) { onDispose { PlayerInk.c = inkBefore } }
+    var controlsShown by remember { mutableStateOf(true) }
+    var touches by remember { mutableIntStateOf(0) }
+    LaunchedEffect(controlsShown, isPlaying, touches) {
+        if (controlsShown && isPlaying) {
+            delay(VIDEO_CONTROLS_IDLE_MS)
+            controlsShown = false
+        }
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { controlsShown = !controlsShown },
+    ) {
+        background(Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)))
+        if (lyrics != null) {
+            // The same panel at 1.35x: every size inside it grows together.
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density * 1.35f, density.fontScale),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.displayCutout)
+                        .padding(horizontal = 28.dp),
+                ) {
+                    lyrics()
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = controlsShown,
+            enter = fadeIn(tween(BDT.speedMs(200))),
+            exit = fadeOut(tween(BDT.speedMs(300))),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.62f),
+                            0.30f to Color.Transparent,
+                            0.55f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.78f),
+                        ),
+                    )
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                touches++
+                            }
+                        }
+                    }
+                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = song.title,
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = song.artist,
+                            color = Color.White.copy(alpha = 0.7f),
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    VideoCornerControls(fullscreen = true, onToggleFullscreen = onExitFullscreen, onOpenQuality = {})
+                }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp)) { transport() }
+                    scrubber()
+                }
+            }
+        }
+    }
+}
+
+/** The full-screen button on the sideways music player's artwork. */
+@Composable
+internal fun MusicFullscreenButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(Color.Black.copy(alpha = 0.38f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Fullscreen,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }

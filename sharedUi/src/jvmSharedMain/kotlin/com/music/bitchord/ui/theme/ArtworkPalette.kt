@@ -127,7 +127,7 @@ fun rememberArtworkPalette(
     val spec: AnimationSpec<Color> = if (reduceAnimation || knownUpFront) {
         snap()
     } else {
-        tween(TINT_FADE_MS)
+        com.music.bitchord.ui.design.bdtTween(TINT_FADE_MS)
     }
     return ArtworkPalette(
         background = animateColorAsState(target.background, spec, label = "tintBackground").value,

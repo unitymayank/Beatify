@@ -11,6 +11,7 @@ import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.PlaybackVersion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -57,6 +58,28 @@ object MusicOnlyPlayback {
     fun isActive(): Boolean =
         AppSettings.preferMusicOnly.value && !ListenTogether.state.value.inParty
 
+    /** Songs that played as audio by hand from the player while "Video version only" is on. */
+    private val audioKept = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Songs with no video version found for "Video version only": they play as audio. */
+    private val videoSettled = MutableStateFlow<Set<String>>(emptySet())
+
+    /** "Video version only": a song is fetched as its video the moment it plays. Never in a party. */
+    fun isVideoOnly(): Boolean =
+        AppSettings.playbackVersion.value == PlaybackVersion.VIDEO_ONLY && !ListenTogether.state.value.inParty
+
+    /** Either mode converts rows on their way in. */
+    fun isConverting(): Boolean = isActive() || isVideoOnly()
+
+    /** [videoId] is an audio row owed its video answer under "Video version only". */
+    fun settleVideo(videoId: String) = videoSettled.update { it + videoId }
+
+    fun keepAudio(videoId: String) = audioKept.update { it + videoId }
+
+    fun letGoAudio(videoId: String) = audioKept.update { it - videoId }
+
+    fun forgetVideoExcept(videoIds: Set<String>) = videoSettled.update { it intersect videoIds }
+
     /** Whether [videoId], a music video, shows its picture rather than its artwork. */
     fun showsPicture(videoId: String): Boolean = !isActive() || videoId in kept.value
 
@@ -64,9 +87,12 @@ object MusicOnlyPlayback {
     fun holds(uri: Uri): Boolean {
         if (uri.scheme != "bitchord" || uri.authority != "watch") return false
         // `m` marks a video row, and a row reverted by hand is that exact upload.
-        if (uri.getQueryParameter("m") != "1") return false
         if (uri.getQueryParameter(DIRECT_YOUTUBE_PARAMETER) == "1") return false
         val videoId = mediaIdIn(uri) ?: return false
+        if (uri.getQueryParameter("m") != "1") {
+            // An audio row: only "Video version only" waits on it.
+            return isVideoOnly() && videoId !in audioKept.value && videoId !in videoSettled.value
+        }
         return isActive() && videoId !in kept.value && videoId !in settled.value
     }
 
@@ -89,17 +115,35 @@ object MusicOnlyPlayback {
     fun reset() {
         kept.value = emptySet()
         settled.value = emptySet()
+        audioKept.value = emptySet()
+        videoSettled.value = emptySet()
     }
 
     private suspend fun awaitAnswer(videoId: String) {
         withTimeoutOrNull(HOLD_LIMIT_MS) {
             combine(
-                AppSettings.preferMusicOnly,
+                AppSettings.playbackVersion,
                 ListenTogether.state,
                 kept,
                 settled,
-            ) { on, party, keptNow, settledNow ->
-                !on || party.inParty || videoId in keptNow || videoId in settledNow
+                audioKept,
+                videoSettled,
+            ) { values ->
+                val mode = values[0] as PlaybackVersion
+                val party = values[1] as ListenTogether.State
+                @Suppress("UNCHECKED_CAST")
+                val keptNow = values[2] as Set<String>
+                @Suppress("UNCHECKED_CAST")
+                val settledNow = values[3] as Set<String>
+                @Suppress("UNCHECKED_CAST")
+                val audioKeptNow = values[4] as Set<String>
+                @Suppress("UNCHECKED_CAST")
+                val videoSettledNow = values[5] as Set<String>
+                party.inParty || when (mode) {
+                    PlaybackVersion.MUSIC_ONLY -> videoId in keptNow || videoId in settledNow
+                    PlaybackVersion.VIDEO_ONLY -> videoId in audioKeptNow || videoId in videoSettledNow
+                    PlaybackVersion.MUSIC_AND_VIDEO -> true
+                }
             }.first { it }
         }
     }

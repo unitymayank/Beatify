@@ -117,7 +117,7 @@ fun rememberPlayerSkipMotion(active: Boolean, reduceMotion: Boolean): PlayerSkip
                 .coerceIn(0f, SkipMotion.MaxStartSlope)
             cycles.animateTo(
                 targetValue = target,
-                animationSpec = tween(
+                animationSpec = com.music.bitchord.ui.design.bdtTween(
                     durationMillis = duration,
                     easing = Easing { t ->
                         // Hermite(0, 1, slope, 1). At slope=1 this is exactly linear.
@@ -309,7 +309,7 @@ internal fun Modifier.playerPressCircle(
         if (!foreground || !enabled || reduceMotion) {
             opacity.snapTo(0f)
         } else if (pressed || clicked || hasMotion()) {
-            opacity.animateTo(1f, tween(SkipMotion.CircleInMs, easing = LinearOutSlowInEasing))
+            opacity.animateTo(1f, com.music.bitchord.ui.design.bdtTween(SkipMotion.CircleInMs, easing = LinearOutSlowInEasing))
             if (!pressed) {
                 if (minimumHoldMs > 0) {
                     // An animation-clock hold, not wall-clock delay: duration
@@ -318,11 +318,11 @@ internal fun Modifier.playerPressCircle(
                     hold.animateTo(1f, tween(minimumHoldMs))
                 }
                 snapshotFlow { currentSettled() }.first { it }
-                opacity.animateTo(0f, tween(SkipMotion.CircleOutMs))
+                opacity.animateTo(0f, com.music.bitchord.ui.design.bdtTween(SkipMotion.CircleOutMs))
             }
         } else {
             // Cancelled presses never request a conveyor cycle or playback.
-            opacity.animateTo(0f, tween(SkipMotion.CircleOutMs))
+            opacity.animateTo(0f, com.music.bitchord.ui.design.bdtTween(SkipMotion.CircleOutMs))
         }
     }
     return drawWithCache {

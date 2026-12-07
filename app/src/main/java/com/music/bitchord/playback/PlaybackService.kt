@@ -7223,6 +7223,10 @@ class PlaybackService : MediaLibraryService() {
      * player. Both end in [onTrackBecameCurrent], which comes back here.
      */
     private fun convertVideosAround(exoPlayer: ExoPlayer) {
+        if (MusicOnlyPlayback.isVideoOnly()) {
+            convertAudiosAround(exoPlayer)
+            return
+        }
         if (!MusicOnlyPlayback.isActive()) return
         if (crossfade?.isTransitioning() == true || versionSwapJob?.isActive == true) return
         val rows = listOf(exoPlayer.currentMediaItemIndex, exoPlayer.nextMediaItemIndex)
@@ -7245,6 +7249,87 @@ class PlaybackService : MediaLibraryService() {
                     return
                 }
             }
+        }
+    }
+
+    /** Video-version lookups running for "Video version only", by audio id. */
+    private val videoOnlyLookups = HashMap<String, Job>()
+
+    /**
+     * "Video version only": turns the playing row and the next one into their
+     * video versions. The mirror of [convertVideosAround]; a row waiting on its
+     * answer is held at the data source (see [MusicOnlyPlayback.holds]) so the
+     * song is never heard first. No video found: the row plays as it is.
+     */
+    private fun convertAudiosAround(exoPlayer: ExoPlayer) {
+        if (crossfade?.isTransitioning() == true || versionSwapJob?.isActive == true) return
+        val rows = listOf(exoPlayer.currentMediaItemIndex, exoPlayer.nextMediaItemIndex)
+            .filter { it in 0 until exoPlayer.mediaItemCount }
+            .distinct()
+        MusicOnlyPlayback.forgetVideoExcept(rows.map { exoPlayer.getMediaItemAt(it).mediaId }.toSet())
+        for (index in rows) {
+            val item = exoPlayer.getMediaItemAt(index)
+            if (!MusicOnlyPlayback.wants(item)) continue
+            val audio = item.toSong()
+            if (audio.isVideo) continue
+            val video = YtMusicRepository.cachedVideoVersion(audio.videoId)
+            when {
+                video == null -> lookUpVideoOnly(audio)
+                video.videoId == audio.videoId || !video.isVideo -> MusicOnlyPlayback.settleVideo(audio.videoId)
+                else -> {
+                    applyVideoOnly(exoPlayer, index, item, audio, video)
+                    convertVideosAround(exoPlayer)
+                    return
+                }
+            }
+        }
+    }
+
+    private fun lookUpVideoOnly(audio: Song) {
+        if (videoOnlyLookups[audio.videoId]?.isActive == true) return
+        videoOnlyLookups[audio.videoId] = scope.launch {
+            val video = withTimeoutOrNull(MusicOnlyPlayback.ANSWER_TIMEOUT_MS) {
+                runCatching { YtMusicRepository.resolveVideo(audio) }.getOrNull()
+            }
+            videoOnlyLookups.remove(audio.videoId)
+            if (video == null || video.videoId == audio.videoId) {
+                TrackLog.d("Beatify", "video-only: no video version, playing the song", about = audio.videoId)
+                MusicOnlyPlayback.settleVideo(audio.videoId)
+            } else {
+                // Found: the cache holds it now, so the next pass applies it.
+                YtMusicRepository.rememberVideoVersion(audio.videoId, video)
+            }
+            val live = player ?: return@launch
+            convertVideosAround(live)
+            if (live.isPlaying) prefetchAround(live)
+        }
+    }
+
+    private fun applyVideoOnly(exoPlayer: ExoPlayer, index: Int, item: MediaItem, audio: Song, video: Song) {
+        TrackLog.d("Beatify", "video-only: playing '${video.title}' (${video.videoId})", about = audio.videoId)
+        val target = video.copy(
+            queueTier = audio.queueTier,
+            queueEntryId = audio.queueEntryId,
+            radioName = audio.radioName,
+            playbackSource = audio.playbackSource,
+            playbackSourceType = audio.playbackSourceType,
+            playbackSourceId = audio.playbackSourceId,
+        )
+        val replacement = QueueShuffle.withQueueMetadata(
+            target.toMediaItem(),
+            newCanonicalIndex = item.canonicalIndex,
+            newContextCycleId = item.contextCycleId,
+        )
+        val isCurrent = index == exoPlayer.currentMediaItemIndex
+        if (isCurrent && exoPlayer.isPlaying) {
+            smoothSwapCurrentTrackVersion(replacement)
+            return
+        }
+        val position = if (isCurrent) exoPlayer.currentPosition else 0L
+        exoPlayer.replaceMediaItem(index, replacement)
+        if (position > 0L) {
+            val mapped = YtMusicRepository.versionTimeMap(audio.videoId, video.videoId)?.map(position) ?: position
+            exoPlayer.seekTo(exoPlayer.currentMediaItemIndex, mapped.coerceAtLeast(0L))
         }
     }
 
@@ -8078,7 +8163,7 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             // The queue as it stands is re-judged at once, rather than at the
             // next track, and read-ahead may have been warming a video.
-            AppSettings.preferMusicOnly.drop(1).collect {
+            AppSettings.playbackVersion.drop(1).collect {
                 MusicOnlyPlayback.reset()
                 cancelPrefetch()
                 player?.let { live ->
@@ -9645,8 +9730,10 @@ class PlaybackService : MediaLibraryService() {
                         // The listener's own choice outranks the music-only setting.
                         if (targetSong.isVideo) {
                             MusicOnlyPlayback.keep(targetSong.videoId)
+                            session.player.currentMediaItem?.mediaId?.let(MusicOnlyPlayback::letGoAudio)
                         } else {
                             session.player.currentMediaItem?.mediaId?.let(MusicOnlyPlayback::letGo)
+                            MusicOnlyPlayback.keepAudio(targetSong.videoId)
                         }
                         smoothSwapCurrentTrackVersion(targetSong.toMediaItem())
                     }

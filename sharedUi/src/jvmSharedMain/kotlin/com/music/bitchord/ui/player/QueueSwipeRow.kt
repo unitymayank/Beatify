@@ -127,10 +127,10 @@ internal fun QueueSwipeRow(
                 if (commit) {
                     height.snapTo(1f)
                     arrival.snapTo(1f)
-                    motion.animateTo(destination, tween(if (currentReducedMotion) 0 else 180, easing = FastOutSlowInEasing)) {
+                    motion.animateTo(destination, com.music.bitchord.ui.design.bdtTween(if (currentReducedMotion) 0 else 180, easing = FastOutSlowInEasing)) {
                         offset = value
                     }
-                    height.animateTo(0f, tween(if (currentReducedMotion) 0 else 180, easing = FastOutSlowInEasing))
+                    height.animateTo(0f, com.music.bitchord.ui.design.bdtTween(if (currentReducedMotion) 0 else 180, easing = FastOutSlowInEasing))
                     // Lock/visibility/identity/target may all have changed mid-flight.
                     // Do not suspend between final validation and entering the callback.
                     arrival.snapTo(0f)
@@ -151,7 +151,7 @@ internal fun QueueSwipeRow(
                         height.snapTo(1f)
                         motion.snapTo(0f)
                         offset = 0f
-                        arrival.animateTo(1f, tween(if (currentReducedMotion) 0 else 160))
+                        arrival.animateTo(1f, com.music.bitchord.ui.design.bdtTween(if (currentReducedMotion) 0 else 160))
                         return@launch
                     }
                     if (accepted) {
@@ -161,9 +161,9 @@ internal fun QueueSwipeRow(
                         delay(2_000)
                     }
                     arrival.snapTo(1f)
-                    height.animateTo(1f, tween(if (currentReducedMotion) 0 else 180))
+                    height.animateTo(1f, com.music.bitchord.ui.design.bdtTween(if (currentReducedMotion) 0 else 180))
                 }
-                motion.animateTo(0f, tween(if (currentReducedMotion) 0 else 220, easing = FastOutSlowInEasing)) {
+                motion.animateTo(0f, com.music.bitchord.ui.design.bdtTween(if (currentReducedMotion) 0 else 220, easing = FastOutSlowInEasing)) {
                     offset = value
                 }
             } finally {

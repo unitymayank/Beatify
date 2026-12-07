@@ -2839,18 +2839,30 @@ private fun CurrentLyricLine(
     durationMs: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The full-screen video's line: a bigger bold style, no chevrons, up to two lines. */
+    large: Boolean = false,
 ) {
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     // One line box whatever the script: left to the font, a Devanagari or
     // Gurmukhi line is taller than a Latin one and the credits and artwork
     // above this strip shift up and down as lines change language.
-    val stripStyle = MaterialTheme.typography.titleMedium.copy(
-        lineHeight = STRIP_LINE_HEIGHT,
-        lineHeightStyle = LineHeightStyle(
-            alignment = LineHeightStyle.Alignment.Center,
-            trim = LineHeightStyle.Trim.None,
-        ),
-       ).withLyricsFont()
+    val stripStyle = if (large) {
+        MaterialTheme.typography.headlineSmall.copy(
+            fontWeight = FontWeight.Bold,
+            shadow = androidx.compose.ui.graphics.Shadow(color = Color.Black.copy(alpha = 0.6f), blurRadius = 12f),
+        ).withLyricsFont()
+    } else {
+        MaterialTheme.typography.titleMedium.copy(
+            lineHeight = STRIP_LINE_HEIGHT,
+            lineHeightStyle = LineHeightStyle(
+                alignment = LineHeightStyle.Alignment.Center,
+                trim = LineHeightStyle.Trim.None,
+            ),
+        ).withLyricsFont()
+    }
+    val stripMaxLines = if (large) 2 else 1
+    // Over a picture the ink is white in every theme.
+    val ink = if (large) Color.White else PlayerInk.c
     if (!isSynced) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -3003,12 +3015,13 @@ private fun CurrentLyricLine(
                     clock = clock,
                     style = voiceStyle(stripStyle, text, alignEnd = false, laneLocked = false),
                     dimAlpha = UNSUNG_ALPHA_STRIP,
-                    maxLines = 1,
+                    maxLines = stripMaxLines,
                     overflow = TextOverflow.Ellipsis,
                     glowAlpha = if (itemIndex == index) glow else 0f,
                     glowLayerOutset = GLOW_ROOM,
                     feather = itemIndex == index,
                     rise = false,
+                    color = ink,
                     modifier = fading,
                 )
             } else {
@@ -3017,18 +3030,19 @@ private fun CurrentLyricLine(
                     text = lineText,
                     style = voiceStyle(
                         stripStyle.copy(
-                            color = if (itemInstrumental) PlayerInk.c.copy(alpha = 0.5f) else PlayerInk.c
+                            color = if (itemInstrumental) ink.copy(alpha = 0.5f) else ink
                         ),
                         lineText,
                         alignEnd = false,
                         laneLocked = false,
                     ),
-                    maxLines = 1,
+                    maxLines = stripMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
 
+        if (large) return@Row
         if (!stripRtl) {
             Spacer(Modifier.width(6.dp))
             // Disclosure hint: this strip opens the full lyrics screen.
@@ -3343,10 +3357,10 @@ internal fun rememberLyricsTranslation(
 }
 
 /**
- * The full-screen video's lyric: one bold uppercase line at a time, low on
- * the left, swapping with the same slide the now-playing strip uses. Nothing
- * shows between lines or without a synced sheet — the video carries the
- * silence.
+ * The full-screen video's lyric: one bold line at a time, low on the left,
+ * drawn by the same word-by-word line the player's strip uses, so the sweep,
+ * the glow and the slide between lines are the app's own. Nothing shows
+ * without a synced sheet — the video carries the silence.
  */
 @Composable
 internal fun FullscreenLyricLine(
@@ -3354,44 +3368,19 @@ internal fun FullscreenLyricLine(
     trackKey: Any,
     playhead: LyricPlayhead,
     isPlaying: Boolean,
+    durationMs: Long,
     modifier: Modifier = Modifier,
 ) {
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     if (!isSynced) return
-    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
-    val index by remember(lines) { derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } } }
-    val line = lines.getOrNull(index)?.takeUnless { it.isGap }?.text?.takeUnless { it.isBlank() }
-    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    AnimatedContent(
-        targetState = line,
-        transitionSpec = {
-            val duration = if (reduceAnimation) 0 else BDT.speedMs(340)
-            if (reduceAnimation) {
-                fadeIn(snap()) togetherWith fadeOut(snap())
-            } else {
-                slideInVertically(tween(duration, easing = FastOutSlowInEasing)) { (it * 0.35f).toInt() } togetherWith
-                    slideOutVertically(tween(duration, easing = FastOutSlowInEasing)) { -(it * 0.35f).toInt() } +
-                    fadeOut(tween(duration, easing = FastOutSlowInEasing))
-            }
-        },
-        label = "fullscreenLyric",
-        contentAlignment = Alignment.CenterStart,
+    CurrentLyricLine(
+        lines = lines,
+        trackKey = trackKey,
+        playhead = playhead,
+        isPlaying = isPlaying,
+        durationMs = durationMs,
+        onClick = {},
         modifier = modifier,
-    ) { text ->
-        if (text != null) {
-            Text(
-                text = text.uppercase(),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    shadow = androidx.compose.ui.graphics.Shadow(
-                        color = Color.Black.copy(alpha = 0.6f),
-                        blurRadius = 12f,
-                    ),
-                ).withLyricsFont(),
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+        large = true,
+    )
 }

@@ -140,7 +140,7 @@ internal fun ExpandedPlayPauseGlyph(
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale = animateFloatAsState(
         targetValue = if (pressed && motion.animates()) ExpandedPlayPauseSpec.PressScale else 1f,
-        animationSpec = tween(ExpandedPlayPauseSpec.PressMs, easing = LinearOutSlowInEasing),
+        animationSpec = com.music.bitchord.ui.design.bdtTween(ExpandedPlayPauseSpec.PressMs, easing = LinearOutSlowInEasing),
         label = "expandedPlayPausePress",
     )
     Box(

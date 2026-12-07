@@ -79,8 +79,9 @@ object MusicVideoEngine {
     private const val TAG = "MusicVideo"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    private const val SEEK_DRIFT_MS = 450L
-    private const val IGNORE_DRIFT_MS = 25L
+    private const val SEEK_DRIFT_MS = 700L
+    private const val IGNORE_DRIFT_MS = 70L
+    private const val STRONG_DRIFT_MS = 150L
     private const val SYNC_EVERY_MS = 250L
 
     /** No second seek inside this, while the first is still landing. */
@@ -90,7 +91,7 @@ object MusicVideoEngine {
     private const val RELEASE_GRACE_MS = 4_000L
 
     /** Bounded ranges, for the same reason as the audio — see [ChunkedDataSource]. */
-    private const val CHUNK_BYTES = 1L * 1024 * 1024
+    private const val CHUNK_BYTES = 2L * 1024 * 1024
 
     /** A googlevideo URL lives about six hours; a resolved stream is reused well inside that. */
     private const val STREAM_TTL_MS = 60 * 60 * 1000L
@@ -217,6 +218,7 @@ object MusicVideoEngine {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            noteStall(playbackState)
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
                 seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
@@ -303,7 +305,10 @@ object MusicVideoEngine {
         }
     }
 
-    private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
+    private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(
+        context,
+        androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true),
+    )
         .build()
         .apply {
             volume = 0f
@@ -361,10 +366,88 @@ object MusicVideoEngine {
         load(id)
     }
 
+    private var fullscreen = false
+
+    // Adaptive quality. Auto opens at the top of the ladder (1080p) on every
+    // connection. A bad connection (the picture stalls) steps it down one rung;
+    // a stretch of smooth playback steps it back up, so it never stays low once
+    // the network is good. A step up that stalls again waits twice as long
+    // before the next try (capped), and the wait resets after a clean minute.
+    private var autoRung = 0
+    private var readyOnce = false
+    private var stalledAt = 0L
+    private var lastChangeAt = System.currentTimeMillis()
+    private var upWaitMs = UP_WAIT_MS
+    private val stallTimes = ArrayDeque<Long>()
+
+    private fun adaptive() = _quality.value.held == null && !fullscreen
+
+    private fun reloadCurrent() {
+        val id = loadedId ?: return
+        streams.remove(id)
+        load(id)
+    }
+
+    private fun noteStall(state: Int) {
+        val now = System.currentTimeMillis()
+        when (state) {
+            Player.STATE_BUFFERING ->
+                if (readyOnce && stalledAt == 0L && player?.playWhenReady == true) stalledAt = now
+            Player.STATE_READY -> {
+                readyOnce = true
+                if (stalledAt == 0L) return
+                val took = now - stalledAt
+                stalledAt = 0L
+                stallTimes.addLast(now)
+                while (stallTimes.isNotEmpty() && now - stallTimes.first() > STALL_WINDOW_MS) stallTimes.removeFirst()
+                if (adaptive() && (took > LONG_STALL_MS || stallTimes.size >= 2) && autoRung < QUALITY_LADDER.lastIndex) {
+                    // A step up that went wrong inside the window: wait longer next time.
+                    if (now - lastChangeAt < STALL_WINDOW_MS) upWaitMs = (upWaitMs * 2).coerceAtMost(MAX_UP_WAIT_MS)
+                    autoRung++
+                    lastChangeAt = now
+                    stallTimes.clear()
+                    TrackLog.w(TAG, "video: stalling, stepping down to ${QUALITY_LADDER[autoRung]}p", about = loadedId.orEmpty())
+                    reloadCurrent()
+                }
+            }
+        }
+    }
+
+    /** Called from the sync loop: smooth playback below the top rung earns a step back up. */
+    private fun maybeStepUp() {
+        val now = System.currentTimeMillis()
+        if (autoRung == 0) {
+            if (now - lastChangeAt > RESET_AFTER_MS) upWaitMs = UP_WAIT_MS
+            return
+        }
+        if (!adaptive() || loadedId == null || stalledAt != 0L) return
+        val exo = player ?: return
+        if (exo.playbackState != Player.STATE_READY || !exo.playWhenReady) return
+        if (now - lastChangeAt < upWaitMs) return
+        autoRung--
+        lastChangeAt = now
+        TrackLog.w(TAG, "video: smooth, stepping up to ${QUALITY_LADDER[autoRung]}p", about = loadedId.orEmpty())
+        reloadCurrent()
+    }
+
+    /** The full-screen player is up. Entering it reloads the picture at 1080p if it was lower. */
+    fun setFullscreen(on: Boolean) {
+        if (fullscreen == on) return
+        fullscreen = on
+        if (!on) return
+        val id = loadedId ?: return
+        if (loadedCap != FULLSCREEN_HEIGHT) {
+            streams.remove(id)
+            load(id)
+        }
+    }
+
     /** The height asked for: the held one, else what Auto opens at for this connection. */
     private fun capFor(videoId: String): Int {
-        val metered = AppSettings.meteredConnection.value == true
-        val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
+        // Full screen always asks for 1080p, whatever was held and whatever the
+        // connection: it is the one place the picture is the whole screen.
+        if (fullscreen) return FULLSCREEN_HEIGHT
+        val auto = QUALITY_LADDER[autoRung]
         val held = _quality.value.held ?: return auto
         return if (videoId in stepDown) minOf(held, AUTO_HEIGHT) else held
     }
@@ -481,6 +564,7 @@ object MusicVideoEngine {
         syncJob = scope.launch {
             while (isActive) {
                 sync()
+                maybeStepUp()
                 delay(SYNC_EVERY_MS)
             }
         }
@@ -509,7 +593,14 @@ object MusicVideoEngine {
             return
         }
         // Catch up (or wait) over about a second, rather than jumping.
-        val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.1f, 0.1f) else 0f
+        // Two fixed steps rather than a rate that follows the drift every tick:
+        // a rate changing four times a second made the picture judder, which is
+        // what read as lag.
+        val nudge = when {
+            abs(drift) > STRONG_DRIFT_MS -> if (drift > 0) -0.06f else 0.06f
+            abs(drift) > IGNORE_DRIFT_MS -> if (drift > 0) -0.03f else 0.03f
+            else -> 0f
+        }
         setSpeed(exo, speed * (1f + nudge))
     }
 
@@ -530,7 +621,14 @@ object MusicVideoEngine {
 
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
     private const val AUTO_HEIGHT = 1080
-    private const val METERED_HEIGHT = 480
+    /** Auto's rungs, best first: it sits on the first one the connection keeps up with. */
+    private val QUALITY_LADDER = intArrayOf(1080, 720, 480, 360)
+    private const val STALL_WINDOW_MS = 30_000L
+    private const val LONG_STALL_MS = 3_000L
+    private const val UP_WAIT_MS = 20_000L
+    private const val MAX_UP_WAIT_MS = 120_000L
+    private const val RESET_AFTER_MS = 60_000L
+    private const val FULLSCREEN_HEIGHT = 1080
     private const val KEY_QUALITY = "quality"
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */

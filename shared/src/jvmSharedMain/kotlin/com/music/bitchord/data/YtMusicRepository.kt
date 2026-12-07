@@ -503,7 +503,7 @@ object YtMusicRepository {
             }
         }
         Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
+        videoVersionCache.remove(song.videoId)
         return null
     }
 

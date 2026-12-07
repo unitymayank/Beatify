@@ -558,10 +558,10 @@ internal fun BestPartPill(
         visible = at != null && ahead && !heard && !mixing,
         // A fade either way. The room it takes opens and closes around the
         // fade, so the stats over it glide instead of jumping.
-        enter = expandVertically(tween(BEST_PART_FADE_MS)) +
-            fadeIn(tween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
-        exit = fadeOut(tween(BEST_PART_FADE_MS)) +
-            shrinkVertically(tween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
+        enter = expandVertically(com.music.bitchord.ui.design.bdtTween(BEST_PART_FADE_MS)) +
+            fadeIn(com.music.bitchord.ui.design.bdtTween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
+        exit = fadeOut(com.music.bitchord.ui.design.bdtTween(BEST_PART_FADE_MS)) +
+            shrinkVertically(com.music.bitchord.ui.design.bdtTween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
         modifier = modifier,
     ) {
         val shape = CircleShape
@@ -2260,7 +2260,7 @@ private fun LosslessLabel(
             initialValue = 1f,
             targetValue = UPGRADING_PULSE_LOW,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = UPGRADING_PULSE_MS, easing = FastOutSlowInEasing),
+                animation = com.music.bitchord.ui.design.bdtTween(durationMillis = UPGRADING_PULSE_MS, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "upgradingPulseAlpha",
@@ -2340,7 +2340,7 @@ private fun ShimmerText(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3_000, easing = LinearEasing),
+            animation = com.music.bitchord.ui.design.bdtTween(durationMillis = 3_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "lossless-shimmer-progress",

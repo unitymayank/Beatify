@@ -81,11 +81,29 @@ actual fun HideSystemBars(hidden: Boolean) {
         if (!hidden) return@DisposableEffect onDispose {}
         val controller = WindowCompat.getInsetsController(window, view)
         val behavior = controller.systemBarsBehavior
+        // Full-screen video: sideways, the camera cutout sits on a short edge,
+        // and a window left on the default cutout mode stops short of it — the
+        // black band down one side of the picture. Let the window run into it
+        // (Android 15+ already does).
+        val intoCutout = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+            window.attributes.layoutInDisplayCutoutMode ==
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+        if (intoCutout && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
             controller.show(WindowInsetsCompat.Type.systemBars())
             controller.systemBarsBehavior = behavior
+            if (intoCutout && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                }
+            }
         }
     }
 }

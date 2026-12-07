@@ -160,7 +160,7 @@ internal class SongInfoTransition(private val scope: CoroutineScope) {
         job?.cancel()
         val starts = layers.map { it to it.x }
         job = scope.launch {
-            animate(0f, 1f, animationSpec = tween(SONG_INFO_SLIDE_MS, easing = LinearOutSlowInEasing)) { value, _ ->
+            animate(0f, 1f, animationSpec = com.music.bitchord.ui.design.bdtTween(SONG_INFO_SLIDE_MS, easing = LinearOutSlowInEasing)) { value, _ ->
                 for ((layer, start) in starts) {
                     val end = if (layer.song.infoKey() == destination.infoKey()) 0f else direction
                     layer.x = start + (end - start) * value
