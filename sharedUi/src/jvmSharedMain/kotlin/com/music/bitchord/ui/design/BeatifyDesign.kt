@@ -224,7 +224,7 @@ fun BeatifyNavPill(tabs: List<Pair<String, ImageVector>>, selected: Int, onSelec
  * Cosmetic motion only: lyric timing that follows the music uses plain tween.
  */
 fun <T> bdtTween(
-    durationMillis: Int = androidx.compose.animation.core.DefaultDurationMillis,
+    durationMillis: Int = 300,
     delayMillis: Int = 0,
     easing: androidx.compose.animation.core.Easing = androidx.compose.animation.core.FastOutSlowInEasing,
 ): androidx.compose.animation.core.TweenSpec<T> =
