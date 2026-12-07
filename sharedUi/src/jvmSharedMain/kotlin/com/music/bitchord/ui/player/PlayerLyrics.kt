@@ -2839,12 +2839,10 @@ private fun Modifier.liquidGlass(): Modifier = this
             return@drawWithContent
         }
         // Soft drop shadow first: the glass lifts off the backdrop.
-        androidx.compose.ui.graphics.drawscope.drawIntoCanvas { canvas ->
-            val shadow = Paint().apply { alpha = 0.28f }
-            canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), shadow)
-            translate(0f, 2.5f) { this@drawWithContent.drawContent() }
-            canvas.restore()
-        }
+        val canvas = drawContext.canvas
+        canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), Paint().apply { alpha = 0.28f })
+        translate(0f, 2.5f) { this@drawWithContent.drawContent() }
+        canvas.restore()
         drawContent()
         // Body: top-lit gradient over the ink only.
         drawRect(
