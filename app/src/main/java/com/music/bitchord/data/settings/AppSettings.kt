@@ -504,6 +504,9 @@ object AppSettings {
     /** Lyrics' own font; null follows [appFont]. */
     val lyricsFont = MutableStateFlow<AppFont?>(null)
 
+    /** Lyrics font size, 0.8x to 1.6x of the shipped size. */
+    val lyricsFontScale = MutableStateFlow(1.0f)
+
     /** App-wide animation speed: 1x (as shipped) to 5x, higher is faster. */
     val animationScale = MutableStateFlow(1.0f)
 
@@ -1196,6 +1199,7 @@ object AppSettings {
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
+        lyricsFontScale.value = prefs.getFloat(KEY_LYRICS_FONT_SCALE, 1.0f).coerceIn(0.8f, 1.6f)
         lyricsFont.value = prefs.getString(KEY_LYRICS_FONT, null)
             ?.let { name -> runCatching { AppFont.valueOf(name) }.getOrNull() }
         animationScale.value = prefs.getFloat(KEY_ANIMATION_SCALE, 1.0f).coerceIn(1.0f, 5.0f)
@@ -1689,6 +1693,12 @@ object AppSettings {
     fun setLyricsFont(value: AppFont?) {
         lyricsFont.value = value
         prefs.edit().putString(KEY_LYRICS_FONT, value?.name).apply()
+    }
+
+    fun setLyricsFontScale(value: Float) {
+        val clamped = (Math.round(value.coerceIn(0.8f, 1.6f) * 20f) / 20f)
+        lyricsFontScale.value = clamped
+        prefs.edit().putFloat(KEY_LYRICS_FONT_SCALE, clamped).apply()
     }
 
     fun setAnimationScale(value: Float) {
@@ -2596,6 +2606,7 @@ object AppSettings {
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_LYRICS_FONT = "lyrics_font"
+    private const val KEY_LYRICS_FONT_SCALE = "lyrics_font_scale"
     private const val KEY_ANIMATION_SCALE = "animation_scale"
     private const val KEY_PLAYBACK_VERSION = "playback_version"
     private const val KEY_AUTOPLAY = "autoplay"

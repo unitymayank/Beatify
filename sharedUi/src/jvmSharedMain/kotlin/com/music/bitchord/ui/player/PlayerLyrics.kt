@@ -125,6 +125,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.times
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.isSpecified
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.*
@@ -2402,8 +2405,8 @@ internal fun LyricsPanel(
                 // seeks to the same place.
                 val sub = subReveal.lines?.getOrNull(index)
                 val subStyle = style.copy(
-                    fontSize = SUB_LYRIC_FONT_SIZE,
-                    lineHeight = SUB_LYRIC_LINE_HEIGHT,
+                    fontSize = SUB_LYRIC_FONT_SIZE.lyr(),
+                    lineHeight = SUB_LYRIC_LINE_HEIGHT.lyr(),
                     fontWeight = FontWeight.Bold,
                 )
                 // The answering voice is only on screen while it is being sung,
@@ -2508,8 +2511,8 @@ internal fun LyricsPanel(
                                 line = backing.withoutBracketPunctuation(),
                                 clock = clock,
                                 style = voiceStyle(style.copy(
-                                    fontSize = BACKING_FONT_SIZE,
-                                    lineHeight = BACKING_LINE_HEIGHT,
+                                    fontSize = BACKING_FONT_SIZE.lyr(),
+                                    lineHeight = BACKING_LINE_HEIGHT.lyr(),
                                 ), backing.text, alignEnd, duet),
                                 isActive = isActive,
                                 sung = sung,
@@ -2539,8 +2542,8 @@ internal fun LyricsPanel(
                                         line = subBacking.withoutBracketPunctuation(),
                                         clock = clock,
                                         style = voiceStyle(subStyle.copy(
-                                            fontSize = SUB_BACKING_FONT_SIZE,
-                                            lineHeight = SUB_BACKING_LINE_HEIGHT,
+                                            fontSize = SUB_BACKING_FONT_SIZE.lyr(),
+                                            lineHeight = SUB_BACKING_LINE_HEIGHT.lyr(),
                                         ), subBacking.text, alignEnd, duet),
                                         isActive = isActive,
                                         sung = sung,
@@ -2809,11 +2812,24 @@ private fun String.stripParens(): String = replace("(", "").replace(")", "").tri
  */
 object LyricsFontStyle {
     var family by mutableStateOf<FontFamily?>(null)
+
+    /** The lyrics font size setting, 0.8x to 1.6x; 1 is the shipped size. */
+    var scale by mutableStateOf(1f)
 }
 
 /** [base] in the lyrics face when one is picked. */
-private fun TextStyle.withLyricsFont(): TextStyle =
-    LyricsFontStyle.family?.let { copy(fontFamily = it) } ?: this
+private fun TextStyle.withLyricsFont(): TextStyle {
+    val faced = LyricsFontStyle.family?.let { copy(fontFamily = it) } ?: this
+    val k = LyricsFontStyle.scale
+    if (k == 1f) return faced
+    return faced.copy(
+        fontSize = if (faced.fontSize.isSpecified) faced.fontSize * k else faced.fontSize,
+        lineHeight = if (faced.lineHeight.isSpecified) faced.lineHeight * k else faced.lineHeight,
+    )
+}
+
+/** A fixed lyrics size at the user's lyrics font size. */
+private fun TextUnit.lyr(): TextUnit = this * LyricsFontStyle.scale
 
 /** The strip's fixed line box — about what Latin type at 16sp makes of itself. */
 private val STRIP_LINE_HEIGHT = 20.sp

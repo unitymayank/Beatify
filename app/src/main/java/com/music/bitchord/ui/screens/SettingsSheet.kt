@@ -291,6 +291,7 @@ fun SettingsScreen(
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val lyricsFont by AppSettings.lyricsFont.collectAsStateWithLifecycle()
+    val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
     val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
     val playbackVersion by AppSettings.playbackVersion.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -1749,6 +1750,25 @@ fun SettingsScreen(
                         value = lyricsFont?.localizedLabel() ?: stringResource(R.string.lyrics_font_app),
                         onClick = { onOpenChoice(SettingsChoiceKind.LYRICS_FONT) },
                     )
+                }
+                val lyricsSizeTitle = stringResource(R.string.lyrics_font_size)
+                row(lyricsSizeTitle, "lyrics", "font", "size", "text", "bigger", "smaller") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(SfIcons.Font, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onBackground)
+                            Spacer(Modifier.width(12.dp))
+                            Text(lyricsSizeTitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                            Text(String.format(Locale.US, "%.2fx", lyricsFontScale).replace(Regex("0$"), ""), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        WakeSlider(
+                            value = (lyricsFontScale - 0.8f) / 0.8f,
+                            onValueChange = { AppSettings.setLyricsFontScale(0.8f + it * 0.8f) },
+                            restHeight = 16.dp,
+                            activeColor = MaterialTheme.colorScheme.onBackground,
+                            inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                        )
+                    }
                 }
                 val translationLanguageTitle = stringResource(R.string.translation_language)
                 row(translationLanguageTitle, "lyrics", "translate") {
