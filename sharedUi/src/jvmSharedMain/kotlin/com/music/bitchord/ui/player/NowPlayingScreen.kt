@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import androidx.compose.foundation.layout.Spacer
@@ -2378,7 +2379,17 @@ fun NowPlayingScreen(
                 FullscreenMusicPlayer(
                     song = song,
                     isPlaying = isPlaying,
-                    background = { backgroundModifier -> fullArtworkBlurContent(backgroundModifier) },
+                    background = { backgroundModifier ->
+                        val extra = FullscreenBackdropStyle.density
+                        fullArtworkBlurContent(
+                            if (extra > 0.01f) {
+                                backgroundModifier.blur(
+                                    (extra * FULLSCREEN_EXTRA_BLUR_DP).dp,
+                                    androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded,
+                                )
+                            } else backgroundModifier,
+                        )
+                    },
                     onExitFullscreen = exitMusicFullscreen,
                     scrubber = {
                         PlayerScrubber(
@@ -4979,3 +4990,14 @@ private fun MadeWithLoveFooter() {
     }
 }
 
+
+/**
+ * Extra blur laid over the music full screen's blurred cover, 0 to 1. 0 is the
+ * look the screen has always had; 1 adds [FULLSCREEN_EXTRA_BLUR_DP] more.
+ * Set from the app process, same pattern as the lyrics font.
+ */
+object FullscreenBackdropStyle {
+    var density by androidx.compose.runtime.mutableStateOf(0f)
+}
+
+private const val FULLSCREEN_EXTRA_BLUR_DP = 48f

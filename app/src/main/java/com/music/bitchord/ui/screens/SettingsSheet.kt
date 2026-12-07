@@ -293,6 +293,7 @@ fun SettingsScreen(
     val lyricsFont by AppSettings.lyricsFont.collectAsStateWithLifecycle()
     val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
     val lyricsLiquidGlass by AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle()
+    val fullscreenBlurDensity by AppSettings.fullscreenBlurDensity.collectAsStateWithLifecycle()
     val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
     val playbackVersion by AppSettings.playbackVersion.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -1518,6 +1519,25 @@ fun SettingsScreen(
                 val progressiveBlurTitle = stringResource(R.string.progressive_blur)
                 row(progressiveBlurTitle, "blur", "status bar", "top", divided = false) {
                     SettingsRow(icon = SfIcons.BlurOn, title = progressiveBlurTitle, subtitle = "Fade content softly under the status bar", trailing = { IosSwitch(checked = progressiveBlur, onCheckedChange = AppSettings::setProgressiveBlur) }, onClick = { AppSettings.setProgressiveBlur(!progressiveBlur) })
+                }
+            }
+            val fullscreenBlurTitle = stringResource(R.string.fullscreen_blur_density)
+            row(fullscreenBlurTitle, "blur", "density", "full screen", "music", "background") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(SfIcons.BlurOn, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onBackground)
+                        Spacer(Modifier.width(12.dp))
+                        Text(fullscreenBlurTitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                        Text(if (fullscreenBlurDensity <= 0.01f) "Default" else "+" + Math.round(fullscreenBlurDensity * 100) + "%", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    WakeSlider(
+                        value = fullscreenBlurDensity,
+                        onValueChange = { AppSettings.setFullscreenBlurDensity(it) },
+                        restHeight = 16.dp,
+                        activeColor = MaterialTheme.colorScheme.onBackground,
+                        inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                    )
                 }
             }
             // Left out where the player won't honour it: a window too wide for
