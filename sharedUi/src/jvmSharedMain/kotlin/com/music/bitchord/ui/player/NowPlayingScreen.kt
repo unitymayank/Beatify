@@ -2621,7 +2621,7 @@ fun NowPlayingScreen(
                                                 onToggleFullscreen = enterFullscreen,
                                                 onOpenQuality = { showVideoQuality = true },
                                                 modifier = Modifier
-                                                    .align(Alignment.TopEnd)
+                                                    .align(Alignment.BottomEnd)
                                                     .padding(8.dp),
                                             )
                                         }
@@ -2632,7 +2632,7 @@ fun NowPlayingScreen(
                                 MusicFullscreenButton(
                                     onClick = enterMusicFullscreen,
                                     modifier = Modifier
-                                        .align(Alignment.TopEnd)
+                                        .align(Alignment.BottomEnd)
                                         .padding(10.dp)
                                         .graphicsLayer { alpha = dockFade() },
                                 )
@@ -4210,6 +4210,33 @@ fun NowPlayingScreen(
                             }
                         }
 
+                        // Music with no picture, upright: the full-screen button
+                        // at the sleeve's bottom-right corner.
+                        if (!videoMode) {
+                            WhileShown({ !collapsePastHalf && !docking() }) {
+                                Box(
+                                    modifier = Modifier
+                                        .offset {
+                                            val side = artSize().roundToPx()
+                                            val box = 50.dp.roundToPx()
+                                            IntOffset(
+                                                fromStart(artStart().roundToPx().toFloat(), side.toFloat()).roundToInt() + side - box,
+                                                artTop().roundToPx() + side - box,
+                                            )
+                                        }
+                                        .graphicsLayer {
+                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f)
+                                            translationX = swipeSettle.value * (1f - p())
+                                        },
+                                ) {
+                                    MusicFullscreenButton(
+                                        onClick = enterMusicFullscreen,
+                                        modifier = Modifier.padding(8.dp),
+                                    )
+                                }
+                            }
+                        }
+
                         // The music video, across the player's whole width — the
                         // same gutters as everything under it — at its own shape,
                         // centred where the sleeve's square sits. Not the sleeve's
@@ -4271,7 +4298,7 @@ fun NowPlayingScreen(
                                         onToggleFullscreen = enterFullscreen,
                                         onOpenQuality = { showVideoQuality = true },
                                         modifier = Modifier
-                                            .align(Alignment.TopEnd)
+                                            .align(Alignment.BottomEnd)
                                             .padding(8.dp),
                                     )
                                 }
@@ -4411,17 +4438,6 @@ fun NowPlayingScreen(
                                 hazeState = playerHaze,
                                 overlayOpen = { overlayOpen.value },
                             ) {
-                                // Music playing with no picture: full screen from the
-                                // player itself, upright or sideways.
-                                if (!videoMode) {
-                                    CircleGlyph(
-                                        icon = Icons.Rounded.Fullscreen,
-                                        contentDescription = "Full screen",
-                                        onClick = enterMusicFullscreen,
-                                        haptic = Haptic.Tap,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                }
                                 // "Music and video version": which cut is playing, and a
                                 // button for the other one.
                                 if (versionToggleAvailable) {
