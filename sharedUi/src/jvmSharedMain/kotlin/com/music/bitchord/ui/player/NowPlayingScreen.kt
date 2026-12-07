@@ -69,6 +69,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -1117,9 +1118,36 @@ fun NowPlayingScreen(
     }
     val videoFullscreen = videoMode && if (fullscreenInPlace) inPlaceFullscreen else sideways
     // Music playing (no video picture) held sideways can go full screen too.
+    // Asked for from the button, upright or sideways: upright, the screen is
+    // turned first (as the video's button does), so the layout waits for it.
     var musicFullscreen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(videoMode, sideways) {
-        if (videoMode || !sideways) musicFullscreen = false
+    var musicTurnedScreen by remember { mutableStateOf(false) }
+    var musicSawSideways by remember { mutableStateOf(false) }
+    LaunchedEffect(videoMode) { if (videoMode) musicFullscreen = false }
+    LaunchedEffect(sideways, musicFullscreen) {
+        if (!musicFullscreen) {
+            musicSawSideways = false
+        } else if (sideways) {
+            musicSawSideways = true
+        } else if (musicSawSideways && !fullscreenInPlace) {
+            // Turned back upright by hand: the full screen is over.
+            musicFullscreen = false
+            musicTurnedScreen = false
+        }
+    }
+    val enterMusicFullscreen = {
+        musicFullscreen = true
+        if (!fullscreenInPlace && !sideways) {
+            musicTurnedScreen = true
+            screenOrientation.landscape()
+        }
+    }
+    val exitMusicFullscreen = {
+        musicFullscreen = false
+        if (musicTurnedScreen) {
+            musicTurnedScreen = false
+            screenOrientation.portrait()
+        }
     }
     val enterFullscreen = {
         if (fullscreenInPlace) {
@@ -1377,7 +1405,7 @@ fun NowPlayingScreen(
     )
     PlayerBackHandler(
         enabled = musicFullscreen && !videoMode,
-        onBack = { musicFullscreen = false },
+        onBack = exitMusicFullscreen,
     )
 
     // Back out of the lyrics panel to the player, and only from the player
@@ -2343,7 +2371,7 @@ fun NowPlayingScreen(
                     },
                 )
             }
-        } else if (musicFullscreen && landscape && !videoMode) {
+        } else if (musicFullscreen && (landscape || fullscreenInPlace) && !videoMode) {
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
             val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
             Box(modifier = Modifier.fillMaxSize().then(dockHost)) {
@@ -2351,7 +2379,7 @@ fun NowPlayingScreen(
                     song = song,
                     isPlaying = isPlaying,
                     background = { backgroundModifier -> fullArtworkBlurContent(backgroundModifier) },
-                    onExitFullscreen = { musicFullscreen = false },
+                    onExitFullscreen = exitMusicFullscreen,
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,
@@ -2602,7 +2630,7 @@ fun NowPlayingScreen(
                             }
                             if (!videoMode && !panelOpen) {
                                 MusicFullscreenButton(
-                                    onClick = { musicFullscreen = true },
+                                    onClick = enterMusicFullscreen,
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
                                         .padding(10.dp)
@@ -4383,6 +4411,17 @@ fun NowPlayingScreen(
                                 hazeState = playerHaze,
                                 overlayOpen = { overlayOpen.value },
                             ) {
+                                // Music playing with no picture: full screen from the
+                                // player itself, upright or sideways.
+                                if (!videoMode) {
+                                    CircleGlyph(
+                                        icon = Icons.Rounded.Fullscreen,
+                                        contentDescription = "Full screen",
+                                        onClick = enterMusicFullscreen,
+                                        haptic = Haptic.Tap,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
                                 // "Music and video version": which cut is playing, and a
                                 // button for the other one.
                                 if (versionToggleAvailable) {
