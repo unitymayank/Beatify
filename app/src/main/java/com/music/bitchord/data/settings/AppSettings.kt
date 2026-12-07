@@ -1069,6 +1069,7 @@ object AppSettings {
                 .putInt(KEY_CROSSFADE, 8)
                 .putBoolean(KEY_SMART_FADE, true)
                 .putBoolean(KEY_PROGRESSIVE_BLUR, true)
+                .putBoolean(KEY_AUTOMIX_ART_TRANSITION, true)
                 .apply()
         }
         this.authStore = authStore
