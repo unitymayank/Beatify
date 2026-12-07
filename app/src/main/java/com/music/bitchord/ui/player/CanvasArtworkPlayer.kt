@@ -75,6 +75,7 @@ import kotlin.coroutines.resume
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import java.util.Locale
+import com.music.bitchord.ui.design.BDT
 
 private const val TAG = "CanvasArtworkPlayer"
 
@@ -476,7 +477,7 @@ internal fun AndroidCanvasArtworkPlayer(
 
     val alpha by animateFloatAsState(
         targetValue = if (rendered) 1f else 0f,
-        animationSpec = if (revealInstantly) snap() else tween(durationMillis = 320),
+        animationSpec = if (revealInstantly) snap() else tween(durationMillis = BDT.speedMs(320)),
         label = "canvasAlpha",
     )
 

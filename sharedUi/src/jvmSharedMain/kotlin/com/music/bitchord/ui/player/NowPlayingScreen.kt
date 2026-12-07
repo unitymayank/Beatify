@@ -186,6 +186,7 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.design.BDT
 
 
 /** Collapsed-header geometry, shared by the layout and its animation. */
@@ -355,7 +356,7 @@ private fun PlayerMeshBackdrop(
             if (seam.value == 0.dp || target == 0.dp) {
                 seam.snapTo(target)
             } else {
-                seam.animateTo(target, tween(MESH_SEAM_MOVE_MS, easing = FastOutSlowInEasing))
+                seam.animateTo(target, tween(BDT.speedMs(MESH_SEAM_MOVE_MS), easing = FastOutSlowInEasing))
             }
         }
     }
@@ -776,7 +777,7 @@ private fun SlidingPlayerDeck(
                 // simply being there.
                 alpha.animateTo(
                     1f,
-                    tween(PLAYER_DECK_FADE_IN_MS, easing = LinearEasing),
+                    tween(BDT.speedMs(PLAYER_DECK_FADE_IN_MS), easing = LinearEasing),
                 )
             } else {
                 // Hidden part-way through a fade: the slide starts from
@@ -1503,7 +1504,7 @@ fun NowPlayingScreen(
     // ease for the queue and the lyrics both.
     val animatedCollapse = animateFloatAsState(
         targetValue = if (lyricsOpen || queueOpen) 1f else 0f,
-        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = BDT.speedMs(420), easing = FastOutSlowInEasing),
         label = "sleeveCollapse",
     )
     // A queue tap/drag already owns a 420ms progress value. Reusing it avoids
@@ -1564,7 +1565,7 @@ fun NowPlayingScreen(
         snapshotFlow { collapseDone }.collectLatest { settled ->
             panelFade.animateTo(
                 if (settled) 1f else 0f,
-                tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                tween(durationMillis = BDT.speedMs(200), easing = FastOutSlowInEasing),
             )
         }
     }
@@ -1718,12 +1719,12 @@ fun NowPlayingScreen(
                 !settlingToSquare
         ) 1f else 0f,
         // Keep the ordinary sleeve at the square endpoint after promotion, too.
-        animationSpec = if (settlingToSquare) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        animationSpec = if (settlingToSquare) snap() else tween(durationMillis = BDT.speedMs(420), easing = FastOutSlowInEasing),
         label = "heroCanvas",
     )
     val spotifyChromeAlpha by animateFloatAsState(
         targetValue = if (!spotifyCanvasPresentation || spotifyCanvasControlsOpen) 1f else 0f,
-        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = BDT.speedMs(180), easing = FastOutSlowInEasing),
         label = "spotifyCanvasChrome",
     )
     // How tall that banner is, worked out down in the layout where the sleeve's
@@ -2313,6 +2314,18 @@ fun NowPlayingScreen(
                             compact = true,
                         )
                     },
+                    lyricLine = if (syncedLyricsEnabled && !hideLyricsPreview) {
+                        {
+                            FullscreenLyricLine(
+                                lines = lyricsTranslation.displayedLyrics,
+                                trackKey = song.videoId,
+                                playhead = lyricsPlayhead,
+                                isPlaying = isPlaying && position.advancing,
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
         } else if (landscape) {
@@ -2750,7 +2763,7 @@ fun NowPlayingScreen(
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
                         (!artworkMeshBackdrop || lyricsOpen || queueOpen)
                     ) 1f else 0f,
-                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = BDT.speedMs(360), easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
                 )
                 // A full-screen Spotify Canvas is its own backdrop in every

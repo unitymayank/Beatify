@@ -139,6 +139,7 @@ import com.music.bitchord.playback.AutoMixVisualPhase
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.design.BDT
 
 /**
  * How long the shuffle glyph ignores further taps after one lands.
@@ -829,14 +830,12 @@ internal fun VolumeRow(
         )
         Spacer(Modifier.width(10.dp))
         val ink = sliderInk()
-        ThinSlider(
+        WakeSlider(
             value = value(),
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
-            idleHeight = 6.dp,
-            activeHeight = 10.dp,
+            restHeight = 10.dp,
             modifier = Modifier.weight(1f),
-            vibrant = ink != null,
             activeColor = ink?.active ?: PlayerInk.c.copy(alpha = 1f),
             inactiveColor = ink?.inactive ?: PlayerInk.c.copy(alpha = 0.5f),
         )
@@ -1063,7 +1062,7 @@ internal fun CircleGlyph(
         Box(Modifier.matchParentSize().glassRim(CircleShape))
         Crossfade(
             targetState = icon,
-            animationSpec = tween(durationMillis = 180),
+            animationSpec = tween(durationMillis = BDT.speedMs(180)),
             label = "playerMenuGlyph",
         ) { glyph ->
             Icon(
@@ -1557,7 +1556,7 @@ private fun PillSegment(
         Crossfade(
             targetState = loading,
             modifier = Modifier.vibrantChrome(chrome && vibrant),
-            animationSpec = tween(durationMillis = 200),
+            animationSpec = tween(durationMillis = BDT.speedMs(200)),
             label = "pillSegmentLoading",
         ) { isLoading ->
             if (isLoading) {
@@ -1572,7 +1571,7 @@ private fun PillSegment(
                     // fades at its own size rather than the incoming one's.
                     Crossfade(
                         targetState = icon to iconSize,
-                        animationSpec = tween(durationMillis = 200),
+                        animationSpec = tween(durationMillis = BDT.speedMs(200)),
                         label = "pillSegmentIcon",
                     ) { (currentIcon, currentSize) ->
                         Icon(

@@ -49,6 +49,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import com.music.bitchord.ui.design.BDT
 
 /**
  * What Home needs to offer the Replay year story: which year, the artwork its
@@ -113,7 +114,7 @@ fun ReplayYearButton(badge: ReplayYearBadge, height: Dp, modifier: Modifier = Mo
 
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 0.96f else 1f, tween(120), label = "replay-year-press")
+    val press by animateFloatAsState(if (pressed) 0.96f else 1f, tween(BDT.speedMs(120)), label = "replay-year-press")
     val haptics = LocalHapticFeedback.current
     val fontSize = with(LocalDensity.current) { (height * 0.5f).toSp() }
     val style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.W900, color = Color.White, lineHeight = fontSize)

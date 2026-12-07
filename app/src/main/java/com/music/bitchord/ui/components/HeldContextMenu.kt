@@ -57,6 +57,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.design.BDT
 
 /**
  * The menu a *held* item lifts into, in the shape Apple Music uses: the item
@@ -124,7 +125,7 @@ fun <T : Any> HeldContextMenu(
             progress.animateTo(
                 1f,
                 if (reduceMotion) {
-                    tween(durationMillis = 140, easing = LinearEasing)
+                    tween(durationMillis = BDT.speedMs(140), easing = LinearEasing)
                 } else {
                     // Under-damped on purpose: the small overshoot is the "pop"
                     // of the item coming off the page.

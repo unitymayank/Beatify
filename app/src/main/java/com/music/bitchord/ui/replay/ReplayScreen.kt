@@ -66,6 +66,7 @@ import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.rememberArtworkColors
 import com.music.bitchord.ui.theme.AccentRed
+import com.music.bitchord.ui.design.BDT
 
 /** Whether the Replay page is being shown in dark mode (vs light). */
 @Composable
@@ -314,7 +315,7 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
             val active = period == selected
             val background by animateColorAsState(
                 if (active) textColor.copy(alpha = 0.92f) else Color.Transparent,
-                tween(160),
+                tween(BDT.speedMs(160)),
                 label = "periodChip",
             )
             Text(

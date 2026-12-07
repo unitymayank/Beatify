@@ -96,6 +96,7 @@ import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.data.listentogether.ServerUrlError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.music.bitchord.ui.design.BDT
 
 internal fun ServerUrlError.toMessageRes(): Int = when (this) {
     ServerUrlError.Whitespace -> R.string.listen_together_err_whitespace
@@ -813,7 +814,7 @@ private fun CodeCell(
                 initialValue = 1f,
                 targetValue = 0f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 600, easing = LinearEasing),
+                    animation = tween(durationMillis = BDT.speedMs(600), easing = LinearEasing),
                     repeatMode = RepeatMode.Reverse,
                 ),
                 label = "party code caret alpha",

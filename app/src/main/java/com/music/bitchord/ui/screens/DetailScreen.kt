@@ -188,6 +188,7 @@ import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import kotlin.math.roundToInt
 import java.util.Locale
+import com.music.bitchord.ui.design.BDT
 
 private const val MAX_ARTIST_SONGS = 20
 private const val SONGS_PER_COLUMN = 4
@@ -538,7 +539,7 @@ fun DetailScreen(
     AnimatedContent(
         targetState = activeShelf,
         transitionSpec = {
-            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
+            fadeIn(animationSpec = tween(BDT.speedMs(220))) togetherWith fadeOut(animationSpec = tween(BDT.speedMs(180)))
         },
         label = "artist_shelf_transition",
         modifier = modifier.fillMaxSize(),

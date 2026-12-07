@@ -82,6 +82,7 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.design.BDT
 
 /**
  * The colours of an iOS-style menu panel: a charcoal or frost slab with its
@@ -477,7 +478,7 @@ fun <T : Any> IosMenuPopover(
             progress.animateTo(
                 1f,
                 if (reduceMotion) {
-                    tween(durationMillis = 120, easing = LinearEasing)
+                    tween(durationMillis = BDT.speedMs(120), easing = LinearEasing)
                 } else {
                     // Critically damped: it settles without overshooting.
                     spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f)

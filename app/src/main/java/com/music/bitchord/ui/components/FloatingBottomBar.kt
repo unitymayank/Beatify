@@ -62,6 +62,7 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.design.BDT
 
 data class BottomTab(
     val label: String,
@@ -388,7 +389,7 @@ private fun BottomBarItem(
         } else {
             unselectedTint ?: MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(200),
+        animationSpec = tween(BDT.speedMs(200)),
         label = "tabTint",
     )
 

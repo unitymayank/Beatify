@@ -62,6 +62,7 @@ import com.music.bitchord.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.design.BDT
 
 private val DrawerShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 private val ControlShape = RoundedCornerShape(16.dp)
@@ -110,8 +111,8 @@ internal fun LyricsOffsetSheet(
     ) {
         AnimatedVisibility(
             visible = shown,
-            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = slideOutVertically(tween(180)) { it },
+            enter = slideInVertically(tween(BDT.speedMs(260), easing = FastOutSlowInEasing)) { it },
+            exit = slideOutVertically(tween(BDT.speedMs(180))) { it },
         ) {
             Column(
                 modifier = Modifier

@@ -63,6 +63,7 @@ import coil3.request.ImageRequest
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.theme.HideSystemBars
 import kotlinx.coroutines.delay
+import com.music.bitchord.ui.design.BDT
 
 /** How long the controls stay over a playing video untouched. */
 private const val VIDEO_CONTROLS_IDLE_MS = 3_500L
@@ -86,6 +87,7 @@ internal fun FullscreenVideoPlayer(
     onOpenQuality: () -> Unit,
     scrubber: @Composable () -> Unit,
     transport: @Composable () -> Unit,
+    lyricLine: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     HideSystemBars(true)
@@ -117,10 +119,24 @@ internal fun FullscreenVideoPlayer(
             modifier = Modifier.fillMaxSize(),
         )
 
+        // The lyric stays up while the controls stand down: one bold line,
+        // low on the left, changing with the song.
+        if (lyricLine != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(start = 24.dp, end = 96.dp, bottom = 108.dp),
+            ) {
+                lyricLine()
+            }
+        }
+
         AnimatedVisibility(
             visible = controlsShown,
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(300)),
+            enter = fadeIn(tween(BDT.speedMs(200))),
+            exit = fadeOut(tween(BDT.speedMs(300))),
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(
@@ -269,7 +285,7 @@ private fun VideoQualityBox(onClick: () -> Unit) {
     ) {
         AnimatedContent(
             targetState = label,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
+            transitionSpec = { fadeIn(tween(BDT.speedMs(220))) togetherWith fadeOut(tween(BDT.speedMs(220))) },
             label = "videoQualityLabel",
         ) { text ->
             Text(

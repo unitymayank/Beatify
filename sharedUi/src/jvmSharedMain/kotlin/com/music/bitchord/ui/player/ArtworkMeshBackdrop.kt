@@ -60,6 +60,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import com.music.bitchord.ui.design.BDT
 
 /**
  * The artwork's own colours, upside down and reduced to a mesh, for the player
@@ -281,7 +282,7 @@ private fun FullBlurTrackFade(image: ImageBitmap?, history: BlurLayers, draw: Bo
     if (fade.targetState !in visible) visible.add(fade.targetState)
     val layers = visible.mapNotNull { bitmap ->
         key(bitmap) {
-            val alpha = fade.animateFloat(transitionSpec = { if (immediate) snap() else tween(320, easing = FastOutSlowInEasing) }) {
+            val alpha = fade.animateFloat(transitionSpec = { if (immediate) snap() else tween(BDT.speedMs(320), easing = FastOutSlowInEasing) }) {
                 if (it == bitmap) 1f else 0f
             }
             bitmap?.let {

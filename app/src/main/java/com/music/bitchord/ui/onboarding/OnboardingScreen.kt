@@ -80,6 +80,7 @@ import com.music.bitchord.ui.player.MESH_CYCLE_MILLIS
 import com.music.bitchord.ui.player.MeshPalette
 import com.music.bitchord.ui.player.WelcomeMeshPalettes
 import com.music.bitchord.ui.player.cyclingMeshPalette
+import com.music.bitchord.ui.design.BDT
 
 /**
  * The two welcome pages: a name for Listen Together, then the YouTube sign-in.
@@ -153,9 +154,9 @@ fun OnboardingScreen(
             transitionSpec = {
                 val forward = targetState > initialState
                 val slide = tween<IntOffset>(420)
-                (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(320, 100)))
+                (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(BDT.speedMs(320), 100)))
                     .togetherWith(
-                        slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(200)),
+                        slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(BDT.speedMs(200))),
                     )
             },
             label = "onboardingPage",
@@ -375,7 +376,7 @@ private fun PillButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(stiffness = 900f), label = "pillScale")
-    val alpha by animateFloatAsState(if (enabled) 1f else 0.4f, tween(180), label = "pillAlpha")
+    val alpha by animateFloatAsState(if (enabled) 1f else 0.4f, tween(BDT.speedMs(180)), label = "pillAlpha")
     Row(
         Modifier
             .fillMaxWidth()

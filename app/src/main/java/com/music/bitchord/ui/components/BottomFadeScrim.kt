@@ -19,6 +19,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.ui.design.BDT
 
 /**
  * The strip the tab bar alone needs, above the gesture inset. Generous on
@@ -82,7 +83,7 @@ fun BottomFadeScrim(
         targetValue = inset + if (withMiniPlayer) FADE_HEIGHT_WITH_MINI_PLAYER else FADE_HEIGHT,
         // Matches the beat the mini player takes to appear, so the floor grows
         // with it instead of snapping ahead of it.
-        animationSpec = tween(220),
+        animationSpec = tween(BDT.speedMs(220)),
         label = "bottomScrimHeight",
     )
 

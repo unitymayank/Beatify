@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import com.music.bitchord.ui.design.BDT
 
 /**
  * What the volume keys tell [DacVolumeHud]. Kept apart from [DacVolume] so a
@@ -210,7 +211,7 @@ fun DacVolumeHud(hazeState: HazeState) {
         stretchFromTop = direction < 0
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         scope.launch {
-            stretch.animateTo(1.07f, tween(durationMillis = 90))
+            stretch.animateTo(1.07f, tween(durationMillis = BDT.speedMs(90)))
             stretch.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 380f))
         }
     }

@@ -153,6 +153,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.music.bitchord.ui.components.PillSegmentedControl
+import com.music.bitchord.data.settings.PlaybackVersion
+import com.music.bitchord.ui.player.WakeSlider
 import com.music.bitchord.ui.components.isGlassSupported
 import com.music.bitchord.ui.components.languageDisplayNameRes
 import com.music.bitchord.ui.components.MessageState
@@ -288,6 +290,9 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    val lyricsFont by AppSettings.lyricsFont.collectAsStateWithLifecycle()
+    val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
+    val playbackVersion by AppSettings.playbackVersion.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
@@ -906,6 +911,16 @@ fun SettingsScreen(
             header = stringResource(R.string.playback),
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
         ) {
+            val playbackVersionTitle = stringResource(R.string.playback_version)
+            row(playbackVersionTitle, "video", "audio", "music video", "convert", "song", "version") {
+                SettingsRow(
+                    icon = SfIcons.Video,
+                    title = playbackVersionTitle,
+                    subtitle = playbackVersion.subtitle(),
+                    value = playbackVersion.localizedLabel(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.PLAYBACK_VERSION) },
+                )
+            }
             val outputPrecisionTitle = stringResource(R.string.output_precision)
             row(outputPrecisionTitle, "pcm", "bit depth", "sample rate", "dac") {
                 SettingsRow(
@@ -1257,21 +1272,6 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
-            val preferMusicOnlyTitle = stringResource(R.string.prefer_music_only)
-            row(preferMusicOnlyTitle, "video", "audio", "music video", "convert", "song") {
-                SettingsRow(
-                    icon = SfIcons.Video,
-                    title = preferMusicOnlyTitle,
-                    subtitle = stringResource(R.string.prefer_music_only_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = preferMusicOnly,
-                            onCheckedChange = AppSettings::setPreferMusicOnly,
-                        )
-                    },
-                    onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
-                )
-            }
             val hideRecentsTitle = stringResource(R.string.hide_recents)
             row(hideRecentsTitle, "recents", "recent", "history", "feed", "home") {
                 SettingsRow(
@@ -1416,6 +1416,25 @@ fun SettingsScreen(
                     value = appFont.localizedLabel(),
                     onClick = { onOpenChoice(SettingsChoiceKind.FONT) },
                 )
+            }
+            val animationScaleTitle = stringResource(R.string.animation_scale)
+            row(animationScaleTitle, "motion", "speed", "animation", "scale", "faster") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(SfIcons.Tune, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onBackground)
+                        Spacer(Modifier.width(12.dp))
+                        Text(animationScaleTitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                        Text("${animationScale.roundToInt()}x", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    WakeSlider(
+                        value = (animationScale - 1f) / 4f,
+                        onValueChange = { AppSettings.setAnimationScale(1f + it * 4f) },
+                        restHeight = 16.dp,
+                        activeColor = MaterialTheme.colorScheme.onBackground,
+                        inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                    )
+                }
             }
             val reduceAnimationTitle = stringResource(R.string.reduce_animation)
             row(reduceAnimationTitle, "motion") {
@@ -1714,6 +1733,16 @@ fun SettingsScreen(
                             .ifEmpty { stringResource(R.string.no_lyrics_sources_enabled) },
                         trailing = { Chevron() },
                         onClick = onLyricsSources,
+                    )
+                }
+                val lyricsFontTitle = stringResource(R.string.lyrics_font)
+                row(lyricsFontTitle, "lyrics", "font", "typeface") {
+                    SettingsRow(
+                        icon = SfIcons.Font,
+                        title = lyricsFontTitle,
+                        subtitle = stringResource(R.string.lyrics_font_subtitle),
+                        value = lyricsFont?.localizedLabel() ?: stringResource(R.string.lyrics_font_app),
+                        onClick = { onOpenChoice(SettingsChoiceKind.LYRICS_FONT) },
                     )
                 }
                 val translationLanguageTitle = stringResource(R.string.translation_language)
@@ -2548,6 +2577,14 @@ private fun AppFont.localizedLabel(): String = stringResource(
     when (this) {
         AppFont.DEFAULT -> R.string.font_default
         AppFont.LEGACY -> R.string.font_legacy
+        AppFont.INSTRUMENT -> R.string.font_instrument
+        AppFont.GROTESK -> R.string.font_grotesk
+        AppFont.MONO -> R.string.font_mono
+        AppFont.DOTO -> R.string.font_doto
+        AppFont.POPPINS -> R.string.font_poppins
+        AppFont.SERIF -> R.string.font_serif
+        AppFont.CONDENSED -> R.string.font_condensed
+        AppFont.DISPLAY -> R.string.font_display
     },
 )
 
@@ -2557,6 +2594,32 @@ private fun AppFont.description(): String = stringResource(
     when (this) {
         AppFont.DEFAULT -> R.string.font_default_subtitle
         AppFont.LEGACY -> R.string.font_legacy_subtitle
+        AppFont.INSTRUMENT -> R.string.font_instrument_subtitle
+        AppFont.GROTESK -> R.string.font_grotesk_subtitle
+        AppFont.MONO -> R.string.font_mono_subtitle
+        AppFont.DOTO -> R.string.font_doto_subtitle
+        AppFont.POPPINS -> R.string.font_poppins_subtitle
+        AppFont.SERIF -> R.string.font_serif_subtitle
+        AppFont.CONDENSED -> R.string.font_condensed_subtitle
+        AppFont.DISPLAY -> R.string.font_display_subtitle
+    },
+)
+
+@Composable
+private fun PlaybackVersion.localizedLabel(): String = stringResource(
+    when (this) {
+        PlaybackVersion.MUSIC_ONLY -> R.string.playback_version_music
+        PlaybackVersion.VIDEO_ONLY -> R.string.playback_version_video
+        PlaybackVersion.MUSIC_AND_VIDEO -> R.string.playback_version_both
+    },
+)
+
+@Composable
+private fun PlaybackVersion.subtitle(): String = stringResource(
+    when (this) {
+        PlaybackVersion.MUSIC_ONLY -> R.string.playback_version_music_subtitle
+        PlaybackVersion.VIDEO_ONLY -> R.string.playback_version_video_subtitle
+        PlaybackVersion.MUSIC_AND_VIDEO -> R.string.playback_version_both_subtitle
     },
 )
 
@@ -3376,6 +3439,8 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
+    LYRICS_FONT(R.string.lyrics_font),
+    PLAYBACK_VERSION(R.string.playback_version),
 }
 
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
@@ -3505,6 +3570,32 @@ fun SettingsChoicePage(
                     footer = stringResource(R.string.font_footer),
                 ) { font ->
                     AppSettings.setAppFont(font)
+                    onChosen()
+                }
+            }
+            SettingsChoiceKind.LYRICS_FONT -> {
+                val selected by AppSettings.lyricsFont.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = listOf(null) + AppFont.entries,
+                    selected = selected,
+                    label = { it?.localizedLabel() ?: stringResource(R.string.lyrics_font_app) },
+                    detail = { it?.description() ?: stringResource(R.string.lyrics_font_app_subtitle) },
+                    footer = stringResource(R.string.lyrics_font_footer),
+                ) { font ->
+                    AppSettings.setLyricsFont(font)
+                    onChosen()
+                }
+            }
+            SettingsChoiceKind.PLAYBACK_VERSION -> {
+                val selected by AppSettings.playbackVersion.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = PlaybackVersion.entries,
+                    selected = selected,
+                    label = { it.localizedLabel() },
+                    detail = { it.subtitle() },
+                    footer = stringResource(R.string.playback_version_footer),
+                ) { version ->
+                    AppSettings.setPlaybackVersion(version)
                     onChosen()
                 }
             }

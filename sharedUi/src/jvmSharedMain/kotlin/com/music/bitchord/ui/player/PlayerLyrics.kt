@@ -152,6 +152,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.music.bitchord.ui.design.BDT
 
 
 /** Returns true if any character in [text] belongs to a BMP RTL script. */
@@ -1688,7 +1689,7 @@ private fun LyricsSkeleton(modifier: Modifier = Modifier) {
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            tween(SKELETON_PERIOD_MS, easing = LinearEasing),
+            tween(BDT.speedMs(SKELETON_PERIOD_MS), easing = LinearEasing),
         ),
         label = "sweep",
     )
@@ -2041,7 +2042,7 @@ internal fun LyricsPanel(
                             ?.let {
                                 listState.animateScrollBy(
                                     value = (it.offset - focusOffset(it.size)).toFloat(),
-                                    animationSpec = tween(LYRIC_SETTLE_MS, easing = LYRIC_EASING),
+                                    animationSpec = tween(BDT.speedMs(LYRIC_SETTLE_MS), easing = LYRIC_EASING),
                                 )
                             }
                     }
@@ -2150,7 +2151,7 @@ internal fun LyricsPanel(
                     !isSynced || reduceDynamicBlur || !lyricsBlur || browsing || isActive -> 0.dp
                     else -> LINE_FALLOFF_BLUR[step.coerceAtMost(LINE_FALLOFF_BLUR.lastIndex)]
                 },
-                animationSpec = tween(LYRIC_SETTLE_MS, easing = LYRIC_EASING),
+                animationSpec = tween(BDT.speedMs(LYRIC_SETTLE_MS), easing = LYRIC_EASING),
                 label = "lyricBlur",
             )
             val lineAlpha by animateFloatAsState(
@@ -2162,7 +2163,7 @@ internal fun LyricsPanel(
                     browsing -> BROWSING_ALPHA
                     else -> falloff[step]
                 },
-                animationSpec = tween(LYRIC_SETTLE_MS, easing = LYRIC_EASING),
+                animationSpec = tween(BDT.speedMs(LYRIC_SETTLE_MS), easing = LYRIC_EASING),
                 label = "lyricAlpha",
             )
             if (line.isGap) {
@@ -2252,7 +2253,7 @@ internal fun LyricsPanel(
                 }
             } else {
                 val alignEnd = duet && line.alignment == LyricAlignment.End
-                val style = if (isSynced) {
+                val style = (if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
                         fontSize = 34.sp,
                         lineHeight = 41.sp,
@@ -2266,7 +2267,7 @@ internal fun LyricsPanel(
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
                     )
-                }
+                }).withLyricsFont()
                 // The stack sits fractionally back and the playing line comes
                 // forward to meet you, rather than the playing line swelling
                 // past the others — a smaller move, and one that doesn't push
@@ -2303,7 +2304,7 @@ internal fun LyricsPanel(
                 // light going down as the next one's comes up.
                 val glow by animateFloatAsState(
                     targetValue = if (isActive && glowing) GLOW_ALPHA else 0f,
-                    animationSpec = tween(durationMillis = 420),
+                    animationSpec = tween(durationMillis = BDT.speedMs(420)),
                     label = "lyricGlow",
                 )
                 // No width held back for the swell any more: nothing draws past
@@ -2438,7 +2439,7 @@ internal fun LyricsPanel(
                         targetValue = if (wanted) 1f else 0f,
                         animationSpec = when {
                             reduceAnimation -> tween(0)
-                            wanted -> tween(BACKING_OPEN_MS, easing = LYRIC_EASING)
+                            wanted -> tween(BDT.speedMs(BACKING_OPEN_MS), easing = LYRIC_EASING)
                             else -> tween(
                                 BACKING_CLOSE_MS,
                                 delayMillis = if (index < focusLine) run.durationMs else 0,
@@ -2802,6 +2803,18 @@ private fun LyricLine.withoutBracketPunctuation(): LyricLine = copy(
 
 private fun String.stripParens(): String = replace("(", "").replace(")", "").trim()
 
+/**
+ * Lyrics' own face, from the app's settings; null follows the app's type.
+ * Set from the app process — same pattern as [DotStyle].
+ */
+object LyricsFontStyle {
+    var family by mutableStateOf<FontFamily?>(null)
+}
+
+/** [base] in the lyrics face when one is picked. */
+private fun TextStyle.withLyricsFont(): TextStyle =
+    LyricsFontStyle.family?.let { copy(fontFamily = it) } ?: this
+
 /** The strip's fixed line box — about what Latin type at 16sp makes of itself. */
 private val STRIP_LINE_HEIGHT = 20.sp
 
@@ -2837,7 +2850,7 @@ private fun CurrentLyricLine(
             alignment = LineHeightStyle.Alignment.Center,
             trim = LineHeightStyle.Trim.None,
         ),
-    )
+       ).withLyricsFont()
     if (!isSynced) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -2914,7 +2927,7 @@ private fun CurrentLyricLine(
         renderEffectBlurSupported
     val glow by animateFloatAsState(
         targetValue = if (glowing) GLOW_ALPHA else 0f,
-        animationSpec = tween(durationMillis = 420),
+        animationSpec = tween(durationMillis = BDT.speedMs(420)),
         label = "stripLyricGlow",
     )
     val stripRtl = isRtl(text)
@@ -2939,7 +2952,7 @@ private fun CurrentLyricLine(
         AnimatedContent(
             targetState = Triple(index, current, text),
             transitionSpec = {
-                val duration = if (reduceAnimation) 0 else 340
+                val duration = if (reduceAnimation) 0 else BDT.speedMs(340)
                 if (reduceAnimation) {
                     (fadeIn(snap()) togetherWith fadeOut(snap())).using(
                         SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() })
@@ -3327,4 +3340,58 @@ internal fun rememberLyricsTranslation(
         toggleTranslation = toggleTranslation,
         toggleRomanization = toggleRomanization,
     )
+}
+
+/**
+ * The full-screen video's lyric: one bold uppercase line at a time, low on
+ * the left, swapping with the same slide the now-playing strip uses. Nothing
+ * shows between lines or without a synced sheet — the video carries the
+ * silence.
+ */
+@Composable
+internal fun FullscreenLyricLine(
+    lines: List<LyricLine>,
+    trackKey: Any,
+    playhead: LyricPlayhead,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
+    if (!isSynced) return
+    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
+    val index by remember(lines) { derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } } }
+    val line = lines.getOrNull(index)?.takeUnless { it.isGap }?.text?.takeUnless { it.isBlank() }
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    AnimatedContent(
+        targetState = line,
+        transitionSpec = {
+            val duration = if (reduceAnimation) 0 else BDT.speedMs(340)
+            if (reduceAnimation) {
+                fadeIn(snap()) togetherWith fadeOut(snap())
+            } else {
+                slideInVertically(tween(duration, easing = FastOutSlowInEasing)) { (it * 0.35f).toInt() } togetherWith
+                    slideOutVertically(tween(duration, easing = FastOutSlowInEasing)) { -(it * 0.35f).toInt() } +
+                    fadeOut(tween(duration, easing = FastOutSlowInEasing))
+            }
+        },
+        label = "fullscreenLyric",
+        contentAlignment = Alignment.CenterStart,
+        modifier = modifier,
+    ) { text ->
+        if (text != null) {
+            Text(
+                text = text.uppercase(),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    shadow = androidx.compose.ui.graphics.Shadow(
+                        color = Color.Black.copy(alpha = 0.6f),
+                        blurRadius = 12f,
+                    ),
+                ).withLyricsFont(),
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }

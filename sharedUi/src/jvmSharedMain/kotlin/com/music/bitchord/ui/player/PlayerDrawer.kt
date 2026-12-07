@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.ui.utils.containSheetGestures
 import dev.chrisbanes.haze.HazeState
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.design.BDT
 
 internal val DRAWER_SHAPE = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 
@@ -193,8 +194,8 @@ fun PlayerDrawer(
     ) {
         AnimatedVisibility(
             visible = shown,
-            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = slideOutVertically(tween(180)) { it },
+            enter = slideInVertically(tween(BDT.speedMs(260), easing = FastOutSlowInEasing)) { it },
+            exit = slideOutVertically(tween(BDT.speedMs(180))) { it },
         ) {
         Column(
             modifier = Modifier

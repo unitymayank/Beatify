@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
+import com.music.bitchord.ui.design.BDT
 
 /**
  * Apple Music's scrubber: a hairline capsule with no thumb knob, which
@@ -128,7 +129,7 @@ fun ThinSlider(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.LinearEasing),
+            androidx.compose.animation.core.tween(BDT.speedMs(1300), easing = androidx.compose.animation.core.LinearEasing),
         ),
         label = "heartRipple",
     )
@@ -500,7 +501,7 @@ private fun MixSheen(height: Dp, color: Color) {
         initialValue = -SHEEN_BAND_FRACTION,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1000, easing = LinearEasing),
+            animation = tween(durationMillis = BDT.speedMs(1000), easing = LinearEasing),
             // Reverses rather than restarting: a restart teleports the band
             // back to the far edge every second, which is a hitch the eye
             // catches each time. Ping-pong has no edge to fall off.

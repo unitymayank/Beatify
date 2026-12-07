@@ -53,6 +53,15 @@ object BDT {
     /** True while the dark set is active — for the few places that branch rather than swap a token. */
     var IsDark by mutableStateOf(true); private set
 
+    /**
+     * App-wide animation speed: 1 is the shipped pace, up to 5, higher faster.
+     * Timed sites divide their durations by it — see [speedMs].
+     */
+    var AnimationSpeed by mutableStateOf(1f)
+
+    /** [baseMs] at the current animation speed. */
+    fun speedMs(baseMs: Int): Int = (baseMs / AnimationSpeed).toInt().coerceAtLeast(1)
+
     val R8 = 8.dp; val R12 = 12.dp; val R20 = 20.dp; val R28 = 28.dp
     val Unit = 4.dp
 

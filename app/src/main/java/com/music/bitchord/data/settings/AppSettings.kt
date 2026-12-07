@@ -142,7 +142,50 @@ enum class ThemeMode(val label: String) {
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
  * app shipped with before that, every weight its own and spaced tight.
  */
-enum class AppFont { DEFAULT, LEGACY }
+enum class AppFont {
+    DEFAULT,
+    LEGACY,
+
+    /** Instrument Sans — a neutral sans, a touch softer than SF. */
+    INSTRUMENT,
+
+    /** Space Grotesk — geometric, techy. */
+    GROTESK,
+
+    /** Space Mono — a fixed-width cut. */
+    MONO,
+
+    /** Doto — dotted, playful. */
+    DOTO,
+
+    /** Poppins — round and friendly. */
+    POPPINS,
+
+    /** PT Serif — a true serif. */
+    SERIF,
+
+    /** Oswald — tall and condensed. */
+    CONDENSED,
+
+    /** Bebas Neue — all-caps display. */
+    DISPLAY,
+}
+
+/**
+ * Which cut of a track plays when both a song and a music video exist for it.
+ * [MusicOnlyPlayback] consumes [AppSettings.preferMusicOnly]; the select keeps
+ * that boolean in step so playback logic reads one place.
+ */
+enum class PlaybackVersion {
+    /** Always the song's audio; videos play as their audio version. */
+    MUSIC_ONLY,
+
+    /** The video whenever one exists: its picture and its own audio. */
+    VIDEO_ONLY,
+
+    /** Songs as songs, videos as videos with picture — the shipping default. */
+    MUSIC_AND_VIDEO,
+}
 
 /**
  * Which of the equaliser's two tabs is driving the sound.
@@ -454,6 +497,15 @@ object AppSettings {
     val squareDots = MutableStateFlow(false)
     val grain = MutableStateFlow(false)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
+
+    /** Lyrics' own font; null follows [appFont]. */
+    val lyricsFont = MutableStateFlow<AppFont?>(null)
+
+    /** App-wide animation speed: 1x (as shipped) to 5x, higher is faster. */
+    val animationScale = MutableStateFlow(1.0f)
+
+    /** Song cut or video cut — see [PlaybackVersion]. */
+    val playbackVersion = MutableStateFlow(PlaybackVersion.MUSIC_AND_VIDEO)
 
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
@@ -1131,6 +1183,12 @@ object AppSettings {
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
+        lyricsFont.value = prefs.getString(KEY_LYRICS_FONT, null)
+            ?.let { name -> runCatching { AppFont.valueOf(name) }.getOrNull() }
+        animationScale.value = prefs.getFloat(KEY_ANIMATION_SCALE, 1.0f).coerceIn(1.0f, 5.0f)
+        playbackVersion.value = prefs.getString(KEY_PLAYBACK_VERSION, null)
+            ?.let { name -> runCatching { PlaybackVersion.valueOf(name) }.getOrNull() }
+            ?: if (prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, false)) PlaybackVersion.MUSIC_ONLY else PlaybackVersion.MUSIC_AND_VIDEO
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
@@ -1613,6 +1671,24 @@ object AppSettings {
     fun setAppFont(value: AppFont) {
         appFont.value = value
         prefs.edit().putString(KEY_APP_FONT, value.name).apply()
+    }
+
+    fun setLyricsFont(value: AppFont?) {
+        lyricsFont.value = value
+        prefs.edit().putString(KEY_LYRICS_FONT, value?.name).apply()
+    }
+
+    fun setAnimationScale(value: Float) {
+        val clamped = value.coerceIn(1.0f, 5.0f)
+        animationScale.value = clamped
+        prefs.edit().putFloat(KEY_ANIMATION_SCALE, clamped).apply()
+    }
+
+    /** The select is the one writer; [preferMusicOnly] stays the read path. */
+    fun setPlaybackVersion(value: PlaybackVersion) {
+        playbackVersion.value = value
+        prefs.edit().putString(KEY_PLAYBACK_VERSION, value.name).apply()
+        setPreferMusicOnly(value == PlaybackVersion.MUSIC_ONLY)
     }
 
     fun setReduceAnimation(value: Boolean) {
@@ -2506,6 +2582,9 @@ object AppSettings {
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_FONT = "app_font"
+    private const val KEY_LYRICS_FONT = "lyrics_font"
+    private const val KEY_ANIMATION_SCALE = "animation_scale"
+    private const val KEY_PLAYBACK_VERSION = "playback_version"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
     private const val KEY_REPEAT_MODE = "repeat_mode"

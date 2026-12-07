@@ -35,6 +35,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.music.bitchord.ui.design.BDT
 
 /**
  * The looping clip some releases publish alongside their cover, for [song], or
@@ -362,7 +363,7 @@ internal fun rememberPlayerVolume(): PlayerVolume {
     // drag writes the level, which calls straight back through here.
     LaunchedEffect(systemVolume) {
         if (!volume.dragging) {
-            volume.level.animateTo(systemVolume, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+            volume.level.animateTo(systemVolume, tween(durationMillis = BDT.speedMs(220), easing = FastOutSlowInEasing))
         }
     }
 

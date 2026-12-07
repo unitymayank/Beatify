@@ -128,6 +128,32 @@ val SFProDisplayLegacy = FontFamily(
     Font(R.font.sf_pro_display_heavy, FontWeight.W800),
 )
 
+/** The pickable faces, one family each; [AppFont] names them. */
+val InstrumentSans = FontFamily(Font(R.font.instrument_sans, FontWeight.W400), Font(R.font.instrument_sans, FontWeight.W700))
+val SpaceGrotesk = FontFamily(Font(R.font.space_grotesk, FontWeight.W400), Font(R.font.space_grotesk, FontWeight.W700))
+val SpaceMono = FontFamily(Font(R.font.space_mono_regular, FontWeight.W400))
+val Doto = FontFamily(Font(R.font.doto, FontWeight.W400))
+val Poppins = FontFamily(Font(R.font.poppins_regular, FontWeight.W400), Font(R.font.poppins_bold, FontWeight.W700))
+val PtSerif = FontFamily(Font(R.font.pt_serif_regular, FontWeight.W400), Font(R.font.pt_serif_bold, FontWeight.W700))
+val Oswald = FontFamily(Font(R.font.oswald, FontWeight.W400), Font(R.font.oswald, FontWeight.W700))
+val BebasNeue = FontFamily(Font(R.font.bebas_neue, FontWeight.W400))
+
+/**
+ * The family a picked [AppFont] draws with; null for the two cuts with their
+ * own typography ([AppFont.DEFAULT]'s mix and [AppFont.LEGACY]).
+ */
+fun appFontFamily(font: AppFont): FontFamily? = when (font) {
+    AppFont.DEFAULT, AppFont.LEGACY -> null
+    AppFont.INSTRUMENT -> InstrumentSans
+    AppFont.GROTESK -> SpaceGrotesk
+    AppFont.MONO -> SpaceMono
+    AppFont.DOTO -> Doto
+    AppFont.POPPINS -> Poppins
+    AppFont.SERIF -> PtSerif
+    AppFont.CONDENSED -> Oswald
+    AppFont.DISPLAY -> BebasNeue
+}
+
 // Heavy, tight typography — the original scale [AppFont.LEGACY] restores.
 private val LegacyTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.8).sp),
@@ -182,7 +208,8 @@ fun BitChordTheme(
         typography = when {
             skin == AppSkin.PIXEL_EXPERIENCE -> Typography()
             font == AppFont.LEGACY -> LegacyTypography
-            else -> nothingTypography(BitChordTypography)
+            font == AppFont.DEFAULT -> nothingTypography(BitChordTypography)
+            else -> BitChordTypography.withFamily(appFontFamily(font)!!)
         },
         content = content,
     )

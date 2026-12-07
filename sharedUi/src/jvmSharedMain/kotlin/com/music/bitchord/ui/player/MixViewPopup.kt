@@ -101,6 +101,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.music.bitchord.ui.design.BDT
 
 private val PopupShape = RoundedCornerShape(24.dp)
 private val ScrimColor = Color.Black.copy(alpha = 0.6f)
@@ -164,7 +165,7 @@ internal fun MixViewPopup(
     val progress = PlayerSettings.smartMixProgress.collectAsStateWithLifecycle()
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(visible) { shown = visible }
-    val scrimAlpha by animateFloatAsState(if (shown) 1f else 0f, tween(200), label = "mixViewScrim")
+    val scrimAlpha by animateFloatAsState(if (shown) 1f else 0f, tween(BDT.speedMs(200)), label = "mixViewScrim")
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
 
     Box(
@@ -188,8 +189,8 @@ internal fun MixViewPopup(
     ) {
         AnimatedVisibility(
             visible = shown,
-            enter = fadeIn(tween(180)) + scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.92f),
-            exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.95f),
+            enter = fadeIn(tween(BDT.speedMs(180))) + scaleIn(tween(BDT.speedMs(220), easing = FastOutSlowInEasing), initialScale = 0.92f),
+            exit = fadeOut(tween(BDT.speedMs(150))) + scaleOut(tween(BDT.speedMs(150)), targetScale = 0.95f),
         ) {
             Column(
                 modifier = Modifier

@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.design.BDT
 
 /**
  * A music video's picture, the way the web player's videoDeck plays one: a
@@ -590,7 +591,7 @@ internal fun AndroidMusicVideo(
 
     val alpha by animateFloatAsState(
         targetValue = if (rendered) 1f else 0f,
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = tween(durationMillis = BDT.speedMs(320)),
         label = "musicVideoAlpha",
     )
 

@@ -381,6 +381,7 @@ import com.music.bitchord.ui.replay.ReplayStories
 import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.replay.rememberReplayState
 import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.appFontFamily
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.keyColors
@@ -465,6 +466,12 @@ class MainActivity : AppCompatActivity() {
             // The design tokens follow the resolved theme; the dark set is the
             // shipped spec, so dark mode cannot drift.
             androidx.compose.runtime.SideEffect { com.music.bitchord.ui.design.BDT.applyTheme(darkTheme) }
+            val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
+            val lyricsFont by AppSettings.lyricsFont.collectAsStateWithLifecycle()
+            androidx.compose.runtime.SideEffect {
+                com.music.bitchord.ui.design.BDT.AnimationSpeed = animationScale
+                com.music.bitchord.ui.player.LyricsFontStyle.family = lyricsFont?.let(::appFontFamily)
+            }
             BitChordTheme(darkTheme = darkTheme, font = appFont, skin = appSkin, classic = false) {
                 UpdateSuccessGate()
                 // The glass surfaces sample this layer, and a layer records only

@@ -87,6 +87,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
+import com.music.bitchord.ui.design.BDT
 
 /**
  * The Replay year story: the year told as a run of loud, animated cards, each
@@ -324,7 +325,7 @@ fun ReplayYearStories(
  * a cut rather than a page.
  */
 private fun transitionInto(slide: YearSlide, forward: Boolean, reduceMotion: Boolean): ContentTransform {
-    if (reduceMotion) return fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+    if (reduceMotion) return fadeIn(tween(BDT.speedMs(220))) togetherWith fadeOut(tween(BDT.speedMs(180)))
     val enterMs = 420
     val exitMs = 320
     return when (slide.ordinal % 3) {

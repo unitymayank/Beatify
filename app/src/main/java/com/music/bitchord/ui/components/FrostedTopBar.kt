@@ -79,6 +79,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.design.BDT
 
 /**
  * The bar's own height, above whatever inset it is sitting under.
@@ -186,7 +187,7 @@ fun FrostedTopBar(
         (LocalLiquidGlassEnabled.current && isGlassSupported())
     val titleAlpha by animateFloatAsState(
         targetValue = if (scrolled() || trailingTitle != null) 1f else 0f,
-        animationSpec = tween(220),
+        animationSpec = tween(BDT.speedMs(220)),
         label = "topBarTitleAlpha",
     )
     // Every bounded bar uses the same hairline, whether its pane is blurred or
@@ -198,7 +199,7 @@ fun FrostedTopBar(
                 else -> 0.6f
             },
         ),
-        animationSpec = tween(220),
+        animationSpec = tween(BDT.speedMs(220)),
         label = "topBarDivider",
     )
 
@@ -226,8 +227,8 @@ fun FrostedTopBar(
                 AnimatedContent(
                     targetState = trailingTitle,
                     transitionSpec = {
-                        (fadeIn(animationSpec = tween(260)) + slideInHorizontally(animationSpec = tween(260)) { it / 3 }) togetherWith
-                            (fadeOut(animationSpec = tween(200)) + slideOutHorizontally(animationSpec = tween(200)) { -it / 3 })
+                        (fadeIn(animationSpec = tween(BDT.speedMs(260))) + slideInHorizontally(animationSpec = tween(BDT.speedMs(260))) { it / 3 }) togetherWith
+                            (fadeOut(animationSpec = tween(BDT.speedMs(200))) + slideOutHorizontally(animationSpec = tween(BDT.speedMs(200))) { -it / 3 })
                     },
                     label = "topBarTitleAnimation",
                     modifier = Modifier

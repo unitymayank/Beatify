@@ -65,6 +65,7 @@ import com.music.bitchord.download.DownloadSession
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.design.BDT
 
 /**
  * The download indicator in the top bar, beside the account photo.
@@ -92,7 +93,7 @@ fun TopBarDownloadButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     // reads as a stutter rather than as progress.
     val progress by animateFloatAsState(
         targetValue = session.fraction,
-        animationSpec = tween(300),
+        animationSpec = tween(BDT.speedMs(300)),
         label = "downloadRingProgress",
     )
     val failed = session.failed > 0
@@ -101,7 +102,7 @@ fun TopBarDownloadButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             failed -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.primary
         },
-        animationSpec = tween(220),
+        animationSpec = tween(BDT.speedMs(220)),
         label = "downloadRingTint",
     )
 
@@ -112,15 +113,15 @@ fun TopBarDownloadButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         // new width. Siblings move with the expanding slot and make room rather
         // than jumping directly to their final positions.
         enter = expandHorizontally(
-            animationSpec = tween(260),
+            animationSpec = tween(BDT.speedMs(260)),
             expandFrom = Alignment.End,
         ) + fadeIn(
-            animationSpec = tween(durationMillis = 160, delayMillis = 100),
+            animationSpec = tween(durationMillis = BDT.speedMs(160), delayMillis = 100),
         ),
         exit = fadeOut(
-            animationSpec = tween(120),
+            animationSpec = tween(BDT.speedMs(120)),
         ) + shrinkHorizontally(
-            animationSpec = tween(durationMillis = 220, delayMillis = 60),
+            animationSpec = tween(durationMillis = BDT.speedMs(220), delayMillis = 60),
             shrinkTowards = Alignment.End,
         ),
     ) {

@@ -67,6 +67,7 @@ import com.music.bitchord.ui.haptics.rememberHaptics
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.design.BDT
 
 /**
  * The app's own equaliser, in the two shapes people have already been taught to
@@ -145,7 +146,7 @@ fun EqualizerScreen(
         // Initial pass to force it took the page's own scrolling down too.
         val settingsAlpha by animateFloatAsState(
             targetValue = if (enabled) 1f else 0.38f,
-            animationSpec = tween(220),
+            animationSpec = tween(BDT.speedMs(220)),
             label = "equalizerEnabled",
         )
         Column(modifier = Modifier.graphicsLayer { alpha = settingsAlpha }) {
