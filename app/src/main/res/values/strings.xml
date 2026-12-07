@@ -404,6 +404,8 @@
     <string name="animation_scale_subtitle">Speeds up the app\u2019s animations · %1$s</string>
     <string name="lyrics_group">Lyrics</string>
     <string name="lyrics_font_size">Lyrics font size</string>
+    <string name="lyrics_liquid_glass">Liquid glass</string>
+    <string name="lyrics_liquid_glass_subtitle">Lyrics drawn as translucent, lit glass</string>
     <string name="lyrics_font">Lyrics font</string>
     <string name="lyrics_font_subtitle">A face of its own for lyrics, over the app font</string>
     <string name="lyrics_font_footer">Covers only lyrics. Everything else keeps the app font.</string>

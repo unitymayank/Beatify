@@ -470,10 +470,12 @@ class MainActivity : AppCompatActivity() {
             val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
             val lyricsFont by AppSettings.lyricsFont.collectAsStateWithLifecycle()
             val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
+            val lyricsLiquidGlass by AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle()
             androidx.compose.runtime.SideEffect {
                 com.music.bitchord.ui.design.BDT.AnimationSpeed = animationScale
                 com.music.bitchord.ui.player.LyricsFontStyle.family = lyricsFont?.let(::appFontFamily)
                 com.music.bitchord.ui.player.LyricsFontStyle.scale = lyricsFontScale
+                com.music.bitchord.ui.player.LyricsFontStyle.glass = lyricsLiquidGlass
             }
             BitChordTheme(darkTheme = darkTheme, font = appFont, skin = appSkin, classic = false) {
                 UpdateSuccessGate()

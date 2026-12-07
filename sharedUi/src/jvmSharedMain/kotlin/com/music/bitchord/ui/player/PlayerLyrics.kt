@@ -2453,7 +2453,7 @@ internal fun LyricsPanel(
                     )
                 }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Column(modifier = shape) {
+                Column(modifier = shape.liquidGlass()) {
                     PanelVoice(
                         line = line,
                         clock = clock,
@@ -2815,7 +2815,61 @@ object LyricsFontStyle {
 
     /** The lyrics font size setting, 0.8x to 1.6x; 1 is the shipped size. */
     var scale by mutableStateOf(1f)
+
+    /** Liquid glass lyrics: the words are drawn as translucent, lit glass. Off by default. */
+    var glass by mutableStateOf(false)
 }
+
+/**
+ * iOS-style liquid glass on whatever text this wraps. The content is drawn into
+ * its own layer and then lit from above in the same layer, only where it has
+ * ink (SrcAtop): a bright top edge falling to a clear, see-through body, a
+ * faint rim at the bottom and a soft diagonal specular band. The words keep
+ * their own colour and karaoke fill underneath, so they read as glass lit over
+ * the backdrop rather than as flat white. Reads the setting at draw time, so
+ * the toggle needs no recomposition and costs nothing when off.
+ */
+private fun Modifier.liquidGlass(): Modifier = this
+    .graphicsLayer {
+        compositingStrategy = if (LyricsFontStyle.glass) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
+    .drawWithContent {
+        if (!LyricsFontStyle.glass) {
+            drawContent()
+            return@drawWithContent
+        }
+        // Soft drop shadow first: the glass lifts off the backdrop.
+        androidx.compose.ui.graphics.drawscope.drawIntoCanvas { canvas ->
+            val shadow = Paint().apply { alpha = 0.28f }
+            canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), shadow)
+            translate(0f, 2.5f) { this@drawWithContent.drawContent() }
+            canvas.restore()
+        }
+        drawContent()
+        // Body: top-lit gradient over the ink only.
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.78f),
+                0.45f to Color.White.copy(alpha = 0.22f),
+                0.85f to Color.White.copy(alpha = 0.10f),
+                1f to Color.White.copy(alpha = 0.45f),
+            ),
+            blendMode = BlendMode.SrcAtop,
+        )
+        // Specular band, tilted, the glint that slides across glass.
+        drawRect(
+            brush = Brush.linearGradient(
+                0f to Color.Transparent,
+                0.38f to Color.Transparent,
+                0.5f to Color.White.copy(alpha = 0.55f),
+                0.62f to Color.Transparent,
+                1f to Color.Transparent,
+                start = Offset.Zero,
+                end = Offset(size.width, size.height * 2.2f),
+            ),
+            blendMode = BlendMode.SrcAtop,
+        )
+    }
 
 /** [base] in the lyrics face when one is picked. */
 private fun TextStyle.withLyricsFont(): TextStyle {
@@ -2966,7 +3020,8 @@ private fun CurrentLyricLine(
         modifier = modifier
             .then(if (glow > 0.01f) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp)
+            .liquidGlass(),
     ) {
         if (instrumental) {
             Icon(

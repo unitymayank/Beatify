@@ -292,6 +292,7 @@ fun SettingsScreen(
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val lyricsFont by AppSettings.lyricsFont.collectAsStateWithLifecycle()
     val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
+    val lyricsLiquidGlass by AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle()
     val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
     val playbackVersion by AppSettings.playbackVersion.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -1769,6 +1770,21 @@ fun SettingsScreen(
                             inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                         )
                     }
+                }
+                val lyricsGlassTitle = stringResource(R.string.lyrics_liquid_glass)
+                row(lyricsGlassTitle, "lyrics", "liquid", "glass", "ios", "translucent") {
+                    SettingsRow(
+                        icon = SfIcons.Font,
+                        title = lyricsGlassTitle,
+                        subtitle = stringResource(R.string.lyrics_liquid_glass_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = lyricsLiquidGlass,
+                                onCheckedChange = { AppSettings.setLyricsLiquidGlass(it) },
+                            )
+                        },
+                        onClick = { AppSettings.setLyricsLiquidGlass(!lyricsLiquidGlass) },
+                    )
                 }
                 val translationLanguageTitle = stringResource(R.string.translation_language)
                 row(translationLanguageTitle, "lyrics", "translate") {
