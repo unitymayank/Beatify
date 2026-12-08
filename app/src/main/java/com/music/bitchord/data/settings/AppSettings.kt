@@ -1149,7 +1149,7 @@ object AppSettings {
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
         smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, false)
         _autoMixArtwork.value = AutoMixArtworkPreferences(
-            artTransition = prefs.getBoolean(KEY_AUTOMIX_ART_TRANSITION, false),
+            artTransition = prefs.getBoolean(KEY_AUTOMIX_ART_TRANSITION, true),
             miniPlayerTransition = prefs.getBoolean(KEY_AUTOMIX_MINI_ART_TRANSITION, false),
         )
         sleepTimerFadeOut.value = prefs.getBoolean(KEY_SLEEP_TIMER_FADE_OUT, true)

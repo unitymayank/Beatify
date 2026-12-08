@@ -3,6 +3,7 @@ package com.music.bitchord.playback.smart
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
@@ -38,16 +39,26 @@ object AutomixModels {
     class Model(val fileName: String, val bytes: Long, val sha256: String)
 
     /**
-     * The weights come from the latest app release, attached as
-     * `model_<file>` so they list below the APKs. Every release must attach
-     * both files under those names, or Automix cannot download them until one
-     * does (the update checker only picks up `.apk` assets, so they never
-     * confuse it). A copy is only kept if it matches the size and SHA-256
-     * below, so new weights need a new app version, not just new assets. On
-     * disk they keep the plain names.
+     * Where the weights are fetched from, tried in order. They are the same
+     * files the repository keeps in `app/src/main/assets`, read at this
+     * build's own release tag, so they exist for every build that is published
+     * and need no release asset.
+     *
+     * The earlier source, `releases/latest/download/model_<file>`, never
+     * worked: no release ever carried those assets, and "latest" skips
+     * prereleases and lands on the newest stable release, which is a desktop
+     * one. That was an HTTP 404 on every attempt.
+     *
+     * A copy is only kept if it matches the size and SHA-256 below, so new
+     * weights need a new app version. On disk they keep the plain names.
      */
-    private const val RELEASE_URL =
-        "https://github.com/unitymayank/Beatify/releases/latest/download/model_"
+    private const val RAW_BASE = "https://raw.githubusercontent.com/unitymayank/Beatify"
+    private const val ASSET_DIR = "app/src/main/assets"
+
+    private fun sources(model: Model): List<String> = listOf(
+        "$RAW_BASE/v${BuildConfig.VERSION_NAME}/$ASSET_DIR/${model.fileName}",
+        "$RAW_BASE/main/$ASSET_DIR/${model.fileName}",
+    )
 
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,
@@ -189,9 +200,22 @@ object AutomixModels {
     }
 
     private fun fetch(model: Model, progress: (Long) -> Unit) {
-        val target = fileFor(model) ?: return
+        var last: Exception? = null
+        for (url in sources(model)) {
+            try {
+                fetchFrom(model, url, progress)
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "Fetching ${model.fileName} from $url failed", e)
+                last = e
+            }
+        }
+        throw last ?: IOException("No source for ${model.fileName}")
+    }
+
+    private fun fetchFrom(model: Model, url: String, progress: (Long) -> Unit) {
+        val target = fileFor(model) ?: throw IOException("AutomixModels.install was never called")
         val part = File(target.parentFile, "${model.fileName}.part")
-        val url = RELEASE_URL + model.fileName
         val request = Request.Builder().url(url).build()
         Log.i(TAG, "Fetching $url")
         Http.client.newCall(request).execute().use { response ->
