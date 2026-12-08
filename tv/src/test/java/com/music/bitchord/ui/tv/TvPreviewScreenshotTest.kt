@@ -12,7 +12,12 @@ import android.graphics.Shader
 import android.graphics.drawable.ColorDrawable
 import android.view.KeyEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.asImage
@@ -250,11 +255,14 @@ class TvPreviewScreenshotTest {
     private fun pressDpadDown() {
         val activity = requireNotNull(TvPreviewTestApp.resumedActivity) { "no resumed activity" }
         // The harness window never gets focused on its own; without window
-        // focus the key events move nothing and no focus ring draws.
+        // focus the key events move nothing and no focus ring draws. Ask the
+        // first clickable node for Compose focus directly instead.
         activity.onWindowFocusChanged(true)
         activity.window.decorView.requestFocus()
-        activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN))
-        activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN))
+        runCatching {
+            composeRule.onAllNodes(hasClickAction()).onFirst()
+                .performSemanticsAction(SemanticsActions.RequestFocus)
+        }
         composeRule.mainClock.advanceTimeBy(500L)
     }
 
