@@ -62,7 +62,7 @@
   function persistLiked() { store.set('bf_liked', [...S.liked.entries()]); }
 
   function artTag(t, cls, size) {
-    return `<img class="${cls}" width="${size}" height="${size}" loading="lazy" referrerpolicy="no-referrer" src="${esc(t.thumb || YTNet.thumb(t.id))}" alt="">`;
+    return `<img class="${cls}" width="${size}" height="${size}" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(t.thumb || YTNet.thumb(t.id))}" alt="">`;
   }
   function trackFrom(id) {
     const t = S.ytResults.find(x => x.id === id) || S.quick.find(x => x.id === id) || S.liked.get(id) || (Player.S.track && Player.S.track.id === id ? Player.S.track : null);
@@ -142,15 +142,36 @@
   }
 
   /* ---------- home ---------- */
-  const QUICK_QUERIES = ['arijit singh hits', 'latest bollywood songs 2026', 'lofi beats', 'top punjabi songs', 'english pop hits 2026', 'kishore kumar classics'];
-  function loadQuick() {
-    if (S.quickState === 'done' || S.quickState === 'loading') return;
-    S.quickState = 'loading'; renderMain();
+  /* single-song queries: "hits"-style searches return hour-long jukeboxes
+     that the 100-540s filter wipes out; song titles return actual songs */
+  const QUICK_QUERIES = ['saiyaara', 'kesariya', 'tum hi ho', 'die with a smile', 'sapphire ed sheeran', 'big dawgs hanumankind', 'apna bana le', 'espresso sabrina'];
+  let quickTries = 0;
+  /* quick picks are cached (12h) so Home revisits paint instantly; a stale or
+     missing cache refreshes in the background and swaps in when ready */
+  function loadQuick(force) {
+    const hit = store.get('bf_quick', null);
+    const fresh = hit && Date.now() - hit.ts < 12 * 3600e3;
+    if (hit && hit.tracks && hit.tracks.length && S.quickState !== 'done') {
+      S.quick = hit.tracks; S.quickState = 'done';
+      if (S.route === 'home') renderMain();
+      if (fresh && !force) return;
+    }
+    if (S.quickState === 'loading') return;
+    if (!S.quick.length) { S.quickState = 'loading'; if (S.route === 'home') renderMain(); }
     const q = QUICK_QUERIES[Math.floor(Math.random() * QUICK_QUERIES.length)];
     YTNet.search(q).then(r => {
-      if (r.ok) { S.quick = r.tracks.filter(t => t.duration >= 100 && t.duration <= 540).slice(0, 6); S.quickState = 'done'; }
-      else S.quickState = 'error';
-      if (S.route === 'home') renderMain();
+      const good = r.ok ? r.tracks.filter(t => t.duration >= 100 && t.duration <= 540).slice(0, 6) : [];
+      if (good.length) {
+        S.quick = good; S.quickState = 'done';
+        store.set('bf_quick', { ts: Date.now(), tracks: S.quick });
+        if (S.route === 'home') renderMain();
+      } else if (++quickTries < 3) {
+        /* that query yielded only odd-length videos: roll another one */
+        S.quickState = 'idle'; loadQuick(true);
+      } else if (!S.quick.length) {
+        S.quickState = 'error';
+        if (S.route === 'home') renderMain();
+      }
     });
   }
   function viewHome() {
@@ -158,7 +179,7 @@
     const quick = S.quickState === 'done' && S.quick.length ? `
       <div class="section-head"><h2>Quick picks</h2><span class="microlabel">FROM YOUTUBE</span></div>
       <div class="quick-grid">${S.quick.map(t => qrow(t)).join('')}</div>` :
-      S.quickState === 'loading' ? `<div class="section-head"><h2>Quick picks</h2><span class="microlabel">LOADING...</span></div>` : '';
+      S.quickState === 'loading' ? `<div class="section-head"><h2>Quick picks</h2><span class="microlabel">LOADING...</span></div><div class="quick-grid">${skelRows(6)}</div>` : '';
     return `
       <div style="margin:14px 2px 22px"><span class="micro-red">BEATIFY WEB</span></div>
       <div class="home-top">
@@ -188,6 +209,12 @@
       <span class="qtime">${fmt(t.duration)}</span>
       <button class="icon-btn qheart ${S.liked.has(t.id) ? 'liked' : ''}" data-like="${esc(t.id)}">${S.liked.has(t.id) ? I.heartFill : I.heart}</button>
     </div>`;
+  }
+
+  function skelRows(n) {
+    let h = '';
+    for (let i = 0; i < n; i++) h += `<div class="sk-row"><div class="sk-art"></div><div class="sk-lines"><div class="sk-bar" style="width:${55 + (i * 13) % 30}%"></div><div class="sk-bar thin" style="width:${30 + (i * 17) % 25}%"></div></div></div>`;
+    return h;
   }
 
   /* ---------- search ---------- */
@@ -222,7 +249,7 @@
       if (S.recentSearches.length) body = `<div class="section-head"><h2>Recent searches</h2></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">${S.recentSearches.map(r => `<button class="pill-btn" data-req="${esc(r)}">${esc(r)}</button>`).join('')}</div>` + body;
     } else if (S.ytState === 'loading') {
-      body = `<div class="section-head"><h2>From YouTube</h2><span class="microlabel">SEARCHING...</span></div>`;
+      body = `<div class="section-head"><h2>From YouTube</h2><span class="microlabel">SEARCHING...</span></div>` + skelRows(8);
     } else if (S.ytState === 'error') {
       body = `<div class="section-head"><h2>From YouTube</h2><span class="microlabel">OFFLINE OR BLOCKED</span></div>
         <div class="empty-state" style="padding:24px">Could not reach YouTube.<br><span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text3)">${esc(S.ytError || '')}</span></div>`;

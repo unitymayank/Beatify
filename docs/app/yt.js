@@ -6,12 +6,12 @@ const YTNet = (() => {
   const KEY = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
   const WEB_VER = '2.20260623.01.00';
   const AND_VER = '21.26.364';
+  /* live-checked Dec 8: kavin.rocks (521) and adminforge (410) are dead, so
+     they are out - dead instances cost real seconds on a slow connection */
   const PIPED = [
     'https://api.piped.private.coffee',
-    'https://pipedapi.kavin.rocks',
-    'https://pipedapi.adminforge.de',
-    'https://pipedapi.leptons.xyz',
     'https://pipedapi.reallyaweso.me',
+    'https://pipedapi.leptons.xyz',
     'https://pipedapi.r4fo.com'
   ];
 
@@ -85,36 +85,70 @@ const YTNet = (() => {
     return out.filter(t => !seen.has(t.id) && seen.add(t.id)).slice(0, 20);
   }
 
-  async function pipedSearch(q) {
-    let lastErr = null;
-    for (const base of PIPED) {
-      try {
-        const r = await fetch(base + '/search?q=' + encodeURIComponent(q) + '&filter=videos', { signal: timeoutSignal(9000) });
-        if (!r.ok) throw new Error('piped ' + r.status);
-        const arr = await r.json();
-        const items = (Array.isArray(arr) ? arr : (arr.items || [])).filter(i => i.url && /[?&]v=/.test(i.url));
-        if (!items.length) throw new Error('piped empty');
-        return items.slice(0, 20).map(i => ({
-          id: /[?&]v=([^&]+)/.exec(i.url)[1],
-          title: i.title || 'Unknown',
-          artist: i.uploaderName || 'Unknown Artist',
-          duration: i.duration > 0 ? i.duration : 0,
-          thumb: thumb(/[?&]v=([^&]+)/.exec(i.url)[1])
-        }));
-      } catch (e) { lastErr = e; }
-    }
-    throw lastErr || new Error('all piped instances failed');
+  /* Instance racing: query every alive Piped instance in parallel and take
+     the first good response (slow-internet win vs fixed-order retries), then
+     prefer that instance for the rest of the session. */
+  let pipedBest = null;
+  function pipedRace(path, timeoutMs) {
+    const order = pipedBest ? [pipedBest, ...PIPED.filter(b => b !== pipedBest)] : PIPED;
+    return new Promise((resolve, reject) => {
+      let pending = order.length, done = false;
+      order.forEach(base => {
+        fetch(base + path, { signal: timeoutSignal(timeoutMs) }).then(r => {
+          if (!r.ok) throw new Error('piped ' + r.status);
+          return r.json();
+        }).then(j => {
+          if (done) return;
+          done = true; pipedBest = base;
+          resolve(j);
+        }).catch(() => { if (--pending === 0 && !done) reject(new Error('all piped instances failed')); });
+      });
+    });
   }
 
+  async function pipedSearch(q) {
+    const arr = await pipedRace('/search?q=' + encodeURIComponent(q) + '&filter=videos', 10000);
+    const items = (Array.isArray(arr) ? arr : (arr.items || [])).filter(i => i.url && /[?&]v=/.test(i.url));
+    if (!items.length) throw new Error('piped empty');
+    return items.slice(0, 20).map(i => ({
+      id: /[?&]v=([^&]+)/.exec(i.url)[1],
+      title: i.title || 'Unknown',
+      artist: i.uploaderName || 'Unknown Artist',
+      duration: i.duration > 0 ? i.duration : 0,
+      thumb: thumb(/[?&]v=([^&]+)/.exec(i.url)[1])
+    }));
+  }
+
+  /* Result cache: repeat searches are instant (6h TTL in localStorage). */
+  function cacheGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function cacheSet(k, v) { try {
+    /* keep the cache bounded: drop oldest search entries past 60 */
+    const keys = Object.keys(localStorage).filter(x => x.startsWith('bf_sq_'));
+    if (keys.length > 60) keys.slice(0, keys.length - 60).forEach(x => localStorage.removeItem(x));
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch (e) {} }
+
   async function search(q) {
+    const ck = 'bf_sq_' + q.toLowerCase().trim();
+    const hit = cacheGet(ck);
+    if (hit && hit.tracks && hit.tracks.length && Date.now() - hit.ts < 6 * 3600e3) {
+      return { ok: true, tracks: hit.tracks, via: 'cache' };
+    }
     try {
       const j = await innertube('search', webCtx(), { query: q, params: 'EgIQAQ%3D%3D' });
       const t = parseSearch(j);
-      if (t.length) return { ok: true, tracks: t, via: 'innertube' };
+      if (t.length) { cacheSet(ck, { ts: Date.now(), tracks: t }); return { ok: true, tracks: t, via: 'innertube' }; }
       throw new Error('innertube empty');
     } catch (e) {
-      try { return { ok: true, tracks: await pipedSearch(q), via: 'piped' }; }
-      catch (e2) { return { ok: false, error: String(e2 && e2.message || e2) }; }
+      try {
+        const t = await pipedSearch(q);
+        cacheSet(ck, { ts: Date.now(), tracks: t });
+        return { ok: true, tracks: t, via: 'piped' };
+      } catch (e2) {
+        /* stale cache beats no results on a dead network */
+        if (hit && hit.tracks && hit.tracks.length) return { ok: true, tracks: hit.tracks, via: 'cache' };
+        return { ok: false, error: String(e2 && e2.message || e2) };
+      }
     }
   }
 

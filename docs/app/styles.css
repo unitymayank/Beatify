@@ -128,7 +128,7 @@ input{font-family:inherit;color:inherit}
 .sek-skin.busy .sek-lens{color:var(--red)}
 #global-search:not(.open) .sek-skin{padding:0;justify-content:center}
 #global-search:not(.open) #gs-input,#global-search:not(.open) kbd{display:none}
-#gs-input{flex:1;min-width:0;background:none;border:none;outline:none;font-size:13px;color:var(--text);opacity:var(--say,0)}
+#gs-input{flex:1;min-width:0;background:none;border:none;outline:none;font-size:13px;color:var(--text);opacity:1}
 #gs-input::placeholder{color:var(--text3)}
 #global-search kbd{font-family:var(--font-mono);font-size:9.5px;color:var(--text3);letter-spacing:.08em;opacity:var(--say,0)}
 .sek-hit{position:absolute;inset:0;border-radius:inherit;background:none;border:none;cursor:pointer}
@@ -649,3 +649,11 @@ body.np-on #yt-mini { bottom: 190px; }
 
 .log-list{display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto}
 .log-line{font-family:var(--font-mono);font-size:10.5px;color:var(--text2);line-height:1.5;word-break:break-word}
+
+/* ---------- skeleton rows (slow-network first paint) ---------- */
+.sk-row{display:flex;align-items:center;gap:12px;padding:9px 6px}
+.sk-art{width:40px;height:40px;border-radius:10px;background:var(--glass);animation:skpulse 1.2s ease-in-out infinite}
+.sk-lines{flex:1;display:flex;flex-direction:column;gap:7px}
+.sk-bar{height:10px;border-radius:5px;background:var(--glass);animation:skpulse 1.2s ease-in-out infinite}
+.sk-bar.thin{height:8px;opacity:.7}
+@keyframes skpulse{0%,100%{opacity:.45}50%{opacity:1}}
