@@ -546,3 +546,14 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 // InnerTubeX's AAR is compiled against API 37 while this module compiles
 // against 36 (AGP's maximum here); the same escape hatch the phone app uses.
 tasks.configureEach { if (name.contains("AarMetadata")) enabled = false }
+
+
+// Full test stack traces in the Actions log (screenshot preview tests).
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed")
+        showStackTraces = true
+        showCauses = true
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
