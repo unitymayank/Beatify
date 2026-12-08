@@ -6,11 +6,21 @@ const yt = require('./yt');
 
 /* Same as yt.js: route HTTPS through Chromium's stack (system proxy + Windows cert store). */
 function nfetch(input, init) {
+  const req = input && typeof input === 'object' ? input : null;
+  const url = typeof input === 'string' ? input : (req && req.url) || String(input);
+  const opts = Object.assign({}, init);
+  if (req) {
+    if (!opts.method && req.method) opts.method = req.method;
+    if (!opts.headers && req.headers) opts.headers = req.headers;
+  }
+  if (opts.headers && typeof opts.headers.forEach === 'function' && !Array.isArray(opts.headers)) {
+    const h = {}; opts.headers.forEach((v, k) => { h[k] = v; }); opts.headers = h;
+  }
+  const m = String(opts.method || 'GET').toUpperCase();
+  if (m === 'GET' || m === 'HEAD') { delete opts.body; delete opts.duplex; }
+  if (opts.body === undefined || opts.body === null) { delete opts.body; delete opts.duplex; }
   try {
-    if (net && typeof net.fetch === 'function') {
-      const url = typeof input === 'string' ? input : (input && input.url) || String(input);
-      return net.fetch(url, init);
-    }
+    if (net && typeof net.fetch === 'function') return net.fetch(url, opts);
   } catch (e) {}
   return fetch(input, init);
 }
