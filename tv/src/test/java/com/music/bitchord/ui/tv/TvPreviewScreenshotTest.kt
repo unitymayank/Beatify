@@ -1,7 +1,9 @@
 package com.music.bitchord.ui.tv
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.os.Bundle
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -9,7 +11,6 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.asImage
@@ -70,9 +71,21 @@ class TvPreviewScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private var currentActivity: Activity? = null
+
     @Before
     fun setUp() {
         if (!appReady) setUpApp()
+        val app = RuntimeEnvironment.getApplication<Application>()
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) { currentActivity = activity }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
     }
 
     companion object {
@@ -200,7 +213,7 @@ class TvPreviewScreenshotTest {
     private fun save(name: String) {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
-        val root = composeRule.onRoot().fetchSemanticsNode().root!!.view
+        val root = requireNotNull(currentActivity) { "no resumed activity" }.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bitmap))
         FileOutputStream(File(outDir, "$name.png")).use { out ->
