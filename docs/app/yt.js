@@ -168,6 +168,7 @@ const YTNet = (() => {
   async function lyrics(artist, title, dur) {
     const cleanT = title.split('|')[0].replace(/\[.*?\]|\(.*?\)/g, '').trim();
     const cleanA = artist.replace(/\s*-\s*Topic$/, '').trim();
+    const variants = [cleanT, cleanT.split(' - ')[0].trim()].filter((v, i, a) => v && a.indexOf(v) === i);
     const tryQ = async (a, t) => {
       const u = 'https://lrclib.net/api/search?track_name=' + encodeURIComponent(t) + (a ? '&artist_name=' + encodeURIComponent(a) : '');
       const r = await fetch(u, { signal: timeoutSignal(8000) });
@@ -179,8 +180,11 @@ const YTNet = (() => {
       if (best.plainLyrics) return { plain: best.plainLyrics };
       return null;
     };
-    return (await tryQ(cleanA, cleanT).catch(() => null)) ||
-           (await tryQ('', cleanT).catch(() => null)) || null;
+    for (const v of variants) {
+      const r = (await tryQ(cleanA, v).catch(() => null)) || (await tryQ('', v).catch(() => null));
+      if (r) return r;
+    }
+    return null;
   }
   function parseLrc(lrc) {
     const out = [];
