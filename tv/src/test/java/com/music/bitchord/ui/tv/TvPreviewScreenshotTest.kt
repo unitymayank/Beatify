@@ -52,7 +52,25 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Bare application for the previews: none of the real app's startup work runs. */
-class TvPreviewTestApp : Application()
+class TvPreviewTestApp : Application() {
+
+    override fun onCreate() {
+        super.onCreate()
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) { resumedActivity = activity }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+    }
+
+    companion object {
+        var resumedActivity: Activity? = null
+    }
+}
 
 /**
  * Renders the real TV screens to PNGs, for previewing the TV build without a TV.
@@ -71,21 +89,9 @@ class TvPreviewScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private var currentActivity: Activity? = null
-
     @Before
     fun setUp() {
         if (!appReady) setUpApp()
-        val app = RuntimeEnvironment.getApplication()
-        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityResumed(activity: Activity) { currentActivity = activity }
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
-            override fun onActivityStarted(activity: Activity) {}
-            override fun onActivityPaused(activity: Activity) {}
-            override fun onActivityStopped(activity: Activity) {}
-            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
-            override fun onActivityDestroyed(activity: Activity) {}
-        })
     }
 
     companion object {
@@ -213,7 +219,7 @@ class TvPreviewScreenshotTest {
     private fun save(name: String) {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
-        val root = requireNotNull(currentActivity) { "no resumed activity" }.window.decorView
+        val root = requireNotNull(TvPreviewTestApp.resumedActivity) { "no resumed activity" }.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bitmap))
         FileOutputStream(File(outDir, "$name.png")).use { out ->
