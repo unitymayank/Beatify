@@ -9,6 +9,8 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.graphics.drawable.ColorDrawable
+import android.view.KeyEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import coil3.ImageLoader
@@ -45,6 +47,7 @@ import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.player.TvNowPlayingScreen
 import com.music.bitchord.ui.tv.screens.TvHomeScreen
 import com.music.bitchord.ui.tv.screens.TvSettingsScreen
+import com.music.bitchord.ui.theme.BitChordTheme
 import com.music.bitchord.ui.tv.theme.BitChordTvTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -232,12 +235,23 @@ class TvPreviewScreenshotTest {
     private fun save(name: String) {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
-        val root = requireNotNull(TvPreviewTestApp.resumedActivity) { "no resumed activity" }.window.decorView
+        val activity = requireNotNull(TvPreviewTestApp.resumedActivity) { "no resumed activity" }
+        // The TV theme's window is black; the harness window is white.
+        activity.window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
+        val root = activity.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bitmap))
         FileOutputStream(File(outDir, "$name.png")).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
+    }
+
+    /** One D-pad press, so the remote's focus state is on screen for the render. */
+    private fun pressDpadDown() {
+        val activity = requireNotNull(TvPreviewTestApp.resumedActivity) { "no resumed activity" }
+        activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN))
+        activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN))
+        composeRule.mainClock.advanceTimeBy(500L)
     }
 
     @Test
@@ -246,10 +260,13 @@ class TvPreviewScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             BitChordTvTheme {
-                TvSettingsScreen(viewModel = vm, onOpenAccount = {}, onRunSetupAgain = {})
+                BitChordTheme(darkTheme = true) {
+                    TvSettingsScreen(viewModel = vm, onOpenAccount = {}, onRunSetupAgain = {})
+                }
             }
         }
         composeRule.mainClock.advanceTimeBy(2_000L)
+        pressDpadDown()
         save("settings")
     }
 
@@ -259,15 +276,18 @@ class TvPreviewScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             BitChordTvTheme {
+                BitChordTheme(darkTheme = true) {
                 TvHomeScreen(
                     viewModel = vm,
                     mediaController = null,
                     onNavigateToDetail = { _, _, _, _, _ -> },
                     onNavigateToNowPlaying = {},
                 )
+                }
             }
         }
         composeRule.mainClock.advanceTimeBy(2_000L)
+        pressDpadDown()
         save("home")
     }
 
@@ -277,15 +297,18 @@ class TvPreviewScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             BitChordTvTheme {
+                BitChordTheme(darkTheme = true) {
                 TvNowPlayingScreen(
                     viewModel = vm,
                     mediaController = null,
                     playerState = playerState(playing = false),
                     onBack = {},
                 )
+                }
             }
         }
         composeRule.mainClock.advanceTimeBy(2_000L)
+        pressDpadDown()
         save("now_playing")
     }
 
@@ -300,12 +323,14 @@ class TvPreviewScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             BitChordTvTheme {
+                BitChordTheme(darkTheme = true) {
                 TvNowPlayingScreen(
                     viewModel = vm,
                     mediaController = null,
                     playerState = playerState(playing = true),
                     onBack = {},
                 )
+                }
             }
         }
         composeRule.mainClock.advanceTimeBy(12_000L)
