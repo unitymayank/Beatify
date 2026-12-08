@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.14',
+    appVersion:async()=>'1.0.15',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -48,7 +48,7 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.14',
+  appVersion:'1.0.15',
   homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
 };
 function persist(){
@@ -260,12 +260,15 @@ function renderAll(){
 /* ---------------- main router ---------------- */
 function renderMain(){
   const m = $('#main');
+  const keep = m.scrollTop; /* settings toggles re-render in place; do not throw the user back to the top */
   if(S.route==='home') m.innerHTML = viewHome();
   else if(S.route==='search') m.innerHTML = viewSearch();
   else if(S.route==='library') m.innerHTML = viewLibrary();
   else if(S.route==='nowplaying') m.innerHTML = viewNowPlaying();
   else if(S.route==='settings') m.innerHTML = viewSettings();
   bindMain();
+  if(S.route===renderMain._last) m.scrollTop = keep;
+  renderMain._last = S.route;
 }
 
 /* ---------------- home ---------------- */
@@ -1307,6 +1310,10 @@ function enterFullscreenLyrics(){
     im.src = bgCands[i];
   })(0);
   buildFsLines();
+  if(!S.lyrics){
+    const lines = fs.querySelector('.fs-lines');
+    if(lines) lines.innerHTML = '<div class="lr-line" style="justify-content:center;text-align:center">No lyrics found for this song</div>';
+  }
   if(B.isElectron) B.toggleFullscreen();
   fs.onclick = exitFullscreenLyrics;
 }
