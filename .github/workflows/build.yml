@@ -55,6 +55,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Assemble TV and phone release APKs (unsigned for now)
         run: ./gradlew :tv:assembleProdRelease :app:assembleProdRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' -Pkotlin.compiler.execution.strategy=in-process
+      - name: Verify the APK set in the log
+        if: success()
+        run: |
+          set -e
+          echo '--- APK inventory + sha256 ---'
+          for f in tv/build/outputs/apk/prod/release/*.apk app/build/outputs/apk/prod/release/*.apk; do
+            [ -e "$f" ] || continue
+            sha256sum "$f"
+          done
+          echo '--- aapt badging (package lines) ---'
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
+          for f in tv/build/outputs/apk/prod/release/*.apk app/build/outputs/apk/prod/release/*.apk; do
+            [ -e "$f" ] || continue
+            echo "== $f"
+            "$AAPT" dump badging "$f" 2>/dev/null | grep -E "^package:|application-label:|uses-feature" || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
