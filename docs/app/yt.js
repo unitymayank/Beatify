@@ -1,0 +1,187 @@
+/* Beatify Web - YouTube network layer.
+   Primary path: InnerTube (youtubei.googleapis.com) straight from the browser.
+   Fallback path: public Piped API instances (CORS-enabled) when direct calls
+   are blocked. Everything is free; no accounts, no keys of our own. */
+const YT = (() => {
+  const KEY = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
+  const WEB_VER = '2.20260623.01.00';
+  const AND_VER = '21.26.364';
+  const PIPED = [
+    'https://api.piped.private.coffee',
+    'https://pipedapi.kavin.rocks',
+    'https://pipedapi.adminforge.de',
+    'https://pipedapi.leptons.xyz',
+    'https://pipedapi.reallyaweso.me',
+    'https://pipedapi.r4fo.com'
+  ];
+
+  /* Visitor data: base64 protobuf {1: random 11-char id, 5: unix seconds}. */
+  function genVisitor() {
+    const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    let s = '';
+    for (let i = 0; i < 11; i++) s += abc[Math.floor(Math.random() * 64)];
+    let t = Math.floor(Date.now() / 1000);
+    const vb = [];
+    do { let b = t & 0x7f; t >>>= 7; if (t) b |= 0x80; vb.push(b); } while (t);
+    const raw = [0x0a, 0x0b, ...[...s].map(c => c.charCodeAt(0)), 0x28, ...vb];
+    return btoa(String.fromCharCode(...raw));
+  }
+  let VID = localStorage.getItem('bf_vid');
+  if (!VID) { VID = genVisitor(); try { localStorage.setItem('bf_vid', VID); } catch (e) {} }
+
+  function timeoutSignal(ms) {
+    const c = new AbortController();
+    setTimeout(() => c.abort(), ms);
+    return c.signal;
+  }
+
+  async function innertube(endpoint, ctx, extra) {
+    const body = JSON.stringify(Object.assign({ context: ctx }, extra || {}));
+    const r = await fetch('https://youtubei.googleapis.com/youtubei/v1/' + endpoint + '?prettyPrint=false&alt=json&key=' + KEY, {
+      method: 'POST',
+      signal: timeoutSignal(12000),
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Visitor-Id': VID,
+        'X-Youtube-Client-Name': String(ctx.client.clientName === 'ANDROID' ? 3 : 1),
+        'X-Youtube-Client-Version': ctx.client.clientVersion
+      },
+      body
+    });
+    if (!r.ok) throw new Error('innertube ' + r.status);
+    return r.json();
+  }
+
+  const webCtx = () => ({ client: { clientName: 'WEB', clientVersion: WEB_VER, hl: 'en', visitorData: VID } });
+  const androidCtx = () => ({ client: { clientName: 'ANDROID', clientVersion: AND_VER, androidSdkVersion: 35, hl: 'en', visitorData: VID } });
+
+  function durToSec(s) {
+    if (!s) return 0;
+    const p = s.split(':').map(Number);
+    return p.reduce((a, b) => a * 60 + b, 0);
+  }
+  function thumb(id) { return 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'; }
+
+  function parseSearch(j) {
+    const out = [];
+    const walk = (node) => {
+      if (!node || typeof node !== 'object') return;
+      const v = node.videoRenderer;
+      if (v && v.videoId) {
+        out.push({
+          id: v.videoId,
+          title: (v.title && (v.title.runs ? v.title.runs.map(r => r.text).join('') : v.title.simpleText)) || 'Unknown',
+          artist: (v.ownerText && v.ownerText.runs && v.ownerText.runs[0] && v.ownerText.runs[0].text) ||
+                  (v.longBylineText && v.longBylineText.runs && v.longBylineText.runs[0] && v.longBylineText.runs[0].text) || 'Unknown Artist',
+          duration: durToSec(v.lengthText && v.lengthText.simpleText),
+          thumb: thumb(v.videoId)
+        });
+        return;
+      }
+      for (const k in node) { const c = node[k]; if (Array.isArray(c)) c.forEach(walk); else if (c && typeof c === 'object') walk(c); }
+    };
+    walk(j.contents);
+    const seen = new Set();
+    return out.filter(t => !seen.has(t.id) && seen.add(t.id)).slice(0, 20);
+  }
+
+  async function pipedSearch(q) {
+    let lastErr = null;
+    for (const base of PIPED) {
+      try {
+        const r = await fetch(base + '/search?q=' + encodeURIComponent(q) + '&filter=videos', { signal: timeoutSignal(9000) });
+        if (!r.ok) throw new Error('piped ' + r.status);
+        const arr = await r.json();
+        const items = (Array.isArray(arr) ? arr : (arr.items || [])).filter(i => i.url && /[?&]v=/.test(i.url));
+        if (!items.length) throw new Error('piped empty');
+        return items.slice(0, 20).map(i => ({
+          id: /[?&]v=([^&]+)/.exec(i.url)[1],
+          title: i.title || 'Unknown',
+          artist: i.uploaderName || 'Unknown Artist',
+          duration: i.duration > 0 ? i.duration : 0,
+          thumb: thumb(/[?&]v=([^&]+)/.exec(i.url)[1])
+        }));
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('all piped instances failed');
+  }
+
+  async function search(q) {
+    try {
+      const j = await innertube('search', webCtx(), { query: q, params: 'EgIQAQ%3D%3D' });
+      const t = parseSearch(j);
+      if (t.length) return { ok: true, tracks: t, via: 'innertube' };
+      throw new Error('innertube empty');
+    } catch (e) {
+      try { return { ok: true, tracks: await pipedSearch(q), via: 'piped' }; }
+      catch (e2) { return { ok: false, error: String(e2 && e2.message || e2) }; }
+    }
+  }
+
+  function pickAudio(j) {
+    const fmts = (j.streamingData && j.streamingData.adaptiveFormats) || [];
+    const aud = fmts.filter(f => f.mimeType && f.mimeType.startsWith('audio') && f.url);
+    if (!aud.length) return null;
+    aud.sort((a, b) => {
+      const amp4 = a.mimeType.includes('mp4') ? 0 : 1, bmp4 = b.mimeType.includes('mp4') ? 0 : 1;
+      return amp4 - bmp4 || (b.bitrate || 0) - (a.bitrate || 0);
+    });
+    return { url: aud[0].url, mime: aud[0].mimeType.split(';')[0], via: 'innertube' };
+  }
+
+  async function pipedStream(id) {
+    let lastErr = null;
+    for (const base of PIPED) {
+      try {
+        const r = await fetch(base + '/streams/' + id, { signal: timeoutSignal(9000) });
+        if (!r.ok) throw new Error('piped ' + r.status);
+        const j = await r.json();
+        const au = (j.audioStreams || []).filter(a => a.url).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+        if (!au.length) throw new Error('no audio streams');
+        const mp4 = au.find(a => (a.mimeType || '').includes('mp4')) || au[0];
+        return { url: mp4.url, mime: mp4.mimeType || 'audio/webm', via: 'piped' };
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('all piped instances failed');
+  }
+
+  async function resolve(id, attempt) {
+    if (!attempt) {
+      try {
+        const j = await innertube('player', androidCtx(), { videoId: id, contentCheckOk: true, racyCheckOk: true });
+        const st = j.playabilityStatus && j.playabilityStatus.status;
+        if (st !== 'OK') throw new Error('playability ' + (st || '?') + ' ' + ((j.playabilityStatus || {}).reason || ''));
+        const a = pickAudio(j);
+        if (a) return a;
+        throw new Error('no audio formats');
+      } catch (e) {
+        try { return await pipedStream(id); }
+        catch (e2) { return { error: String(e && e.message || e) + ' | ' + String(e2 && e2.message || e2) }; }
+      }
+    }
+    try { return await pipedStream(id); }
+    catch (e) { return { error: String(e && e.message || e) }; }
+  }
+
+  /* Synced lyrics (LRCLIB is free and CORS-enabled). */
+  async function lyrics(artist, title, dur) {
+    const u = 'https://lrclib.net/api/get?artist_name=' + encodeURIComponent(artist) +
+      '&track_name=' + encodeURIComponent(title) + (dur ? '&duration=' + Math.round(dur) : '');
+    const r = await fetch(u, { signal: timeoutSignal(8000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (j.syncedLyrics) return { synced: parseLrc(j.syncedLyrics) };
+    if (j.plainLyrics) return { plain: j.plainLyrics };
+    return null;
+  }
+  function parseLrc(lrc) {
+    const out = [];
+    for (const line of lrc.split('\n')) {
+      const m = /\[(\d+):(\d+(?:\.\d+)?)\](.*)/.exec(line);
+      if (m) out.push({ t: +m[1] * 60 + +m[2], text: m[3].trim() });
+    }
+    return out;
+  }
+
+  return { search, resolve, lyrics, thumb };
+})();
