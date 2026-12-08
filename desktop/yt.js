@@ -96,8 +96,20 @@ async function viaYtdlp(id, variant) {
 async function probeUrl(url, headers) {
   const h = Object.assign({}, headers, { Range: 'bytes=0-1' });
   const r = await nfetch(url, { headers: h });
+  const ct = (r.headers.get('content-type') || '').split(';')[0].toLowerCase();
   try { r.body && r.body.cancel(); } catch (e) {}
-  return r.status;
+  return { status: r.status, mime: ct };
+}
+/* The element can only play what Chromium decodes: AAC in mp4 first, then opus
+   in webm. Anything else (or a 200 that is secretly an HTML error page) is out. */
+function decodable(m) {
+  m = String(m || '').split(';')[0].toLowerCase();
+  return m === 'audio/mp4' || m === 'audio/x-m4a' || m === 'audio/webm' || m === 'video/mp4' || m === 'video/webm' || m === 'application/octet-stream';
+}
+function fmtRank(f) {
+  const m = String(f.mime_type || '').toLowerCase();
+  const base = m.includes('mp4') ? 0 : m.includes('webm') ? 1 : 2;
+  return base * 1e9 - (f.bitrate || 0);
 }
 
 let ytPromise = null;
@@ -164,6 +176,43 @@ async function home(seeds) {
 }
 
 const CLIENTS = ['ANDROID', 'IOS', 'TV', 'WEB_EMBEDDED', 'MWEB', 'WEB'];
+
+/* Ported from the Android app's PlayerClient.kt: googlevideo bakes the minting
+   client into the URL as c=/cver= and compares it against the headers of the
+   media request. A mismatch means throttling, a 403, or a 200 error body that
+   the audio element then reports as a format error. Dress each fetch as the
+   client that minted the URL. */
+const WEB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
+const PLAYER_CLIENTS = {
+  IOS: { userAgent: 'com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)' },
+  ANDROID: { userAgent: 'com.google.android.youtube/21.26.364 (Linux; U; Android 15; en_US; Pixel 9 Pro; Build/AP4A.250205.002; Cronet/132.0.6834.79) gzip' },
+  ANDROID_MUSIC: { userAgent: 'com.google.android.apps.youtube.music/8.39.42 (Linux; U; Android 15; en_US; Pixel 9 Pro; Build/AP4A.250205.002) gzip' },
+  ANDROID_VR: { userAgent: 'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip' },
+  TVHTML5: { userAgent: 'Mozilla/5.0(SMART-TV; Linux; Tizen 4.0.0.2) AppleWebkit/605.1.15 (KHTML, like Gecko) SamsungBrowser/9.2 TV Safari/605.1.15', origin: 'https://www.youtube.com' },
+  WEB_REMIX: { userAgent: WEB_UA, origin: 'https://music.youtube.com' },
+  WEB: { userAgent: WEB_UA, origin: 'https://www.youtube.com' },
+};
+function clientForStreamUrl(url) {
+  try {
+    const u = new URL(url);
+    const name = (u.searchParams.get('c') || '').toUpperCase();
+    if (!name) return PLAYER_CLIENTS.IOS;
+    if (name.startsWith('IOS')) return PLAYER_CLIENTS.IOS;
+    if (name === 'ANDROID_MUSIC') return PLAYER_CLIENTS.ANDROID_MUSIC;
+    if (name === 'ANDROID_VR' || name.startsWith('ANDROID_VR')) return PLAYER_CLIENTS.ANDROID_VR;
+    if (name.startsWith('ANDROID')) return PLAYER_CLIENTS.ANDROID;
+    if (name.startsWith('TVHTML5')) return PLAYER_CLIENTS.TVHTML5;
+    if (name === 'WEB_REMIX') return PLAYER_CLIENTS.WEB_REMIX;
+    if (name.startsWith('WEB') || name === 'MWEB') return PLAYER_CLIENTS.WEB;
+    return PLAYER_CLIENTS.IOS;
+  } catch (e) { return PLAYER_CLIENTS.IOS; }
+}
+function mediaHeaders(url) {
+  const c = clientForStreamUrl(url);
+  const h = { 'User-Agent': c.userAgent };
+  if (c.origin) { h['Origin'] = c.origin; h['Referer'] = c.origin + '/'; }
+  return h;
+}
 const cache = new Map(); // id -> {url, mime, headers, at, exp, client}
 
 /* stream URLs stay valid for hours (YouTube's expire param) - cache them that long and keep them across restarts */
@@ -248,7 +297,7 @@ async function viaInnertube(id, attempt) {
     const sd = info.streaming_data || {};
     const all = (sd.adaptive_formats || []).concat(sd.formats || []);
     const audio = all.filter(f => String(f.mime_type || '').startsWith('audio'))
-      .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0)).slice(0, 5);
+      .sort((a, b) => fmtRank(a) - fmtRank(b)).slice(0, 5);
     /* Per-video some formats 403 or throttle (signatureCipher / n-param): try each
        candidate and log the exact itag + status that failed. */
     if (!audio.length) throw new Error(client + ' no audio formats');
@@ -257,8 +306,9 @@ async function viaInnertube(id, attempt) {
       try {
         const url = await fmt.decipher(yt.session.player);
         if (!url) { errs.push('itag ' + fmt.itag + ' no url'); continue; }
-        const st = await probeUrl(url, headers);
-        if (st >= 400) { errs.push('itag ' + fmt.itag + ' http ' + st); continue; }
+        const pr = await probeUrl(url, headers);
+        if (pr.status >= 400) { errs.push('itag ' + fmt.itag + ' http ' + pr.status); continue; }
+        if (!decodable(pr.mime)) { errs.push('itag ' + fmt.itag + ' bad mime ' + (pr.mime || 'none')); continue; }
         return { url, mime: (fmt.mime_type || 'audio/mp4').split(';')[0], headers, at: Date.now(), client };
       } catch (e) { errs.push('itag ' + (fmt && fmt.itag) + ' ' + String(e && e.message || e).slice(0, 80)); }
     }
@@ -284,14 +334,30 @@ function startServer() {
       if (!m) { res.writeHead(404); return res.end(); }
       try {
         const info = await resolve(m[1]);
-        const CH = 2 * 1024 * 1024;        const rm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+        const CH = 1024 * 1024;
+        const rm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
         let start = rm && rm[1] ? Number(rm[1]) : 0;
         let reqEnd = rm && rm[2] ? Number(rm[2]) : null;
-        const base = Object.assign({ 'Referer': 'https://www.youtube.com/', 'Origin': 'https://www.youtube.com' }, info.headers);
+        const base = Object.assign({}, info.headers);
         delete base['Accept-Encoding'];
         const get = (s, e) => nfetch(info.url, { headers: Object.assign({}, base, { Range: 'bytes=' + s + '-' + e }) }, 20000);
         let up = await get(start, start + CH - 1);
         if (up.status >= 400) { cache.delete(m[1]); log('proxy upstream error ' + up.status); res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); return res.end(); }
+        /* Never relay an error/consent page as if it were audio: re-resolve once, then fail loud. */
+        if (!decodable(up.headers.get('content-type'))) {
+          log('proxy upstream bad mime ' + (up.headers.get('content-type') || 'none') + ' for ' + m[1] + ', re-resolving');
+          cache.delete(m[1]);
+          try {
+            const ni = await resolve(m[1], 1);
+            Object.assign(info, ni);
+            Object.keys(base).forEach(k => delete base[k]); Object.assign(base, ni.headers); delete base['Accept-Encoding'];
+            up = await get(start, start + CH - 1);
+          } catch (e2) { log('proxy re-resolve failed: ' + e2.message); }
+          if (up.status >= 400 || !decodable(up.headers.get('content-type'))) {
+            log('proxy still bad mime/status for ' + m[1]);
+            res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); return res.end();
+          }
+        }
         const cr = /bytes (\d+)-(\d+)\/(\d+|\*)/.exec(up.headers.get('content-range') || '');
         const total = cr && cr[3] !== '*' ? Number(cr[3]) : (up.status === 200 ? Number(up.headers.get('content-length')) : null);
         if (reqEnd === null || (total && reqEnd >= total)) reqEnd = total ? total - 1 : null;
