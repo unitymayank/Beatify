@@ -244,6 +244,14 @@ enum class SongSort {
  * no restart, no rebinding.
  */
 object AppSettings {
+    /**
+     * True in the Android TV build (its update assets are named BeatifyTV-*).
+     * TV hardware is slower and has no touch, so a few visual defaults differ:
+     * no liquid glass, and blurred backgrounds replaced by solid ones. The phone
+     * build is not affected.
+     */
+    private val isTvBuild: Boolean = BuildConfig.UPDATE_APK_PREFIX.startsWith("BeatifyTV", ignoreCase = true)
+
 
     private lateinit var prefs: SharedPreferences
 
@@ -1213,7 +1221,7 @@ object AppSettings {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
         lyricsFontScale.value = prefs.getFloat(KEY_LYRICS_FONT_SCALE, 1.0f).coerceIn(0.8f, 1.6f)
-        lyricsLiquidGlass.value = prefs.getBoolean(KEY_LYRICS_LIQUID_GLASS, false)
+        lyricsLiquidGlass.value = prefs.getBoolean(KEY_LYRICS_LIQUID_GLASS, false) && !isTvBuild
         dynamicLyricsFullscreen.value = prefs.getBoolean(KEY_DYNAMIC_LYRICS_FULLSCREEN, false)
         fullscreenBlurDensity.value = prefs.getFloat(KEY_FULLSCREEN_BLUR_LEVEL, 1f).coerceIn(0f, 1f)
         lyricsFont.value = prefs.getString(KEY_LYRICS_FONT, null)
@@ -1254,9 +1262,9 @@ object AppSettings {
         squareVideoThumbnails.value = prefs.getBoolean(KEY_SQUARE_VIDEO_THUMBNAILS, false)
         VideoThumbnails.square = squareVideoThumbnails.value
         smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
-        reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
+        reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, isTvBuild)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
-        liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
+        liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false) && !isTvBuild
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
@@ -2752,6 +2760,5 @@ object AppSettings {
     private const val KEY_DISCORD_INFO_DISMISSED = "discord_info_dismissed"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
 }
-
 
 
