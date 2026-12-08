@@ -1,8 +1,19 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const yt = require('./yt');
+
+/* Same as yt.js: route HTTPS through Chromium's stack (system proxy + Windows cert store). */
+function nfetch(input, init) {
+  try {
+    if (net && typeof net.fetch === 'function') {
+      const url = typeof input === 'string' ? input : (input && input.url) || String(input);
+      return net.fetch(url, init);
+    }
+  } catch (e) {}
+  return fetch(input, init);
+}
 
 const AUDIO_EXTS = new Set(['.mp3', '.flac', '.wav', '.ogg', '.oga', '.m4a', '.aac', '.wma', '.opus', '.aiff', '.aif']);
 let win = null;
@@ -93,12 +104,12 @@ async function fetchLyrics(t) {
   let hit = null;
   try {
     const u = 'https://lrclib.net/api/get?track_name=' + encodeURIComponent(title) + '&artist_name=' + encodeURIComponent(artist) + (dur ? '&duration=' + dur : '');
-    const r = await fetch(u, { headers: H });
+    const r = await nfetch(u, { headers: H });
     if (r.ok) hit = pick(await r.json());
   } catch (e) {}
   if (!hit || !hit.syncedLyrics) {
     try {
-      const r = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(title + ' ' + artist), { headers: H });
+      const r = await nfetch('https://lrclib.net/api/search?q=' + encodeURIComponent(title + ' ' + artist), { headers: H });
       if (r.ok) {
         const list = (await r.json()).filter(d => d.syncedLyrics && (!dur || Math.abs((d.duration || 0) - dur) <= 10));
         if (list.length) hit = list[0];
@@ -180,7 +191,7 @@ function parseQrc(text) {
 }
 async function wordLyrics(title, artist, dur) {
   const q = 's=' + encodeURIComponent(title) + '&a=' + encodeURIComponent(artist) + (dur ? '&d=' + dur : '');
-  const get = async (u) => { const c = new AbortController(); const tm = setTimeout(() => c.abort(), 9000); try { const r = await fetch(u, { signal: c.signal, headers: { 'User-Agent': 'Beatify-Windows/1.0' } }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(tm); } };
+  const get = async (u) => { const c = new AbortController(); const tm = setTimeout(() => c.abort(), 9000); try { const r = await nfetch(u, { signal: c.signal, headers: { 'User-Agent': 'Beatify-Windows/1.0' } }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(tm); } };
   const [a, b] = await Promise.all([get('https://lyrics-api.boidu.dev/getLyrics?' + q), get('https://lyrics-api.boidu.dev/qq/getLyrics?' + q)]);
   let best = null;
   try { if (a && a.ttml) { const l = parseTtmlWords(unent(a.ttml.includes('<tt') ? a.ttml : '')); if (l.length >= 3) best = l; } } catch (e) {}
@@ -201,14 +212,14 @@ async function wordLyrics(title, artist, dur) {
 async function kugouLyrics(title, artist, dur) {
   try {
     const q = encodeURIComponent(title + ' ' + artist);
-    const s = await (await fetch('https://mobileservice.kugou.com/api/v3/search/song?format=json&page=1&pagesize=5&showtype=1&keyword=' + q)).json();
+    const s = await (await nfetch('https://mobileservice.kugou.com/api/v3/search/song?format=json&page=1&pagesize=5&showtype=1&keyword=' + q)).json();
     const infos = (s && s.data && s.data.info) || [];
     const song = infos.find(i => !dur || Math.abs((i.duration || 0) - dur) <= 8);
     if (!song) return null;
-    const l = await (await fetch('https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=' + encodeURIComponent(title) + '&duration=' + (dur * 1000) + '&hash=' + song.hash)).json();
+    const l = await (await nfetch('https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=' + encodeURIComponent(title) + '&duration=' + (dur * 1000) + '&hash=' + song.hash)).json();
     const c = l && l.candidates && l.candidates[0];
     if (!c) return null;
-    const d = await (await fetch('https://lyrics.kugou.com/download?ver=1&client=pc&fmt=lrc&charset=utf8&id=' + c.id + '&accesskey=' + c.accesskey)).json();
+    const d = await (await nfetch('https://lyrics.kugou.com/download?ver=1&client=pc&fmt=lrc&charset=utf8&id=' + c.id + '&accesskey=' + c.accesskey)).json();
     if (!d || !d.content) return null;
     const text = Buffer.from(d.content, 'base64').toString('utf8').replace(/^\uFEFF/, '');
     return /\[\d+:\d+/.test(text) ? { kind: 'lrc', text } : null;

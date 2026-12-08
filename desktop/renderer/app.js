@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.15',
+    appVersion:async()=>'1.0.17',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -48,8 +48,8 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.15',
-  homeSections:[], homeState:'idle', homeKey:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle'
+  appVersion:'1.0.17',
+  homeSections:[], homeState:'idle', homeKey:'', homeError:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle', ytError:''
 };
 function persist(){
   try{
@@ -289,13 +289,13 @@ async function loadHome(force){
   if(r&&r.ok&&r.sections.length){
     S.homeSections=r.sections; S.homeState='done';
     r.sections.forEach(sec=>sec.tracks.forEach(t=>{ S.online[t.id]=t; }));
-  } else { S.homeState = S.homeSections.length?'done':'error'; S.homeKey=''; }
+  } else { S.homeState = S.homeSections.length?'done':'error'; S.homeKey=''; S.homeError=(r&&r.error)||'no sections'; B.logLine('home load failed: '+S.homeError); }
   if(S.route==='home') renderMain();
 }
 function onlineHome(){
   if(!B.isElectron) return '';
   if(S.homeState==='loading' && !S.homeSections.length) return `<div class="section-head"><h2>Suggested for you</h2><span class="microlabel">LOADING FROM YOUTUBE...</span></div>`;
-  if(S.homeState==='error' && !S.homeSections.length) return `<div class="section-head"><h2>Suggested for you</h2><button class="more" id="home-retry">Retry</button></div><div class="empty-state" style="padding:20px">Could not load suggestions. Check your internet connection.</div>`;
+  if(S.homeState==='error' && !S.homeSections.length) return `<div class="section-head"><h2>Suggested for you</h2><button class="more" id="home-retry">Retry</button></div><div class="empty-state" style="padding:20px">Could not load suggestions.<br><span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text3)">${esc(S.homeError||'Check your internet connection.')}</span></div>`;
   return S.homeSections.map((sec,i)=>`
   <div class="section-head"><h2>${esc(sec.title)}</h2><button class="more" data-homeplay="${i}">Play All</button></div>
   <div class="shelf" style="margin-bottom:10px">
@@ -439,7 +439,7 @@ function onlineBlock(q){
   if(!B.isElectron || !q) return '';
   const head = (r)=>`<div class="section-head" style="margin-top:22px"><h2>From YouTube</h2><span class="microlabel">${r}</span></div>`;
   if(S.ytState==='loading') return head('SEARCHING...');
-  if(S.ytState==='error') return head('OFFLINE OR BLOCKED')+'<div class="empty-state" style="padding:24px">Could not reach YouTube. Check your internet connection.</div>';
+  if(S.ytState==='error') return head('OFFLINE OR BLOCKED')+'<div class="empty-state" style="padding:24px">Could not reach YouTube.<br><span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text3)">'+esc(S.ytError||'Check your internet connection.')+'</span></div>';
   if(!S.ytResults.length) return S.ytState==='done'?head('NO RESULTS'):'';
   return head(S.ytResults.length+' SONGS // ONLINE')+S.ytResults.map(t=>songRow(t)).join('');
 }
@@ -455,7 +455,7 @@ function scheduleYtSearch(){
     if(q!==S.searchQuery.trim()) return;
     S.ytQuery=q;
     if(r&&r.ok){ S.ytResults=r.tracks; r.tracks.forEach(t=>{ S.online[t.id]=t; }); S.ytState='done'; }
-    else { S.ytResults=[]; S.ytState='error'; }
+    else { S.ytResults=[]; S.ytState='error'; S.ytError=(r&&r.error)||'unknown error'; B.logLine('yt search failed: '+S.ytError); }
     if(S.route==='search') renderMain();
   },450);
 }

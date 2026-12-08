@@ -4,6 +4,20 @@ const { Readable } = require('stream');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { net } = require('electron');
+
+/* All HTTPS goes through Chromium's network stack: it honors the system proxy and the
+   Windows certificate store, so it behaves exactly like the user's browser. Node's own
+   fetch ignores the Windows root store and breaks under antivirus TLS scanning. */
+function nfetch(input, init) {
+  try {
+    if (net && typeof net.fetch === 'function') {
+      const url = typeof input === 'string' ? input : (input && input.url) || String(input);
+      return net.fetch(url, init);
+    }
+  } catch (e) {}
+  return fetch(input, init);
+}
 
 let ctx = { userData: null, execPath: process.execPath, log: () => {} };
 function init(c) { ctx = Object.assign(ctx, c); loadCache(); }
@@ -18,7 +32,7 @@ async function ensureYtdlp(force) {
   if (process.platform !== 'win32') return p;
   if (!force && fs.existsSync(p) && fs.statSync(p).size > 5e6) return p;
   log('downloading yt-dlp.exe');
-  const r = await fetch('https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe', { redirect: 'follow' });
+  const r = await nfetch('https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe', { redirect: 'follow' });
   if (!r.ok) throw new Error('yt-dlp download http ' + r.status);
   const buf = Buffer.from(await r.arrayBuffer());
   fs.writeFileSync(p + '.tmp', buf);
@@ -65,7 +79,7 @@ async function viaYtdlp(id, variant) {
 }
 async function probeUrl(url, headers) {
   const h = Object.assign({}, headers, { Range: 'bytes=0-1' });
-  const r = await fetch(url, { headers: h });
+  const r = await nfetch(url, { headers: h });
   try { r.body && r.body.cancel(); } catch (e) {}
   return r.status;
 }
@@ -73,7 +87,7 @@ async function probeUrl(url, headers) {
 let ytPromise = null;
 function getYt() {
   if (!ytPromise) {
-    ytPromise = import('youtubei.js').then(m => { try { m.Log.setLevel(m.Log.Level.NONE); } catch (e) {} return m.Innertube.create({ retrieve_player: true, generate_session_locally: true }); })
+    ytPromise = import('youtubei.js').then(m => { try { m.Log.setLevel(m.Log.Level.NONE); } catch (e) {} return m.Innertube.create({ retrieve_player: true, generate_session_locally: true, fetch: (input, init) => nfetch(input, init) }); })
       .catch(e => { ytPromise = null; throw e; });
   }
   return ytPromise;
@@ -248,7 +262,7 @@ function startServer() {
         let reqEnd = rm && rm[2] ? Number(rm[2]) : null;
         const base = Object.assign({}, info.headers);
         delete base['Accept-Encoding'];
-        const get = (s, e) => fetch(info.url, { headers: Object.assign({}, base, { Range: 'bytes=' + s + '-' + e }) });
+        const get = (s, e) => nfetch(info.url, { headers: Object.assign({}, base, { Range: 'bytes=' + s + '-' + e }) });
         let up = await get(start, start + CH - 1);
         if (up.status >= 400) { cache.delete(m[1]); log('proxy upstream error ' + up.status); res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); return res.end(); }
         const cr = /bytes (\d+)-(\d+)\/(\d+|\*)/.exec(up.headers.get('content-range') || '');
