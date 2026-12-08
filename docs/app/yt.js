@@ -2,7 +2,7 @@
    Primary path: InnerTube (youtubei.googleapis.com) straight from the browser.
    Fallback path: public Piped API instances (CORS-enabled) when direct calls
    are blocked. Everything is free; no accounts, no keys of our own. */
-const YT = (() => {
+const YTNet = (() => {
   const KEY = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
   const WEB_VER = '2.20260623.01.00';
   const AND_VER = '21.26.364';

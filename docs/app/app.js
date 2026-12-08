@@ -56,7 +56,7 @@
   function persistLiked() { store.set('bf_liked', [...S.liked.entries()]); }
 
   function artTag(t, cls, size) {
-    return `<img class="${cls}" width="${size}" height="${size}" loading="lazy" referrerpolicy="no-referrer" src="${esc(t.thumb || YT.thumb(t.id))}" alt="">`;
+    return `<img class="${cls}" width="${size}" height="${size}" loading="lazy" referrerpolicy="no-referrer" src="${esc(t.thumb || YTNet.thumb(t.id))}" alt="">`;
   }
   function trackFrom(id) {
     const t = S.ytResults.find(x => x.id === id) || S.quick.find(x => x.id === id) || S.liked.get(id) || (Player.S.track && Player.S.track.id === id ? Player.S.track : null);
@@ -138,7 +138,7 @@
     if (S.quickState === 'done' || S.quickState === 'loading') return;
     S.quickState = 'loading'; renderMain();
     const q = QUICK_QUERIES[Math.floor(Math.random() * QUICK_QUERIES.length)];
-    YT.search(q).then(r => {
+    YTNet.search(q).then(r => {
       if (r.ok) { S.quick = r.tracks.filter(t => t.duration >= 100 && t.duration <= 540).slice(0, 6); S.quickState = 'done'; }
       else S.quickState = 'error';
       if (S.route === 'home') renderMain();
@@ -190,7 +190,7 @@
     if (q === S._lastQ && S.ytState === 'done') return;
     searchTimer = setTimeout(async () => {
       S.ytState = 'loading'; if (S.route === 'search') renderMain();
-      const r = await YT.search(q);
+      const r = await YTNet.search(q);
       if (q !== S.searchQuery.trim()) return;
       S._lastQ = q;
       if (r.ok) {
@@ -308,7 +308,7 @@
     S.lyricsKey = key; S.lyrics = null;
     if (!t) return;
     const req = ++lyricsReq;
-    const r = await YT.lyrics(t.artist.replace(/\s*-\s*Topic$/, ''), t.title, t.duration).catch(() => null);
+    const r = await YTNet.lyrics(t.artist.replace(/\s*-\s*Topic$/, ''), t.title, t.duration).catch(() => null);
     if (req !== lyricsReq) return;
     S.lyrics = r;
     renderLyrics();
