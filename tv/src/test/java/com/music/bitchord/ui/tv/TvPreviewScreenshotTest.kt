@@ -8,9 +8,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.asImage
@@ -29,6 +27,8 @@ import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlaybackPosition
+import com.music.bitchord.ui.player.PlayerHost
+import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.playback.PlayerState
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.tv.player.TvNowPlayingScreen
@@ -86,6 +86,8 @@ class TvPreviewScreenshotTest {
             AppSettings.init(context, AuthStore(context))
             // The looping video artwork needs the network; a render has none.
             AppSettings.animatedCanvas.value = false
+            // The player backdrop reads host settings; a relaxed stub answers them.
+            PlayerPlatform.install(mockk<PlayerHost>(relaxed = true))
             // Every artwork request answers with one generated cover.
             SingletonImageLoader.setSafe { ctx ->
                 ImageLoader.Builder(ctx)
@@ -197,7 +199,9 @@ class TvPreviewScreenshotTest {
     private fun save(name: String) {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
-        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val root = composeRule.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bitmap))
         FileOutputStream(File(outDir, "$name.png")).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
