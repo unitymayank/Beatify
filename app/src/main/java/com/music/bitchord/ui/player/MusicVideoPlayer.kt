@@ -373,7 +373,10 @@ object MusicVideoEngine {
     // a stretch of smooth playback steps it back up, so it never stays low once
     // the network is good. A step up that stalls again waits twice as long
     // before the next try (capped), and the wait resets after a clean minute.
-    private var autoRung = 0
+    // Auto opens at 720p (rung 1) and earns 1080p after smooth playback: a cold start
+    // at 1080p needed a big download before the first frame and stuttered while it filled.
+    private var autoRung = 1
+    private var loadedAtMs = 0L
     private var readyOnce = false
     private var stalledAt = 0L
     private var lastChangeAt = System.currentTimeMillis()
@@ -529,6 +532,7 @@ object MusicVideoEngine {
             exo.prepare()
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = lastSeekAt
+            loadedAtMs = lastSeekAt
             startSync()
         }
     }
@@ -588,6 +592,13 @@ object MusicVideoEngine {
         exo.playWhenReady = true
         if (exo.playbackState == Player.STATE_BUFFERING) return
         val drift = exo.currentPosition - audioPos
+        // While the picture is still filling its buffer right after a load, leave it be:
+        // speed nudges and seeks then read as stutter. Only a large gap is corrected.
+        if (now - loadedAtMs < SETTLE_MS) {
+            if (abs(drift) > 2_500L && now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
+            else setSpeed(exo, speed)
+            return
+        }
         if (abs(drift) > SEEK_DRIFT_MS) {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
             return
@@ -629,6 +640,7 @@ object MusicVideoEngine {
     private const val MAX_UP_WAIT_MS = 120_000L
     private const val RESET_AFTER_MS = 60_000L
     private const val FULLSCREEN_HEIGHT = 1080
+    private const val SETTLE_MS = 8_000L
     private const val KEY_QUALITY = "quality"
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */

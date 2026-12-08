@@ -932,7 +932,7 @@ private fun SweptLyricLine(
 
     val right = alignsRight(line.text, alignEnd, laneLocked)
     Box(
-        modifier.lyricParticles(layout, translationProgress, glowRoom),
+        modifier.lyricParticles(layout, translationProgress, glowRoom).liquidGlass(),
         contentAlignment = if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft,
     ) {
         Text(
@@ -2842,35 +2842,51 @@ private fun Modifier.liquidGlass(): Modifier = this
             drawContent()
             return@drawWithContent
         }
-        // Soft drop shadow first: the glass lifts off the backdrop.
         val canvas = drawContext.canvas
-        canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), Paint().apply { alpha = 0.28f })
-        translate(0f, 2.5f) { this@drawWithContent.drawContent() }
+        val bounds = androidx.compose.ui.geometry.Rect(Offset.Zero, size)
+        val rim = 1.5.dp.toPx()
+        // Soft drop shadow: the glass lifts off the backdrop.
+        canvas.saveLayer(bounds, Paint().apply { alpha = 0.32f })
+        translate(0f, rim * 1.6f) { this@drawWithContent.drawContent() }
         canvas.restore()
+        // Body: the words with part of their ink taken out so the backdrop
+        // shows through, lit brighter along the top.
+        canvas.saveLayer(bounds, Paint())
         drawContent()
-        // Body: top-lit gradient over the ink only.
         drawRect(
             brush = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.78f),
-                0.45f to Color.White.copy(alpha = 0.22f),
-                0.85f to Color.White.copy(alpha = 0.10f),
-                1f to Color.White.copy(alpha = 0.45f),
+                0f to Color.Black.copy(alpha = 0.30f),
+                1f to Color.Black.copy(alpha = 0.62f),
             ),
-            blendMode = BlendMode.SrcAtop,
+            blendMode = BlendMode.DstOut,
         )
-        // Specular band, tilted, the glint that slides across glass.
         drawRect(
             brush = Brush.linearGradient(
-                0f to Color.Transparent,
-                0.38f to Color.Transparent,
-                0.5f to Color.White.copy(alpha = 0.55f),
-                0.62f to Color.Transparent,
+                0f to Color.White.copy(alpha = 0.30f),
+                0.5f to Color.Transparent,
                 1f to Color.Transparent,
                 start = Offset.Zero,
-                end = Offset(size.width, size.height * 2.2f),
+                end = Offset(size.width * 0.4f, size.height),
             ),
             blendMode = BlendMode.SrcAtop,
         )
+        canvas.restore()
+        // Lit rim on the top-left edges: the words minus themselves shifted in.
+        canvas.saveLayer(bounds, Paint())
+        drawContent()
+        canvas.saveLayer(bounds, Paint().apply { blendMode = BlendMode.DstOut })
+        translate(rim, rim) { this@drawWithContent.drawContent() }
+        canvas.restore()
+        drawRect(Color.White, blendMode = BlendMode.SrcIn)
+        canvas.restore()
+        // Fainter rim on the bottom-right edges.
+        canvas.saveLayer(bounds, Paint().apply { alpha = 0.55f })
+        drawContent()
+        canvas.saveLayer(bounds, Paint().apply { blendMode = BlendMode.DstOut })
+        translate(-rim, -rim) { this@drawWithContent.drawContent() }
+        canvas.restore()
+        drawRect(Color.White, blendMode = BlendMode.SrcIn)
+        canvas.restore()
     }
 
 /** [base] in the lyrics face when one is picked. */
@@ -3549,7 +3565,9 @@ internal fun DynamicWordLyrics(
             if (word != null) {
                 // About 0.6em a letter in a heavy face: wide enough to run past the
                 // screen, but no taller than the screen.
-                val size = minOf(2.2f * w / word.text.length.coerceAtLeast(1), h * 0.95f).coerceAtLeast(h * 0.35f)
+                val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                val size = minOf(0.82f * w / (word.text.length.coerceAtLeast(1) * 0.66f), h * 0.42f)
+                    .coerceAtLeast(h * 0.08f) / (LyricsFontStyle.scale * fontScale)
                 Text(
                     text = word.text,
                     style = TextStyle(fontSize = size.sp, fontWeight = FontWeight.Black, color = Color.White).withLyricsFont(),

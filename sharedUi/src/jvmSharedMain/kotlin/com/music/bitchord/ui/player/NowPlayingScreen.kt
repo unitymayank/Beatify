@@ -2397,15 +2397,31 @@ fun NowPlayingScreen(
                     song = song,
                     isPlaying = isPlaying,
                     background = { backgroundModifier ->
-                        val extra = FullscreenBackdropStyle.density
-                        fullArtworkBlurContent(
-                            if (extra > 0.01f) {
-                                backgroundModifier.blur(
-                                    (extra * FULLSCREEN_EXTRA_BLUR_DP).dp,
-                                    androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded,
+                        // 1 is the soft blurred cover the screen always had. Below it the
+                        // cover itself comes up over that, less and less blurred, to a
+                        // sharp picture at 0 (the baked blur is already so diffuse that
+                        // blurring it further changes nothing you can see).
+                        val level = FullscreenBackdropStyle.density
+                        Box(backgroundModifier) {
+                            fullArtworkBlurContent(Modifier.fillMaxSize())
+                            if (level < 0.98f && ambientBlurUrl != null) {
+                                coil3.compose.AsyncImage(
+                                    model = ambientBlurUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .then(
+                                            if (level > 0.02f) Modifier.blur(
+                                                (level * FULLSCREEN_EXTRA_BLUR_DP).dp,
+                                                androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded,
+                                            ) else Modifier,
+                                        )
+                                        .graphicsLayer { alpha = (1f - level).coerceIn(0f, 1f) },
                                 )
-                            } else backgroundModifier,
-                        )
+                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f * (1f - level))))
+                            }
+                        }
                     },
                     onExitFullscreen = exitMusicFullscreen,
                     scrubber = {
@@ -5022,7 +5038,7 @@ private fun MadeWithLoveFooter() {
  * Set from the app process, same pattern as the lyrics font.
  */
 object FullscreenBackdropStyle {
-    var density by androidx.compose.runtime.mutableStateOf(0f)
+    var density by androidx.compose.runtime.mutableStateOf(1f)
 }
 
 private const val FULLSCREEN_EXTRA_BLUR_DP = 48f

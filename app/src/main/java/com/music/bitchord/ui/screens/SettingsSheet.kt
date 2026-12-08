@@ -294,6 +294,8 @@ fun SettingsScreen(
     val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
     val lyricsLiquidGlass by AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle()
     val dynamicLyricsFullscreen by AppSettings.dynamicLyricsFullscreen.collectAsStateWithLifecycle()
+    val lyricsOffsetMs by AppSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val lyricsCardLogo by AppSettings.lyricsCardLogo.collectAsStateWithLifecycle()
     val fullscreenBlurDensity by AppSettings.fullscreenBlurDensity.collectAsStateWithLifecycle()
     val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
     val playbackVersion by AppSettings.playbackVersion.collectAsStateWithLifecycle()
@@ -1350,6 +1352,178 @@ fun SettingsScreen(
             }
         }
 
+        // Lyrics get a group of their own under Appearance. The rows are the
+        // ones that used to trail the Appearance group, on the same settings.
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.lyrics_group)) {
+            // This row replaced the old "Synced lyrics" switch, which is still
+            // the setting that turns the lookup itself off. Someone who switched
+            // that off before the change would be left without lyrics and no
+            // row to bring them back, so the line counts as hidden while
+            // either is set, and showing it turns lyrics back on too.
+            val lyricsHidden = hideLyricsPreview || !syncedLyrics
+            val setLyricsHidden: (Boolean) -> Unit = { hide ->
+                AppSettings.setHideLyricsPreview(hide)
+                if (!hide && !syncedLyrics) AppSettings.setSyncedLyrics(true)
+            }
+            val hideLyricsTitle = stringResource(R.string.hide_lyrics_preview)
+            row(hideLyricsTitle, "lyrics", "hide", "preview", "synced", "translation", "lrclib") {
+                SettingsRow(
+                    icon = SfIcons.VisibilityOff,
+                    title = hideLyricsTitle,
+                    subtitle = stringResource(R.string.hide_lyrics_preview_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lyricsHidden,
+                            onCheckedChange = setLyricsHidden,
+                        )
+                    },
+                    onClick = { setLyricsHidden(!lyricsHidden) },
+                )
+            }
+            // Nothing to choose between while the feature is off, and the
+            // sources are third-party services being reached on the user's
+            // connection — which is the part worth being able to narrow.
+            run {
+                val lyricsBlurTitle = stringResource(R.string.blur_unfocused_lyrics)
+                row(lyricsBlurTitle, "lyrics", "blur") {
+                    SettingsRow(
+                        icon = SfIcons.BlurOn,
+                        title = lyricsBlurTitle,
+                        subtitle = stringResource(R.string.blur_unfocused_lyrics_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = lyricsBlur,
+                                onCheckedChange = AppSettings::setLyricsBlur,
+                            )
+                        },
+                        onClick = { AppSettings.setLyricsBlur(!lyricsBlur) },
+                    )
+                }
+                val lyricsSourcesTitle = stringResource(R.string.lyrics_sources)
+                row(lyricsSourcesTitle, "lyrics", "lrclib") {
+                    SettingsRow(
+                        icon = SfIcons.Language,
+                        title = lyricsSourcesTitle,
+                        subtitle = lyricsSources
+                            .sortedBy { it.ordinal }
+                            .joinToString(", ") { it.label }
+                            .ifEmpty { stringResource(R.string.no_lyrics_sources_enabled) },
+                        trailing = { Chevron() },
+                        onClick = onLyricsSources,
+                    )
+                }
+                val lyricsFontTitle = stringResource(R.string.lyrics_font)
+                row(lyricsFontTitle, "lyrics", "font", "typeface") {
+                    SettingsRow(
+                        icon = SfIcons.Font,
+                        title = lyricsFontTitle,
+                        subtitle = stringResource(R.string.lyrics_font_subtitle),
+                        value = lyricsFont?.localizedLabel() ?: stringResource(R.string.lyrics_font_app),
+                        onClick = { onOpenChoice(SettingsChoiceKind.LYRICS_FONT) },
+                    )
+                }
+                val lyricsSizeTitle = stringResource(R.string.lyrics_font_size)
+                row(lyricsSizeTitle, "lyrics", "font", "size", "text", "bigger", "smaller") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(SfIcons.Font, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onBackground)
+                            Spacer(Modifier.width(12.dp))
+                            Text(lyricsSizeTitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                            Text(String.format(Locale.US, "%.2fx", lyricsFontScale).replace(Regex("0$"), ""), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        WakeSlider(
+                            value = (lyricsFontScale - 0.8f) / 0.8f,
+                            onValueChange = { AppSettings.setLyricsFontScale(0.8f + it * 0.8f) },
+                            restHeight = 16.dp,
+                            activeColor = MaterialTheme.colorScheme.onBackground,
+                            inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                        )
+                    }
+                }
+                val lyricsGlassTitle = stringResource(R.string.lyrics_liquid_glass)
+                row(lyricsGlassTitle, "lyrics", "liquid", "glass", "ios", "translucent") {
+                    SettingsRow(
+                        icon = SfIcons.Font,
+                        title = lyricsGlassTitle,
+                        subtitle = stringResource(R.string.lyrics_liquid_glass_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = lyricsLiquidGlass,
+                                onCheckedChange = { AppSettings.setLyricsLiquidGlass(it) },
+                            )
+                        },
+                        onClick = { AppSettings.setLyricsLiquidGlass(!lyricsLiquidGlass) },
+                    )
+                }
+                val dynamicLyricsTitle = stringResource(R.string.dynamic_lyrics_fullscreen)
+                row(dynamicLyricsTitle, "lyrics", "dynamic", "full screen", "word", "huge") {
+                    SettingsRow(
+                        icon = SfIcons.Font,
+                        title = dynamicLyricsTitle,
+                        subtitle = stringResource(R.string.dynamic_lyrics_fullscreen_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = dynamicLyricsFullscreen,
+                                onCheckedChange = { AppSettings.setDynamicLyricsFullscreen(it) },
+                            )
+                        },
+                        onClick = { AppSettings.setDynamicLyricsFullscreen(!dynamicLyricsFullscreen) },
+                    )
+                }
+                val lyricsOffsetTitle = stringResource(R.string.lyrics_offset)
+                row(lyricsOffsetTitle, "lyrics", "offset", "sync", "delay", "timing") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(SfIcons.Font, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onBackground)
+                            Spacer(Modifier.width(12.dp))
+                            Text(lyricsOffsetTitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                            Text(String.format(Locale.US, "%+.2f s", lyricsOffsetMs / 1000f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        WakeSlider(
+                            value = (lyricsOffsetMs + 5000) / 10000f,
+                            onValueChange = { AppSettings.setLyricsOffsetMs((Math.round((it * 10000f - 5000f) / 50f) * 50)) },
+                            restHeight = 16.dp,
+                            activeColor = MaterialTheme.colorScheme.onBackground,
+                            inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                        )
+                    }
+                }
+                val lyricsLogoTitle = stringResource(R.string.lyrics_card_logo_setting)
+                row(lyricsLogoTitle, "lyrics", "share", "card", "logo") {
+                    SettingsRow(
+                        icon = SfIcons.Font,
+                        title = lyricsLogoTitle,
+                        trailing = {
+                            IosSwitch(
+                                checked = lyricsCardLogo,
+                                onCheckedChange = { AppSettings.setLyricsCardLogo(it) },
+                            )
+                        },
+                        onClick = { AppSettings.setLyricsCardLogo(!lyricsCardLogo) },
+                    )
+                }
+                val translationLanguageTitle = stringResource(R.string.translation_language)
+                row(translationLanguageTitle, "lyrics", "translate") {
+                    SettingsRow(
+                        icon = SfIcons.Translate,
+                        title = translationLanguageTitle,
+                        subtitle = if (translationLanguage.isBlank()) {
+                            stringResource(R.string.translation_language_subtitle)
+                        } else {
+                            translationLanguageName(
+                                translationLanguage,
+                                AppCompatDelegate.getApplicationLocales().get(0) ?: Locale.getDefault(),
+                            )
+                        },
+                        trailing = { Chevron() },
+                        onClick = onTranslationLanguage,
+                    )
+                }
+            }
+        }
+
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
@@ -1529,7 +1703,7 @@ fun SettingsScreen(
                         Icon(SfIcons.BlurOn, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onBackground)
                         Spacer(Modifier.width(12.dp))
                         Text(fullscreenBlurTitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
-                        Text(if (fullscreenBlurDensity <= 0.01f) "Default" else "+" + Math.round(fullscreenBlurDensity * 100) + "%", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (fullscreenBlurDensity >= 0.98f) "Full blur" else if (fullscreenBlurDensity <= 0.02f) "Sharp" else Math.round(fullscreenBlurDensity * 100).toString() + "%", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.height(6.dp))
                     WakeSlider(
@@ -1699,145 +1873,6 @@ fun SettingsScreen(
                         )
                         Chevron()
                     }
-                }
-            }
-        }
-
-        // Lyrics get a group of their own under Appearance. The rows are the
-        // ones that used to trail the Appearance group, on the same settings.
-        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.lyrics_group)) {
-            // This row replaced the old "Synced lyrics" switch, which is still
-            // the setting that turns the lookup itself off. Someone who switched
-            // that off before the change would be left without lyrics and no
-            // row to bring them back, so the line counts as hidden while
-            // either is set, and showing it turns lyrics back on too.
-            val lyricsHidden = hideLyricsPreview || !syncedLyrics
-            val setLyricsHidden: (Boolean) -> Unit = { hide ->
-                AppSettings.setHideLyricsPreview(hide)
-                if (!hide && !syncedLyrics) AppSettings.setSyncedLyrics(true)
-            }
-            val hideLyricsTitle = stringResource(R.string.hide_lyrics_preview)
-            row(hideLyricsTitle, "lyrics", "hide", "preview", "synced", "translation", "lrclib") {
-                SettingsRow(
-                    icon = SfIcons.VisibilityOff,
-                    title = hideLyricsTitle,
-                    subtitle = stringResource(R.string.hide_lyrics_preview_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = lyricsHidden,
-                            onCheckedChange = setLyricsHidden,
-                        )
-                    },
-                    onClick = { setLyricsHidden(!lyricsHidden) },
-                )
-            }
-            // Nothing to choose between while the feature is off, and the
-            // sources are third-party services being reached on the user's
-            // connection — which is the part worth being able to narrow.
-            run {
-                val lyricsBlurTitle = stringResource(R.string.blur_unfocused_lyrics)
-                row(lyricsBlurTitle, "lyrics", "blur") {
-                    SettingsRow(
-                        icon = SfIcons.BlurOn,
-                        title = lyricsBlurTitle,
-                        subtitle = stringResource(R.string.blur_unfocused_lyrics_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = lyricsBlur,
-                                onCheckedChange = AppSettings::setLyricsBlur,
-                            )
-                        },
-                        onClick = { AppSettings.setLyricsBlur(!lyricsBlur) },
-                    )
-                }
-                val lyricsSourcesTitle = stringResource(R.string.lyrics_sources)
-                row(lyricsSourcesTitle, "lyrics", "lrclib") {
-                    SettingsRow(
-                        icon = SfIcons.Language,
-                        title = lyricsSourcesTitle,
-                        subtitle = lyricsSources
-                            .sortedBy { it.ordinal }
-                            .joinToString(", ") { it.label }
-                            .ifEmpty { stringResource(R.string.no_lyrics_sources_enabled) },
-                        trailing = { Chevron() },
-                        onClick = onLyricsSources,
-                    )
-                }
-                val lyricsFontTitle = stringResource(R.string.lyrics_font)
-                row(lyricsFontTitle, "lyrics", "font", "typeface") {
-                    SettingsRow(
-                        icon = SfIcons.Font,
-                        title = lyricsFontTitle,
-                        subtitle = stringResource(R.string.lyrics_font_subtitle),
-                        value = lyricsFont?.localizedLabel() ?: stringResource(R.string.lyrics_font_app),
-                        onClick = { onOpenChoice(SettingsChoiceKind.LYRICS_FONT) },
-                    )
-                }
-                val lyricsSizeTitle = stringResource(R.string.lyrics_font_size)
-                row(lyricsSizeTitle, "lyrics", "font", "size", "text", "bigger", "smaller") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(SfIcons.Font, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onBackground)
-                            Spacer(Modifier.width(12.dp))
-                            Text(lyricsSizeTitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
-                            Text(String.format(Locale.US, "%.2fx", lyricsFontScale).replace(Regex("0$"), ""), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        WakeSlider(
-                            value = (lyricsFontScale - 0.8f) / 0.8f,
-                            onValueChange = { AppSettings.setLyricsFontScale(0.8f + it * 0.8f) },
-                            restHeight = 16.dp,
-                            activeColor = MaterialTheme.colorScheme.onBackground,
-                            inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                        )
-                    }
-                }
-                val lyricsGlassTitle = stringResource(R.string.lyrics_liquid_glass)
-                row(lyricsGlassTitle, "lyrics", "liquid", "glass", "ios", "translucent") {
-                    SettingsRow(
-                        icon = SfIcons.Font,
-                        title = lyricsGlassTitle,
-                        subtitle = stringResource(R.string.lyrics_liquid_glass_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = lyricsLiquidGlass,
-                                onCheckedChange = { AppSettings.setLyricsLiquidGlass(it) },
-                            )
-                        },
-                        onClick = { AppSettings.setLyricsLiquidGlass(!lyricsLiquidGlass) },
-                    )
-                }
-                val dynamicLyricsTitle = stringResource(R.string.dynamic_lyrics_fullscreen)
-                row(dynamicLyricsTitle, "lyrics", "dynamic", "full screen", "word", "huge") {
-                    SettingsRow(
-                        icon = SfIcons.Font,
-                        title = dynamicLyricsTitle,
-                        subtitle = stringResource(R.string.dynamic_lyrics_fullscreen_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = dynamicLyricsFullscreen,
-                                onCheckedChange = { AppSettings.setDynamicLyricsFullscreen(it) },
-                            )
-                        },
-                        onClick = { AppSettings.setDynamicLyricsFullscreen(!dynamicLyricsFullscreen) },
-                    )
-                }
-                val translationLanguageTitle = stringResource(R.string.translation_language)
-                row(translationLanguageTitle, "lyrics", "translate") {
-                    SettingsRow(
-                        icon = SfIcons.Translate,
-                        title = translationLanguageTitle,
-                        subtitle = if (translationLanguage.isBlank()) {
-                            stringResource(R.string.translation_language_subtitle)
-                        } else {
-                            translationLanguageName(
-                                translationLanguage,
-                                AppCompatDelegate.getApplicationLocales().get(0) ?: Locale.getDefault(),
-                            )
-                        },
-                        trailing = { Chevron() },
-                        onClick = onTranslationLanguage,
-                    )
                 }
             }
         }
