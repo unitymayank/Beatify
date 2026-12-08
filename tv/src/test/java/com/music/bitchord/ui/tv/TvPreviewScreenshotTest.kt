@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.asImage
@@ -199,7 +200,7 @@ class TvPreviewScreenshotTest {
     private fun save(name: String) {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
-        val root = composeRule.activity.window.decorView
+        val root = composeRule.onRoot().fetchSemanticsNode().root!!.view
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bitmap))
         FileOutputStream(File(outDir, "$name.png")).use { out ->
