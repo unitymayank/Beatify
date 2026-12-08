@@ -467,11 +467,14 @@ class MainActivity : AppCompatActivity() {
             // The design tokens follow the resolved theme; the dark set is the
             // shipped spec, so dark mode cannot drift.
             androidx.compose.runtime.SideEffect { com.music.bitchord.ui.design.BDT.applyTheme(darkTheme) }
-            val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
-            val lyricsFont by AppSettings.lyricsFont.collectAsStateWithLifecycle()
-            val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
-            val lyricsLiquidGlass by AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle()
-            val fullscreenBlurDensity by AppSettings.fullscreenBlurDensity.collectAsStateWithLifecycle()
+            // Read here, in composition, so a change recomposes this scope. A
+            // `by` delegate read only inside the SideEffect lambda is not
+            // tracked, which left these settings frozen until the next restart.
+            val animationScale = AppSettings.animationScale.collectAsStateWithLifecycle().value
+            val lyricsFont = AppSettings.lyricsFont.collectAsStateWithLifecycle().value
+            val lyricsFontScale = AppSettings.lyricsFontScale.collectAsStateWithLifecycle().value
+            val lyricsLiquidGlass = AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle().value
+            val fullscreenBlurDensity = AppSettings.fullscreenBlurDensity.collectAsStateWithLifecycle().value
             androidx.compose.runtime.SideEffect {
                 com.music.bitchord.ui.design.BDT.AnimationSpeed = animationScale
                 com.music.bitchord.ui.player.LyricsFontStyle.family = lyricsFont?.let(::appFontFamily)
