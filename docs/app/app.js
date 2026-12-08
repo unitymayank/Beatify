@@ -28,7 +28,8 @@
     mini: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 15 4 20m0 0v-4m0 4h4M15 9l5-5m0 0v4m0-4h-4"/></svg>',
     expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/></svg>',
     full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg>',
-    mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>'
+    mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5.5 14.5 12 8l6.5 6.5"/></svg>'
   };
 
   /* ---------- persistent state ---------- */
@@ -46,7 +47,7 @@
     quick: [], quickState: 'idle',
     lyrics: null, lyricsKey: '',
     miniMode: false, npOpen: false, npTab: 'lyrics', krOpen: false,
-    skipLog: []
+    skipLog: [], lyrOffset: 0
   };
 
   function toast(msg) {
@@ -123,6 +124,10 @@
 
   function renderAll() {
     applyTheme();
+    /* if a stale cached index.html lacks an overlay container, never hide the app for it */
+    if (S.miniMode && !$('#miniplayer')) S.miniMode = false;
+    if (S.npOpen && !$('#nowplaying')) S.npOpen = false;
+    if (S.krOpen && !$('#karaoke')) S.krOpen = false;
     renderSidebar(); renderToolbar(); renderMain(); renderRightPanel(); renderPlayerBar(); renderMini(); renderNP(); renderKaraoke();
     document.body.classList.toggle('mini-on', S.miniMode);
     document.body.classList.toggle('np-on', S.npOpen);
@@ -339,11 +344,32 @@
         <div class="microlabel" style="margin:10px 2px 6px">NEXT UP // ${Math.max(Player.S.queue.length - Player.S.qIndex - 1, 0)}</div>
         <div class="rp-list">${qRows}</div>
         <button class="danger-link" id="clear-q" style="margin-top:8px;align-self:flex-start">Clear Queue</button>
-      ` : `<div class="rp-lyrics lrc-box" id="rp-lr-lines"></div>`}`;
+      ` : loffCtl() + `<div class="rp-lyrics lrc-box" id="rp-lr-lines"></div>`}`;
     $$('#rightpanel [data-rp]').forEach(b => b.onclick = () => { S.rightPanel = b.dataset.rp; renderRightPanel(); renderLyrics(); });
     $$('#rightpanel [data-qjump]').forEach(b => b.onclick = () => Player.jump(+b.dataset.qjump));
     const cq = $('#clear-q'); if (cq) cq.onclick = () => { Player.S.queue = []; Player.S.qIndex = -1; Player.pauseAll(); Player.S.track = null; Player.S.playing = false; renderAll(); };
+    bindLoff();
     renderLyrics();
+  }
+
+  /* lyrics sync nudge: some videos have intros/ads the LRC does not know
+     about, so a fixed per-song offset shifts every lyric line. + delays the
+     lyrics (they were running ahead), - brings them earlier. */
+  function fmtOff() { const o = S.lyrOffset || 0; return o === 0 ? '0s' : (o > 0 ? '+' : '\u2212') + Math.abs(o) + 's'; }
+  function nudgeLoff(d) {
+    S.lyrOffset = Math.round(((S.lyrOffset || 0) + d) * 10) / 10;
+    const t = Player.S.track;
+    if (t) store.set('bf_loff_' + t.id, S.lyrOffset);
+    $$('.loff-val').forEach(el => el.textContent = fmtOff());
+    syncLyrics._last = -2; tickNP._last = -2; krLine = -2;
+    toast('Lyrics ' + (S.lyrOffset === 0 ? 'back in sync' : (S.lyrOffset > 0 ? 'delayed ' : 'earlier ') + Math.abs(S.lyrOffset) + 's'));
+  }
+  function bindLoff() {
+    $$('[data-loff]').forEach(b => b.onclick = (e) => { e.stopPropagation(); nudgeLoff(+b.dataset.loff); });
+  }
+  function loffCtl() {
+    return `<div class="lyr-ctl" title="If lyrics run ahead or behind, nudge them"><span class="microlabel">SYNC</span>
+      <button class="loff-btn" data-loff="-0.5">\u2212</button><span class="loff-val">${fmtOff()}</span><button class="loff-btn" data-loff="0.5">+</button></div>`;
   }
 
   let lyricsReq = 0;
@@ -351,6 +377,7 @@
     const key = t ? t.id : '';
     if (key === S.lyricsKey) return;
     S.lyricsKey = key; S.lyrics = null;
+    S.lyrOffset = +(store.get('bf_loff_' + key, 0));
     if (!t) return;
     const req = ++lyricsReq;
     const r = await YTNet.lyrics(t.artist.replace(/\s*-\s*Topic$/, ''), t.title, t.duration).catch(() => null);
@@ -373,6 +400,7 @@
     }
   }
   function syncLyrics(cur) {
+    cur = cur - (S.lyrOffset || 0);
     const box = $('#rp-lr-lines');
     if (!box || !S.lyrics || !S.lyrics.synced) return;
     const lines = S.lyrics.synced;
@@ -540,9 +568,9 @@
           <button class="icon-btn mpw-play" data-mctl="play" title="Play / pause">${Player.S.playing ? I.pause : I.play}</button>
           <button class="icon-btn" data-mctl="next" title="Next">${I.next}</button>
         </div>
-        <div class="mpw-top">
-          <button class="icon-btn" data-mctl="expand" title="Now Playing">${I.expand}</button>
-          <button class="icon-btn" data-mctl="close" title="Back to Beatify">&times;</button>
+        <div class="mpw-side">
+          <button class="icon-btn" data-mctl="expand" title="Now Playing screen">${I.expand}</button>
+          <button class="icon-btn mpw-restore" data-mctl="close" title="Back to full player">${I.up}</button>
         </div>
       </div>`;
     $$('#miniplayer [data-mctl]').forEach(b => b.onclick = (e) => {
@@ -597,7 +625,7 @@
             <div class="microlabel" style="margin:10px 2px 6px">NOW: ${esc(t.title)}</div>
             <div class="microlabel" style="margin:4px 2px 6px">NEXT UP // ${Math.max(q.length - qi - 1, 0)}</div>
             <div class="rp-list np-list">${nextRows || '<div class="empty-state" style="padding:24px">Queue is empty - turn on Autoplay</div>'}</div>
-          ` : `<div class="np-lyrics" id="np-lr-lines"></div>`}
+          ` : loffCtl() + `<div class="np-lyrics" id="np-lr-lines"></div>`}
         </section>
         <section class="np-right">
           <div class="np-artwrap"><img class="np-art" src="${esc(t.thumb || YTNet.thumb(t.id))}" alt=""></div>
@@ -630,6 +658,7 @@
       else if (c === 'repeatone') { Player.setRepeatOne(Player.S.repeat !== 'one'); toast(Player.S.repeat === 'one' ? 'Repeating this song' : 'Repeat off'); }
       else if (c === 'autoplay') { Player.toggleAutoplay(); toast('Autoplay ' + (Player.S.autoplay ? 'on - similar songs will follow' : 'off')); }
     });
+    bindLoff();
     renderNPLyrics();
     tickNP();
   }
@@ -650,6 +679,7 @@
   function tickNP(cur, dur) {
     if (!S.npOpen) return;
     if (cur == null) { const p = Player.pos(); cur = p.cur; dur = p.dur; }
+    const lcur = cur - (S.lyrOffset || 0);
     const run = $('#np-run');
     if (run) run.style.width = (dur > 0 ? clampN(cur / dur, 0, 1) * 100 : 0) + '%';
     const pe = $('#np-elapsed'), pt = $('#np-total');
@@ -659,7 +689,7 @@
     if (box && S.lyrics && S.lyrics.synced) {
       const lines = S.lyrics.synced;
       let ci = -1;
-      for (let i = 0; i < lines.length; i++) { if (lines[i].t <= cur + 0.15) ci = i; else break; }
+      for (let i = 0; i < lines.length; i++) { if (lines[i].t <= lcur + 0.15) ci = i; else break; }
       if (ci !== tickNP._last) {
         tickNP._last = ci;
         $$('#np-lr-lines .lr-line').forEach((el, i) => {
@@ -758,12 +788,13 @@
   function tickKaraoke(cur, dur) {
     if (!S.krOpen) { krLine = -2; return; }
     if (cur == null) { const p = Player.pos(); cur = p.cur; dur = p.dur; }
+    const lcur = cur - (S.lyrOffset || 0);
     const pe = $('#kr-elapsed'), pt = $('#kr-total');
     if (pe) pe.textContent = fmt(cur);
     if (pt && dur > 0 && isFinite(dur)) pt.textContent = fmt(dur);
     if (!krData || !krData.length) return;
     let ci = -1;
-    for (let i = 0; i < krData.length; i++) { if (krData[i].t <= cur + 0.1) ci = i; else break; }
+    for (let i = 0; i < krData.length; i++) { if (krData[i].t <= lcur + 0.1) ci = i; else break; }
     const curEl = $('#kr-cur'), nextEl = $('#kr-next');
     if (!curEl) return;
     if (ci !== krLine) {
@@ -781,8 +812,8 @@
       for (let j = 0; j < ws.length; j++) {
         const wt = +ws[j].dataset.wt;
         const nt = j + 1 < ws.length ? +ws[j + 1].dataset.wt : krData[ci].endT;
-        ws[j].classList.toggle('sung', cur >= wt);
-        ws[j].classList.toggle('now', cur >= wt && cur < nt);
+        ws[j].classList.toggle('sung', lcur >= wt);
+        ws[j].classList.toggle('now', lcur >= wt && lcur < nt);
       }
     }
   }
@@ -802,6 +833,13 @@
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
       if (e.key !== 'Escape') return;
       e.target.blur(); return;
+    }
+    if (e.key === 'Escape') {
+      /* layered way back: karaoke -> Now Playing -> mini player -> full app */
+      if (S.krOpen) closeKaraoke();
+      else if (S.npOpen) { S.npOpen = false; renderAll(); }
+      else if (S.miniMode) { S.miniMode = false; renderAll(); }
+      return;
     }
     if (e.code === 'Space') { e.preventDefault(); Player.toggle(); }
     else if (e.key === 'ArrowRight' && e.shiftKey) Player.next(false);

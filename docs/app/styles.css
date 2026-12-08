@@ -657,3 +657,12 @@ body.np-on #yt-mini { bottom: 190px; }
 .sk-bar{height:10px;border-radius:5px;background:var(--glass);animation:skpulse 1.2s ease-in-out infinite}
 .sk-bar.thin{height:8px;opacity:.7}
 @keyframes skpulse{0%,100%{opacity:.45}50%{opacity:1}}
+
+/* ---------- lyrics sync nudge + mini restore ---------- */
+.lyr-ctl{display:flex;align-items:center;gap:8px;padding:2px 6px 10px;opacity:.85}
+.loff-btn{width:24px;height:24px;border-radius:50%;border:1px solid var(--border);background:var(--glass);color:var(--text);font-size:14px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.loff-btn:hover{background:var(--hover)}
+.loff-val{font-family:var(--font-mono);font-size:10.5px;color:var(--text2);min-width:34px;text-align:center}
+.mpw-side{display:flex;gap:2px;flex:none;padding-left:8px;border-left:1px solid var(--border)}
+.mpw-side .icon-btn svg{width:15px;height:15px}
+.mpw-restore{color:var(--red)}
