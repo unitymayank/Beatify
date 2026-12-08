@@ -507,6 +507,7 @@ object AppSettings {
     /** Lyrics font size, 0.8x to 1.6x of the shipped size. */
     val lyricsFontScale = MutableStateFlow(1.0f)
     val lyricsLiquidGlass = MutableStateFlow(false)
+    val dynamicLyricsFullscreen = MutableStateFlow(false)
     val fullscreenBlurDensity = MutableStateFlow(0f)
 
     /** App-wide animation speed: 1x (as shipped) to 5x, higher is faster. */
@@ -1203,6 +1204,7 @@ object AppSettings {
         }.getOrDefault(AppFont.DEFAULT)
         lyricsFontScale.value = prefs.getFloat(KEY_LYRICS_FONT_SCALE, 1.0f).coerceIn(0.8f, 1.6f)
         lyricsLiquidGlass.value = prefs.getBoolean(KEY_LYRICS_LIQUID_GLASS, false)
+        dynamicLyricsFullscreen.value = prefs.getBoolean(KEY_DYNAMIC_LYRICS_FULLSCREEN, false)
         fullscreenBlurDensity.value = prefs.getFloat(KEY_FULLSCREEN_BLUR_DENSITY, 0f).coerceIn(0f, 1f)
         lyricsFont.value = prefs.getString(KEY_LYRICS_FONT, null)
             ?.let { name -> runCatching { AppFont.valueOf(name) }.getOrNull() }
@@ -1703,6 +1705,11 @@ object AppSettings {
         val clamped = Math.round(value.coerceIn(0f, 1f) * 20f) / 20f
         fullscreenBlurDensity.value = clamped
         prefs.edit().putFloat(KEY_FULLSCREEN_BLUR_DENSITY, clamped).apply()
+    }
+
+    fun setDynamicLyricsFullscreen(enabled: Boolean) {
+        dynamicLyricsFullscreen.value = enabled
+        prefs.edit().putBoolean(KEY_DYNAMIC_LYRICS_FULLSCREEN, enabled).apply()
     }
 
     fun setLyricsLiquidGlass(enabled: Boolean) {
@@ -2623,6 +2630,7 @@ object AppSettings {
     private const val KEY_LYRICS_FONT = "lyrics_font"
     private const val KEY_LYRICS_FONT_SCALE = "lyrics_font_scale"
     private const val KEY_LYRICS_LIQUID_GLASS = "lyrics_liquid_glass"
+    private const val KEY_DYNAMIC_LYRICS_FULLSCREEN = "dynamic_lyrics_fullscreen"
     private const val KEY_FULLSCREEN_BLUR_DENSITY = "fullscreen_blur_density"
     private const val KEY_ANIMATION_SCALE = "animation_scale"
     private const val KEY_PLAYBACK_VERSION = "playback_version"

@@ -474,12 +474,14 @@ class MainActivity : AppCompatActivity() {
             val lyricsFont = AppSettings.lyricsFont.collectAsStateWithLifecycle().value
             val lyricsFontScale = AppSettings.lyricsFontScale.collectAsStateWithLifecycle().value
             val lyricsLiquidGlass = AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle().value
+            val dynamicLyricsFullscreen = AppSettings.dynamicLyricsFullscreen.collectAsStateWithLifecycle().value
             val fullscreenBlurDensity = AppSettings.fullscreenBlurDensity.collectAsStateWithLifecycle().value
             androidx.compose.runtime.SideEffect {
                 com.music.bitchord.ui.design.BDT.AnimationSpeed = animationScale
                 com.music.bitchord.ui.player.LyricsFontStyle.family = lyricsFont?.let(::appFontFamily)
                 com.music.bitchord.ui.player.LyricsFontStyle.scale = lyricsFontScale
                 com.music.bitchord.ui.player.LyricsFontStyle.glass = lyricsLiquidGlass
+                com.music.bitchord.ui.player.LyricsFontStyle.dynamicFullscreen = dynamicLyricsFullscreen
                 com.music.bitchord.ui.player.FullscreenBackdropStyle.density = fullscreenBlurDensity
             }
             BitChordTheme(darkTheme = darkTheme, font = appFont, skin = appSkin, classic = false) {

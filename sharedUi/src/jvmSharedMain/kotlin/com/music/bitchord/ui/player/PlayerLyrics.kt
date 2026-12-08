@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -2818,6 +2819,9 @@ object LyricsFontStyle {
 
     /** Liquid glass lyrics: the words are drawn as translucent, lit glass. Off by default. */
     var glass by mutableStateOf(false)
+
+    /** Dynamic lyrics in full screen: one huge word at a time, in time with the vocal. Off by default. */
+    var dynamicFullscreen by mutableStateOf(false)
 }
 
 /**
@@ -3452,4 +3456,119 @@ internal fun FullscreenLyricLine(
         modifier = modifier,
         large = true,
     )
+}
+
+/** One word of the dynamic full screen, with the stretch of the song it is shown over. */
+private class DynamicWord(val startMs: Long, val endMs: Long, val text: String)
+
+/**
+ * Every word of [lines] in time order. A word-synced line gives its own words
+ * and timings. A line with only a line stamp has its words timed by an
+ * estimate: the line's span (to its sung-until stamp, else the next line's
+ * stamp, else three seconds, never more than eight) shared out by how many
+ * letters each word has.
+ */
+private fun dynamicWords(lines: List<LyricLine>): List<DynamicWord> {
+    val out = ArrayList<DynamicWord>()
+    lines.forEachIndexed { i, line ->
+        if (line.isGap) return@forEachIndexed
+        if (line.isWordSynced) {
+            line.words.forEach { w ->
+                val t = w.text.trim().replace("(", "").replace(")", "")
+                if (t.isNotEmpty()) out.add(DynamicWord(w.startMs, w.endMs.coerceAtLeast(w.startMs + 1), t))
+            }
+        } else {
+            val parts = line.text.replace("(", "").replace(")", "").split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (parts.isEmpty()) return@forEachIndexed
+            val next = lines.drop(i + 1).firstOrNull { !it.isGap && it.timeMs > line.timeMs }?.timeMs
+            val end = (line.sungUntilMs ?: next ?: (line.timeMs + 3000L)).coerceIn(line.timeMs + 400L, line.timeMs + 8000L)
+            val total = parts.sumOf { it.length.coerceAtLeast(1) }.toFloat()
+            var at = line.timeMs.toFloat()
+            parts.forEach { p ->
+                val span = (end - line.timeMs) * (p.length.coerceAtLeast(1) / total)
+                out.add(DynamicWord(at.toLong(), (at + span).toLong().coerceAtLeast(at.toLong() + 1), p))
+                at += span
+            }
+        }
+    }
+    out.sortBy { it.startMs }
+    return out
+}
+
+/**
+ * Dynamic lyrics for full screen: only the word being sung, set huge enough to
+ * run past the screen's edges, replaced by the next word the moment it starts.
+ * The clock is the lyrics panel's own, so it follows seeks, pauses and the
+ * lyrics offset the same way. A word stays up until the next one starts when
+ * they are close together, and goes at its own end when a pause follows.
+ */
+@Composable
+internal fun DynamicWordLyrics(
+    lines: List<LyricLine>,
+    trackKey: Any,
+    playhead: LyricPlayhead,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val words = remember(lines) { dynamicWords(lines) }
+    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
+    val current by remember(words) {
+        derivedStateOf {
+            val t = clock.longValue
+            var lo = 0
+            var hi = words.size - 1
+            var idx = -1
+            while (lo <= hi) {
+                val mid = (lo + hi) ushr 1
+                if (words[mid].startMs <= t) { idx = mid; lo = mid + 1 } else hi = mid - 1
+            }
+            if (idx < 0) {
+                -1
+            } else {
+                val w = words[idx]
+                val nextStart = words.getOrNull(idx + 1)?.startMs
+                val close = nextStart != null && nextStart - w.endMs <= 900L
+                if (t > w.endMs + 350L && !close) -1 else idx
+            }
+        }
+    }
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val w = maxWidth.value
+        val h = maxHeight.value
+        AnimatedContent(
+            targetState = current,
+            transitionSpec = {
+                (fadeIn(tween(BDT.speedMs(120))) + androidx.compose.animation.scaleIn(tween(BDT.speedMs(160)), initialScale = 0.72f)) togetherWith
+                    (fadeOut(tween(BDT.speedMs(90))) + androidx.compose.animation.scaleOut(tween(BDT.speedMs(130)), targetScale = 1.2f)) using
+                    SizeTransform(clip = false)
+            },
+            contentAlignment = Alignment.Center,
+            label = "dynamicWord",
+        ) { index ->
+            val word = words.getOrNull(index)
+            if (word != null) {
+                // About 0.6em a letter in a heavy face: wide enough to run past the
+                // screen, but no taller than the screen.
+                val size = minOf(2.2f * w / word.text.length.coerceAtLeast(1), h * 0.95f).coerceAtLeast(h * 0.35f)
+                Text(
+                    text = word.text,
+                    style = TextStyle(fontSize = size.sp, fontWeight = FontWeight.Black, color = Color.White).withLyricsFont(),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)
+                        .graphicsLayer {
+                            val span = (word.endMs - word.startMs).coerceAtLeast(1L)
+                            val progress = ((clock.longValue - word.startMs).toFloat() / span).coerceIn(0f, 1f)
+                            val grow = 1f + 0.06f * progress
+                            scaleX = grow
+                            scaleY = grow
+                        }
+                        .liquidGlass(),
+                )
+            }
+        }
+    }
 }

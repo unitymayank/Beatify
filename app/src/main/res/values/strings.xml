@@ -405,6 +405,8 @@
     <string name="lyrics_group">Lyrics</string>
     <string name="lyrics_font_size">Lyrics font size</string>
     <string name="fullscreen_blur_density">Full screen blur density</string>
+    <string name="dynamic_lyrics_fullscreen">Dynamic Lyrics for full screen</string>
+    <string name="dynamic_lyrics_fullscreen_subtitle">Full screen shows only the word being sung, huge, in time with the music</string>
     <string name="lyrics_liquid_glass">Liquid glass</string>
     <string name="lyrics_liquid_glass_subtitle">Lyrics drawn as translucent, lit glass</string>
     <string name="lyrics_font">Lyrics font</string>

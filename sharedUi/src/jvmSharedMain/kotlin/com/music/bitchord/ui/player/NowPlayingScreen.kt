@@ -2357,7 +2357,24 @@ fun NowPlayingScreen(
                             compact = true,
                         )
                     },
-                    lyricLine = if (syncedLyricsEnabled && !hideLyricsPreview) {
+                    dynamicLyrics = if (LyricsFontStyle.dynamicFullscreen && syncedLyricsEnabled && !hideLyricsPreview &&
+                        lyricsTranslation.displayedLyrics.any { it.timeMs > 0L }
+                    ) {
+                        {
+                            DynamicWordLyrics(
+                                lines = lyricsTranslation.displayedLyrics,
+                                trackKey = song.videoId,
+                                playhead = lyricsPlayhead,
+                                isPlaying = isPlaying && position.advancing,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    lyricLine = if (syncedLyricsEnabled && !hideLyricsPreview &&
+                        !(LyricsFontStyle.dynamicFullscreen && lyricsTranslation.displayedLyrics.any { it.timeMs > 0L })
+                    ) {
                         {
                             FullscreenLyricLine(
                                 lines = lyricsTranslation.displayedLyrics,
@@ -2426,7 +2443,15 @@ fun NowPlayingScreen(
                     },
                     lyrics = if (!lyrics.isNullOrEmpty()) {
                         {
-                            LyricsPanel(
+                            if (LyricsFontStyle.dynamicFullscreen && lyrics.orEmpty().any { it.timeMs > 0L }) {
+                                DynamicWordLyrics(
+                                    lines = lyrics.orEmpty(),
+                                    trackKey = song.videoId,
+                                    playhead = lyricsPlayhead,
+                                    isPlaying = isPlaying && position.advancing,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else LyricsPanel(
                                 lines = lyrics.orEmpty(),
                                 subLines = lyricsTranslation.subLines,
                                 trackKey = song.videoId,

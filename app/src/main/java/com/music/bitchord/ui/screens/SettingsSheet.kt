@@ -293,6 +293,7 @@ fun SettingsScreen(
     val lyricsFont by AppSettings.lyricsFont.collectAsStateWithLifecycle()
     val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
     val lyricsLiquidGlass by AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle()
+    val dynamicLyricsFullscreen by AppSettings.dynamicLyricsFullscreen.collectAsStateWithLifecycle()
     val fullscreenBlurDensity by AppSettings.fullscreenBlurDensity.collectAsStateWithLifecycle()
     val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
     val playbackVersion by AppSettings.playbackVersion.collectAsStateWithLifecycle()
@@ -1733,7 +1734,7 @@ fun SettingsScreen(
             // Nothing to choose between while the feature is off, and the
             // sources are third-party services being reached on the user's
             // connection — which is the part worth being able to narrow.
-            if (syncedLyrics) {
+            run {
                 val lyricsBlurTitle = stringResource(R.string.blur_unfocused_lyrics)
                 row(lyricsBlurTitle, "lyrics", "blur") {
                     SettingsRow(
@@ -1804,6 +1805,21 @@ fun SettingsScreen(
                             )
                         },
                         onClick = { AppSettings.setLyricsLiquidGlass(!lyricsLiquidGlass) },
+                    )
+                }
+                val dynamicLyricsTitle = stringResource(R.string.dynamic_lyrics_fullscreen)
+                row(dynamicLyricsTitle, "lyrics", "dynamic", "full screen", "word", "huge") {
+                    SettingsRow(
+                        icon = SfIcons.Font,
+                        title = dynamicLyricsTitle,
+                        subtitle = stringResource(R.string.dynamic_lyrics_fullscreen_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = dynamicLyricsFullscreen,
+                                onCheckedChange = { AppSettings.setDynamicLyricsFullscreen(it) },
+                            )
+                        },
+                        onClick = { AppSettings.setDynamicLyricsFullscreen(!dynamicLyricsFullscreen) },
                     )
                 }
                 val translationLanguageTitle = stringResource(R.string.translation_language)

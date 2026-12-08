@@ -92,6 +92,8 @@ internal fun FullscreenVideoPlayer(
     scrubber: @Composable () -> Unit,
     transport: @Composable () -> Unit,
     lyricLine: @Composable (() -> Unit)? = null,
+    /** Dynamic lyrics: one huge word at a time over the whole screen, in place of [lyricLine]. */
+    dynamicLyrics: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     HideSystemBars(true)
@@ -129,6 +131,10 @@ internal fun FullscreenVideoPlayer(
             onRenderedChanged = onRenderedChanged,
             modifier = Modifier.fillMaxSize(),
         )
+
+        if (dynamicLyrics != null) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) { dynamicLyrics() }
+        }
 
         // The lyric stays up while the controls stand down: one bold line,
         // low on the left, changing with the song.
