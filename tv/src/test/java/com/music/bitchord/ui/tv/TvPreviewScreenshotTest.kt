@@ -249,6 +249,10 @@ class TvPreviewScreenshotTest {
     /** One D-pad press, so the remote's focus state is on screen for the render. */
     private fun pressDpadDown() {
         val activity = requireNotNull(TvPreviewTestApp.resumedActivity) { "no resumed activity" }
+        // The harness window never gets focused on its own; without window
+        // focus the key events move nothing and no focus ring draws.
+        activity.onWindowFocusChanged(true)
+        activity.window.decorView.requestFocus()
         activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN))
         activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN))
         composeRule.mainClock.advanceTimeBy(500L)
