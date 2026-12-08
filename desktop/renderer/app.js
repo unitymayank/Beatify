@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.17',
+    appVersion:async()=>'1.0.18',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -48,7 +48,7 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.17',
+  appVersion:'1.0.18',
   homeSections:[], homeState:'idle', homeKey:'', homeError:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle', ytError:''
 };
 function persist(){
