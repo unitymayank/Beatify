@@ -4,6 +4,9 @@ on:
   push:
     branches: [corrections-batch]
 
+permissions:
+  contents: write
+
 jobs:
   previews:
     runs-on: ubuntu-latest
@@ -26,6 +29,18 @@ jobs:
             tv/build/previews/*.png
             tv/build/test-results/testProdDebugUnitTest/*.xml
           if-no-files-found: warn
+      - name: Publish previews to the previews branch
+        if: always()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout --orphan previews-tmp
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p previews
+          cp tv/build/previews/*.png previews/ 2>/dev/null || true
+          git add previews
+          git commit -m 'Preview renders' || echo 'nothing to commit'
+          git push -f origin previews-tmp:previews
 
   apks:
     runs-on: ubuntu-latest
