@@ -83,7 +83,12 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // The shared trackers report model failures and their timings through
         // this; with no sink they went nowhere on the phone, which is how a
         // beat model that found nothing went unnoticed.
-        AnalysisLog.install { message, error -> Log.w(TAG, message, error) }
+        AnalysisLog.install { message, error ->
+            Log.w(TAG, message, error)
+            if (message.contains("model", ignoreCase = true) || message.contains("library", ignoreCase = true)) {
+                AppSettings.automixEngine.value = (message + (error?.message?.let { ": $it" } ?: "")).take(200)
+            }
+        }
         AutomixModels.install(context)
     }
 
@@ -428,6 +433,11 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                     val whole = outcome.analysis
                     if (whole != null) {
                         results[trackId] = whole
+                        AppSettings.automixEngine.value = if (whole.bpm > 0.0) {
+                            "Models loaded. Last song analysed, tempo ${whole.bpm.toInt()} BPM"
+                        } else {
+                            "Last song analysed without a tempo (the beat model may not have loaded)"
+                        }
                         provisional.remove(trackId)
                         shortDecodes.remove(trackId)
                         // Only the whole-track pass is persisted. A head result

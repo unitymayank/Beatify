@@ -616,7 +616,7 @@ function viewSettings(){
         <div class="key-row"><span>Next / Previous</span><kbd>CTRL+→/←</kbd></div>
       </div>
       <div class="set-row" style="margin-top:8px"><div class="sr-info"><div class="sr-name">Library</div><div class="sr-desc">${S.tracks.length} tracks from ${S.folders.length} folder${S.folders.length===1?'':'s'}</div></div><button class="danger-link" id="clear-lib">Clear Library</button></div>
-      <div class="set-row"><div class="sr-info"><div class="sr-name">About</div><div class="sr-desc">Beatify for Windows · v${esc(S.appVersion)} · Local files plus YouTube search · Made by Mayank Anuragi.</div></div><button class="danger-link" id="check-update" style="color:var(--text2)">Check for Updates</button></div>
+      <div class="set-row"><div class="sr-info"><div class="sr-name">About</div><div class="sr-desc">Beatify for Windows · v${esc(S.appVersion)} · Local files plus YouTube search · Made by unitymayank.</div></div><button class="danger-link" id="check-update" style="color:var(--text2)">Check for Updates</button></div>
       <div class="set-row"><div class="sr-info"><div class="sr-name">Streaming log</div><div class="sr-desc">If a YouTube song will not play, the reason is saved in a log file.</div></div><button class="danger-link" id="open-log" style="color:var(--text2)">Show Log</button></div>
       <div class="set-row" id="update-row" style="display:${S.updateInfo?'flex':'none'}"><div class="sr-info"><div class="sr-name" style="color:var(--red)">Update available${S.updateInfo?': v'+esc(S.updateInfo.version):''}</div><div class="sr-desc">Download the latest Beatify for Windows from GitHub.</div></div><button class="pill-btn solid" id="set-update-btn">Download</button></div>
     </div>

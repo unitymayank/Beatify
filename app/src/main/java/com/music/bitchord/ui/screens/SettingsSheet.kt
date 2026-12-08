@@ -1176,6 +1176,24 @@ fun SettingsScreen(
                     )
                 }
             }
+            if (smartFade) {
+                row("Automix status", "automix", "status", "transition", "debug") {
+                    val mixStatus by AppSettings.automixStatus.collectAsStateWithLifecycle()
+                    val mixLast by AppSettings.automixLast.collectAsStateWithLifecycle()
+                    val mixEngine by AppSettings.automixEngine.collectAsStateWithLifecycle()
+                    val mixSongs by AppSettings.smartAnalysis.collectAsStateWithLifecycle()
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = "Automix status",
+                        subtitle = listOf(
+                            mixStatus.ifBlank { "No transition planned yet. Play a song with another queued after it." },
+                            "Now: ${mixSongs.current.name.lowercase()}, next: ${mixSongs.next.name.lowercase()}",
+                            mixEngine.ifBlank { "Models: no analysis has run yet" },
+                            mixLast.ifBlank { "No mix armed yet" },
+                        ).joinToString("\n"),
+                    )
+                }
+            }
             val automixPerformanceTitle = stringResource(R.string.automix_performance)
             row(automixPerformanceTitle, "cpu", "battery") {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -2376,7 +2394,7 @@ if (wn) WhatsNewDialog { wn = false }
                 append("\nBased on an open-source project (GPLv3)")
                 append("\n\nMADE WITH LOVE by ")
                 withLink(LinkAnnotation.Url("https://github.com/unitymayank", linkStyles)) {
-                    append("MAYANK ANURAGI")
+                    append("UNITYMAYANK")
                 }
             },
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, letterSpacing = 1.2.sp),

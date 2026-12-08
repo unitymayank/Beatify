@@ -52,7 +52,7 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
                     BeatifyReleaseNotes.forEach { Text("- " + it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f)) }
                 }
                 Spacer(Modifier.height(32.dp))
-                Text("MADE WITH LOVE by MAYANK ANURAGI", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center)
+                Text("MADE WITH LOVE by UNITYMAYANK", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
                 Text("If you are loving our work, consider starring us on GitHub", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))

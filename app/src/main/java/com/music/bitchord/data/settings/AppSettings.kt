@@ -1008,6 +1008,15 @@ object AppSettings {
      */
     val automixDetail = MutableStateFlow<String?>(null)
 
+    /** Why Automix is or is not about to mix, in words, for the Automix settings row. */
+    val automixStatus = MutableStateFlow("")
+
+    /** The last blend Automix armed, for the Automix settings row. */
+    val automixLast = MutableStateFlow("")
+
+    /** What the analysis engine last reported about its models, for the Automix settings row. */
+    val automixEngine = MutableStateFlow("")
+
     /**
      * Where on the *playing* track the next transition is planned to happen, as
      * fractions of its duration, or null when there is nothing worth drawing.

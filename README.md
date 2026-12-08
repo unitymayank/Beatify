@@ -32,4 +32,4 @@ The APK is written to app/build/outputs/apk/prod/release/.
 
 Beatify is free software under the GPLv3. See LICENSE and NOTICE.
 
-Made with love by [Mayank Anuragi](https://github.com/unitymayank)
+Made with love by [unitymayank](https://github.com/unitymayank)

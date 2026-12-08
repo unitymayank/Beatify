@@ -5022,7 +5022,7 @@ private fun MadeWithLoveFooter() {
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.material3.Text(
-            text = "MADE WITH LOVE by MAYANK ANURAGI",
+            text = "MADE WITH LOVE by UNITYMAYANK",
             color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f),
             fontSize = 10.sp,
             letterSpacing = 1.6.sp,

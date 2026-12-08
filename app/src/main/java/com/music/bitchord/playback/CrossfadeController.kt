@@ -1028,7 +1028,7 @@ class CrossfadeController(
         // party case below: a version swap is a between-tracks affair on the
         // same item, so the transition window and mix flag it would have
         // armed still describe the next track correctly once the swap lets go.
-        if (versionSwapActive()) return
+        if (versionSwapActive()) { setAutomixStatus("Waiting: a quality swap is running"); return }
         // Not while listening together. A blend starts the next track early, by
         // a length this device decides for itself from its own copy of the
         // audio — so in a party every member would begin the next song at a
@@ -1044,6 +1044,7 @@ class CrossfadeController(
         // run to completion: a whole-track decode and two model passes, spent
         // on a transition that cannot happen.
         if (ListenTogether.state.value.inParty) {
+            setAutomixStatus("Off while Listen Together is active")
             // Left behind by the last pair planned before the party started.
             // The marker describes a transition that is no longer going to
             // happen, and the flag a mix that is no longer running; both would
@@ -1055,6 +1056,7 @@ class CrossfadeController(
         // Bit-perfect output carries one stream to the DAC, unchanged. A blend
         // needs two, with gain on both, so the queue plays gapless instead.
         if (BitPerfectOutput.status.value.active) {
+            setAutomixStatus("Off while bit-perfect output is on")
             AppSettings.smartTransitionWindow.value = null
             return
         }
@@ -1062,12 +1064,16 @@ class CrossfadeController(
         // previous pair is stale — the last track of a queue should not still be
         // claiming both songs are measured.
         if (!player.hasNextMediaItem()) {
+            setAutomixStatus("No next song in the queue, so nothing to mix into")
             AppSettings.smartTransitionWindow.value = null
             return
         }
 
         val duration = player.duration
-        if (duration == C.TIME_UNSET || duration <= 0L) return
+        if (duration == C.TIME_UNSET || duration <= 0L) {
+            setAutomixStatus("Waiting for the song length")
+            return
+        }
 
         // Repeating one track would crossfade it into itself, so nothing is
         // armed and no window is marked — but the queue behind the loop has not
@@ -1084,6 +1090,7 @@ class CrossfadeController(
         // measurement is the same either way, so it may as well be made during
         // the loop rather than after it.
         if (player.repeatMode == Player.REPEAT_MODE_ONE) {
+            setAutomixStatus("Off while repeat one is on")
             if (AppSettings.smartFadeEnabled.value) requestAnalysisAround(player, duration)
             // Stale otherwise: the marker would keep describing the transition
             // planned for this pair before the loop went on, at a point the
@@ -1155,6 +1162,7 @@ class CrossfadeController(
         // analysis and cueing are deliberately never applied to either side
         // of a transition involving a video row.
         if (currentItem.isVideoOrigin || nextItem.isVideoOrigin) {
+            if (!markerOnly) setAutomixStatus("Skipped: a video song is involved")
             AppSettings.smartTransitionWindow.value = null
             AppSettings.smartMixInProgress.value = false
             return
@@ -1211,6 +1219,15 @@ class CrossfadeController(
             )
         }
 
+        if (!markerOnly) {
+            setAutomixStatus(
+                if (plan.blocked) {
+                    "Not mixing this pair: ${plan.reason}"
+                } else {
+                    "Planned: ${plan.reason}, ${plan.fadeMs / 1000} s fade, songs ${analysisState.current.name.lowercase()} / ${analysisState.next.name.lowercase()}"
+                },
+            )
+        }
         lastSmartPlan = plan
         lastSmartPlanStartMs = (plan.transitionStart * 1000).roundToLong()
         publishMixPreview(currentItem, nextItem, duration, nextDuration, currentAnalysis, nextAnalysis, analysisState, plan, advanced)
@@ -1591,6 +1608,8 @@ class CrossfadeController(
         }
 
         phase = Phase.ARMING
+        AppSettings.automixLast.value = (if (smart) "Automix" else "Crossfade") +
+            " armed, " + (fade / 1000) + " s fade"
         if (smart) {
             // The AutoMix visual keeps the queue it was armed against, so it
             // needs its own snapshot; the plain crossfade above no longer
@@ -3000,6 +3019,10 @@ class CrossfadeController(
      * The detailed Automix line under the stream stats: both songs' analysis
      * while it waits, then the planned mix and why a pair isn't beatmatched.
      */
+    private fun setAutomixStatus(text: String) {
+        if (AppSettings.automixStatus.value != text) AppSettings.automixStatus.value = text
+    }
+
     private fun publishAutomixDetail() {
         val player = active()
         val item = player.currentMediaItem
