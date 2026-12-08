@@ -15,5 +15,6 @@ contextBridge.exposeInMainWorld('beatify', {
   logLine: (m) => ipcRenderer.invoke('log-line', m),
   ytHome: (seeds) => ipcRenderer.invoke('yt-home', seeds),
   openLog: () => ipcRenderer.invoke('open-log'),
-  appVersion: () => ipcRenderer.invoke('app-version')
+  appVersion: () => ipcRenderer.invoke('app-version'),
+  readFileBytes: (p) => ipcRenderer.invoke('read-file-bytes', p)
 });

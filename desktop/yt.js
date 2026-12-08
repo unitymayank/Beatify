@@ -9,7 +9,7 @@ const { net } = require('electron');
 /* All HTTPS goes through Chromium's network stack: it honors the system proxy and the
    Windows certificate store, so it behaves exactly like the user's browser. Node's own
    fetch ignores the Windows root store and breaks under antivirus TLS scanning. */
-function nfetch(input, init) {
+function nfetch(input, init, timeoutMs) {
   const req = input && typeof input === 'object' ? input : null;
   const url = typeof input === 'string' ? input : (req && req.url) || String(input);
   const opts = Object.assign({}, init);
@@ -23,10 +23,16 @@ function nfetch(input, init) {
   const m = String(opts.method || 'GET').toUpperCase();
   if (m === 'GET' || m === 'HEAD') { delete opts.body; delete opts.duplex; }
   if (opts.body === undefined || opts.body === null) { delete opts.body; delete opts.duplex; }
+  /* Bounded wait: a hung connection must fail, not sit at 0:00 forever.
+     The timer clears once response headers arrive, so streaming bodies are unaffected. */
+  const c = new AbortController();
+  const tm = setTimeout(() => c.abort(), timeoutMs || 15000);
+  if (!opts.signal) opts.signal = c.signal;
+  const done = (p) => p.finally(() => clearTimeout(tm));
   try {
-    if (net && typeof net.fetch === 'function') return net.fetch(url, opts);
+    if (net && typeof net.fetch === 'function') return done(net.fetch(url, opts));
   } catch (e) {}
-  return fetch(input, init);
+  return done(fetch(input, opts));
 }
 
 let ctx = { userData: null, execPath: process.execPath, log: () => {} };
@@ -237,19 +243,31 @@ async function viaInnertube(id, attempt) {
   const order = (attempt || 0) >= 2 ? CLIENTS.slice().reverse() : CLIENTS;
   const one = async (client) => {
     const info = await yt.getBasicInfo(id, { client });
-    const fmt = info.chooseFormat({ type: 'audio', quality: 'best' });
-    const url = await fmt.decipher(yt.session.player);
-    if (!url) throw new Error(client + ' no url');
     const cua = (yt.session.context && yt.session.context.client && yt.session.context.client.userAgent) || undefined;
     const headers = cua ? { 'User-Agent': cua } : {};
-    const st = await probeUrl(url, headers);
-    if (st >= 400) throw new Error(client + ' http ' + st);
-    return { url, mime: (fmt.mime_type || 'audio/mp4').split(';')[0], headers, at: Date.now(), client };
+    const sd = info.streaming_data || {};
+    const all = (sd.adaptive_formats || []).concat(sd.formats || []);
+    const audio = all.filter(f => String(f.mime_type || '').startsWith('audio'))
+      .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0)).slice(0, 5);
+    /* Per-video some formats 403 or throttle (signatureCipher / n-param): try each
+       candidate and log the exact itag + status that failed. */
+    if (!audio.length) throw new Error(client + ' no audio formats');
+    const errs = [];
+    for (const fmt of audio) {
+      try {
+        const url = await fmt.decipher(yt.session.player);
+        if (!url) { errs.push('itag ' + fmt.itag + ' no url'); continue; }
+        const st = await probeUrl(url, headers);
+        if (st >= 400) { errs.push('itag ' + fmt.itag + ' http ' + st); continue; }
+        return { url, mime: (fmt.mime_type || 'audio/mp4').split(';')[0], headers, at: Date.now(), client };
+      } catch (e) { errs.push('itag ' + (fmt && fmt.itag) + ' ' + String(e && e.message || e).slice(0, 80)); }
+    }
+    throw new Error(client + ': ' + errs.join(', '));
   };
   /* race the first 3 clients in parallel - a slow or dead client no longer stalls playback start */
   let lastErr = null;
   try { return await Promise.any(order.slice(0, 3).map(c => one(c))); }
-  catch (e) { lastErr = (e && e.errors && e.errors[e.errors.length - 1]) || e; }
+  catch (e) { lastErr = (e && e.errors && e.errors.length) ? new Error(e.errors.map(x => String(x && x.message || x).slice(0, 120)).join(' | ')) : e; }
   for (const client of order.slice(3)) {
     try { return await one(client); } catch (e) { lastErr = e; }
   }
@@ -266,13 +284,12 @@ function startServer() {
       if (!m) { res.writeHead(404); return res.end(); }
       try {
         const info = await resolve(m[1]);
-        const CH = 2 * 1024 * 1024;
-        const rm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+        const CH = 2 * 1024 * 1024;        const rm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
         let start = rm && rm[1] ? Number(rm[1]) : 0;
         let reqEnd = rm && rm[2] ? Number(rm[2]) : null;
-        const base = Object.assign({}, info.headers);
+        const base = Object.assign({ 'Referer': 'https://www.youtube.com/', 'Origin': 'https://www.youtube.com' }, info.headers);
         delete base['Accept-Encoding'];
-        const get = (s, e) => nfetch(info.url, { headers: Object.assign({}, base, { Range: 'bytes=' + s + '-' + e }) });
+        const get = (s, e) => nfetch(info.url, { headers: Object.assign({}, base, { Range: 'bytes=' + s + '-' + e }) }, 20000);
         let up = await get(start, start + CH - 1);
         if (up.status >= 400) { cache.delete(m[1]); log('proxy upstream error ' + up.status); res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); return res.end(); }
         const cr = /bytes (\d+)-(\d+)\/(\d+|\*)/.exec(up.headers.get('content-range') || '');
@@ -289,10 +306,23 @@ function startServer() {
         let closed = false;
         req.on('close', () => { closed = true; });
         let pos = start;
+        async function* withStall(stream, ms){
+          const r = stream.getReader();
+          try{
+            for(;;){
+              const { value, done } = await Promise.race([
+                r.read(),
+                new Promise((_, rej)=>setTimeout(()=>rej(new Error('upstream read stalled')), ms||25000))
+              ]);
+              if(done) break;
+              yield value;
+            }
+          } finally { try{ r.cancel().catch(()=>{}); }catch(e){} }
+        }
         while (!closed) {
-          if (up.status === 200 && !cr) { for await (const chunk of up.body) { if (closed) break; res.write(chunk); } break; }
+          if (up.status === 200 && !cr) { for await (const chunk of withStall(up.body)) { if (closed) break; res.write(chunk); } break; }
           let got = 0;
-          for await (const chunk of up.body) {
+          for await (const chunk of withStall(up.body)) {
             if (closed) break;
             let buf = Buffer.from(chunk);
             if (reqEnd !== null && pos + buf.length - 1 > reqEnd) buf = buf.subarray(0, reqEnd - pos + 1);

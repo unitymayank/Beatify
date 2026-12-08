@@ -272,6 +272,14 @@ app.whenReady().then(() => {
     try { fs.writeFileSync(userDataFile('library.json'), JSON.stringify(lib)); return true; } catch (e) { return false; }
   });
 
+  ipcMain.handle('read-file-bytes', async (event, trackPath) => {
+    try {
+      const st = fs.statSync(trackPath);
+      if (st.size > 64 * 1024 * 1024) return null;
+      return fs.readFileSync(trackPath);
+    } catch (e) { return null; }
+  });
+
   ipcMain.handle('find-lyrics', async (event, trackPath) => {
     const dir = path.dirname(trackPath);
     const base = path.basename(trackPath, path.extname(trackPath));

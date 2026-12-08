@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.19',
+    appVersion:async()=>'1.0.20',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -44,18 +44,20 @@ const S = {
   volume:0.8, liked:new Set(), recent:[], lastTrackId:null,
   playlists:[], theme:'dark', gridOn:true, lyricFont:'auto', glassOn:false, dotsOn:true,
   eq:[0,0,0,0,0], eqPreset:'flat',
+  crossfadeSec:0, automix:false, automixBars:8,
   sleepTimer:null, rightPanel:null, // 'queue' | 'lyrics'
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.19',
+  appVersion:'1.0.20',
   homeSections:[], homeState:'idle', homeKey:'', homeError:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle', ytError:''
 };
 function persist(){
   try{
     localStorage.setItem('beatify-state', JSON.stringify({
       liked:[...S.liked], online:Object.values(S.online).slice(-300), recent:S.recent.slice(0,30), volume:S.volume, theme:S.theme,
-      gridOn:S.gridOn, dotsOn:S.dotsOn, eq:S.eq, eqPreset:S.eqPreset, playlists:S.playlists, lastTrackId:S.lastTrackId, lyricFont:S.lyricFont, glassOn:S.glassOn
+      gridOn:S.gridOn, dotsOn:S.dotsOn, eq:S.eq, eqPreset:S.eqPreset, playlists:S.playlists, lastTrackId:S.lastTrackId, lyricFont:S.lyricFont, glassOn:S.glassOn,
+      crossfadeSec:S.crossfadeSec, automix:S.automix, automixBars:S.automixBars
     }));
   }catch(e){}
 }
@@ -66,6 +68,7 @@ function restore(){
     S.liked = new Set(d.liked||[]); S.recent = d.recent||[]; S.volume = d.volume ?? 0.8;
     S.theme = d.theme||'dark'; S.gridOn = d.gridOn !== false; S.dotsOn = d.dotsOn !== false; S.eq = d.eq||[0,0,0,0,0];
     S.eqPreset = d.eqPreset||'flat'; (d.online||[]).forEach(t=>{ S.online[t.id]=t; }); S.playlists = d.playlists||[]; S.lastTrackId = d.lastTrackId||null; S.lyricFont = d.lyricFont||'auto'; S.glassOn = !!d.glassOn;
+    S.crossfadeSec = d.crossfadeSec||0; S.automix = !!d.automix; S.automixBars = d.automixBars||8;
   }catch(e){}
 }
 
@@ -649,6 +652,11 @@ function viewSettings(){
       <div class="set-row"><div class="sr-info"><div class="sr-name">Interactive Dot Field</div><div class="sr-desc">A shape of dots behind the app that reacts to your cursor and changes shape when you click.</div></div><button class="toggle ${S.dotsOn?'on':''}" id="set-dots"></button></div>
       <div class="set-row"><div class="sr-info"><div class="sr-name">Liquid Glass UI</div><div class="sr-desc">Panels turn into translucent liquid glass with deep blur, refraction highlights and an ambient glow.</div></div><button class="toggle ${S.glassOn?'on':''}" id="set-glass"></button></div>
       <div class="set-row"><div class="sr-info"><div class="sr-name">Volume</div><div class="sr-desc">Master output level. Drag across the bars; quick drags leave a wake.</div></div>${wakeSlider('set-vol',36)}</div>
+      <div class="set-row"><div class="sr-info"><div class="sr-name">Crossfade</div><div class="sr-desc">Songs blend into each other at the boundary. Off keeps hard cuts. Also the fallback blend when Automix is unsure.</div></div>
+        <div class="seg" id="set-cf" style="flex:none">${[0,2,4,6,8,10,12].map(s=>`<button class="${S.crossfadeSec===s?'active':''}" data-cf="${s}">${s===0?'OFF':s+'S'}</button>`).join('')}</div></div>
+      <div class="set-row"><div class="sr-info"><div class="sr-name">Automix</div><div class="sr-desc">Smart auto-transitions: trims silence and times the blend to the song's beat. Falls back to a plain fade when the beat is unclear.</div></div><button class="toggle ${S.automix?'on':''}" id="set-automix"></button></div>
+      <div class="set-row" id="am-bars-row" style="display:${S.automix?'flex':'none'}"><div class="sr-info"><div class="sr-name">Automix Blend</div><div class="sr-desc">Length of the smart transition, in bars at the outgoing song's tempo.</div></div>
+        <div class="seg" id="set-am-bars" style="flex:none">${[4,8,16,32].map(b=>`<button class="${S.automixBars===b?'active':''}" data-ab="${b}">${b}</button>`).join('')}</div></div>
       <div class="set-row"><div class="sr-info"><div class="sr-name">Lyrics Font</div><div class="sr-desc">Font for the lyrics panel and full screen lyrics. Auto matches the Android app: pixel font on the current line.</div></div>
         <div class="seg" id="lr-font" style="flex:none">
           <button class="${S.lyricFont==='auto'?'active':''}" data-lf="auto">AUTO</button>
@@ -659,6 +667,7 @@ function viewSettings(){
     </div>
     <div class="glass set-card">
       <h3>Keyboard Shortcuts &amp; Storage</h3>
+      <div class="set-row" style="margin-top:12px"><div class="sr-info"><div class="sr-name">Import Local Folder</div><div class="sr-desc">Add music files from a folder on this computer to the library.</div></div><button class="pill-btn" id="set-import">Choose Folder</button></div>
       <div class="key-grid" style="margin-top:10px">
         <div class="key-row"><span>Play / Pause</span><kbd>SPACE</kbd></div>
         <div class="key-row"><span>Global Search</span><kbd>CTRL+K</kbd></div>
@@ -720,34 +729,211 @@ function renderRightPanel(){
 }
 
 /* ---------------- player engine ---------------- */
-const audio = new Audio();
-audio.preload = 'auto';
-let actx = null, eqNodes = [];
+/* Two decks, so a crossfade can play the next track under the current one.
+   `audio` stays a facade over whichever deck is in front, so the rest of the
+   player (scrubber, lyrics, shortcuts) never needs to know a fade is running. */
+const deckA = new Audio(); deckA.preload = 'auto';
+const deckB = new Audio(); deckB.preload = 'auto';
+let activeDeck = deckA;
+const inactiveDeck = () => activeDeck === deckA ? deckB : deckA;
+const audio = new Proxy(deckA, {
+  get:(t,k)=>{ const v = activeDeck[k]; return typeof v === 'function' ? v.bind(activeDeck) : v; },
+  set:(t,k,v)=>{ activeDeck[k] = v; return true; },
+  has:(t,k)=>k in activeDeck
+});
+let actx = null, eqNodes = [], eqIn = null;
+const wiredDecks = new Set();
+function wireDeck(el){
+  if(!actx || wiredDecks.has(el)) return;
+  try { const src = actx.createMediaElementSource(el); src.connect(eqIn); wiredDecks.add(el); } catch(e){}
+}
 function ensureEq(){
-  if(actx) return;
-  try{
-    actx = new (window.AudioContext||window.webkitAudioContext)();
-    const src = actx.createMediaElementSource(audio);
-    const freqs = [60,230,910,3600,14000];
-    eqNodes = freqs.map(f=>{ const bi = actx.createBiquadFilter(); bi.type='peaking'; bi.frequency.value=f; bi.Q.value=1.1; bi.gain.value=0; return bi; });
-    let node = src;
-    for(const bi of eqNodes){ node.connect(bi); node = bi; }
-    node.connect(actx.destination);
-    applyEq();
-  }catch(e){ actx = null; }
+  if(!actx){
+    try{
+      actx = new (window.AudioContext||window.webkitAudioContext)();
+      eqIn = actx.createGain();
+      const freqs = [60,230,910,3600,14000];
+      eqNodes = freqs.map(f=>{ const bi = actx.createBiquadFilter(); bi.type='peaking'; bi.frequency.value=f; bi.Q.value=1.1; bi.gain.value=0; return bi; });
+      let node = eqIn;
+      for(const bi of eqNodes){ node.connect(bi); node = bi; }
+      node.connect(actx.destination);
+      applyEq();
+    }catch(e){ actx = null; return; }
+  }
+  wireDeck(deckA); wireDeck(deckB);
 }
 function applyEq(){ if(eqNodes.length) eqNodes.forEach((n,i)=>{ n.gain.value = S.eq[i]||0; }); }
-audio.volume = S.volume;
-audio.addEventListener('timeupdate', ()=>{ updateScrub(); mpTick(); });
-audio.addEventListener('ended', ()=>{ if(S.repeat==='one'){ audio.currentTime=0; audio.play(); } else next(true); });
-audio.addEventListener('play', ()=>{ S.playing=true; reflectPlayState(); });
-audio.addEventListener('pause', ()=>{ S.playing=false; reflectPlayState(); });
-audio.addEventListener('error', ()=>{
-  const c=current(); if(!c) return;
-  if(!c.yt){ toast('Could not play this file'); return; }
-  const e=audio.error; const detail='media error '+(e?e.code:'?')+(e&&e.message?' ('+e.message+')':'');
-  const resume = audio.currentTime>2 ? audio.currentTime : 0;
-  failOnline(c, detail, resume);
+deckA.volume = S.volume; deckB.volume = S.volume;
+
+/* ---------------- crossfade + automix engine ---------------- */
+const xf = { state:'idle', prep:null, plan:null, raf:0 };
+function nextInfo(){
+  if(!S.queue.length) return null;
+  let i;
+  if(S.shuffle){ i = Math.floor(Math.random()*S.queue.length); }
+  else { i = S.qIndex+1; if(i>=S.queue.length){ if(S.repeat==='all') i=0; else return null; } }
+  const t = byId(S.queue[i]); return t ? { i, t } : null;
+}
+function fadePlan(){
+  if(S.automix){
+    if(xf.plan) return { trig: xf.plan.startRem, dur: xf.plan.dur };
+    const d = S.crossfadeSec||6; return { trig: d, dur: d };
+  }
+  return { trig: S.crossfadeSec, dur: S.crossfadeSec };
+}
+async function prepDeck(ni){
+  const el = inactiveDeck();
+  try{
+    if(ni.t.yt){
+      const r = await B.ytUrl(ni.t.yt, 0);
+      if(xf.prep!==ni || !r || !r.ok) return false;
+      el.crossOrigin='anonymous'; el.src=r.url;
+    } else {
+      el.removeAttribute('crossorigin'); el.src = fileUrl(ni.t.path);
+    }
+    el.load();
+    return true;
+  }catch(e){ return false; }
+}
+function xfTick(){
+  if(!B.isElectron || S.repeat==='one') return;
+  if(!S.automix && !S.crossfadeSec) return;
+  const el = activeDeck, d = el.duration;
+  if(!isFinite(d) || d<=0 || el.paused) return;
+  const rem = d - el.currentTime;
+  if(xf.state==='idle'){
+    if(rem > (S.crossfadeSec||6) + 14) return;
+    const ni = nextInfo(); if(!ni || ni.t.id===current()?.id) return;
+    xf.state='prepping'; xf.prep=ni; xf.plan=null;
+    if(S.automix) analyzePair(current(), ni.t).then(p=>{ if(xf.prep===ni) xf.plan=p; }).catch(()=>{});
+    prepDeck(ni).then(ok=>{ if(xf.state==='prepping' && xf.prep===ni) xf.state = ok ? 'armed' : 'idle'; });
+    return;
+  }
+  if(xf.state!=='armed' || !xf.prep) return;
+  const fp = fadePlan();
+  if(rem <= fp.trig) beginTransition(fp.dur);
+}
+function beginTransition(dur){
+  const ni = xf.prep; if(!ni){ xf.state='idle'; return; }
+  const inEl = inactiveDeck(), outEl = activeDeck;
+  dur = Math.max(0.8, Math.min(dur, Math.max(0.8, (outEl.duration||dur) - outEl.currentTime - 0.15)));
+  xf.state='fading';
+  if(xf.plan && xf.plan.inStart){ try{ inEl.currentTime = xf.plan.inStart; }catch(e){} }
+  activeDeck = inEl;
+  S.qIndex = ni.i; S.lastTrackId = ni.t.id;
+  S.recent = [ni.t.id, ...S.recent.filter(x=>x!==ni.t.id)].slice(0,30);
+  loadLyricsFor(ni.t); persist();
+  if(S.route==='nowplaying') renderMain();
+  renderRightPanel(); updatePlayerBar();
+  S.playing = true; reflectPlayState();
+  inEl.volume = 0;
+  if(actx && actx.state==='suspended') actx.resume();
+  inEl.play().catch(()=>{});
+  const t0 = performance.now();
+  const step = ()=>{
+    const k = Math.min(1, (performance.now()-t0)/(dur*1000));
+    outEl.volume = S.volume * Math.cos(k*Math.PI/2);   // equal-power fade
+    inEl.volume = S.volume * Math.sin(k*Math.PI/2);
+    if(k<1){ xf.raf = requestAnimationFrame(step); return; }
+    outEl.pause();
+    try{ outEl.removeAttribute('src'); outEl.load(); }catch(e){}
+    outEl.volume = S.volume; inEl.volume = S.volume;
+    xf.state='idle'; xf.prep=null; xf.plan=null;
+  };
+  step();
+}
+function cancelFade(){
+  cancelAnimationFrame(xf.raf);
+  const ina = inactiveDeck();
+  try{ ina.pause(); ina.removeAttribute('src'); ina.load(); }catch(e){}
+  ina.volume = S.volume; activeDeck.volume = S.volume;
+  xf.state='idle'; xf.prep=null; xf.plan=null;
+}
+/* Automix analysis: decode each track once, find the last loud moment and a
+   rough tempo from onset autocorrelation. Low confidence degrades to a plain
+   fade, matching the Android transition policy tiers. */
+const featCache = new Map();
+async function decodeTrack(t){
+  try{
+    let ab = null;
+    if(t.yt){
+      const r = await B.ytUrl(t.yt, 0); if(!r || !r.ok) return null;
+      const resp = await fetch(r.url); if(!resp.ok) return null;
+      ab = await resp.arrayBuffer();
+    } else {
+      if(!B.readFileBytes) return null;
+      const u8 = await B.readFileBytes(t.path); if(!u8 || !u8.length) return null;
+      ab = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+    }
+    const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if(!AC) return null;
+    return await new AC(1, 1, 44100).decodeAudioData(ab);
+  }catch(e){ return null; }
+}
+function computeFeat(buf){
+  const sr = buf.sampleRate, ch = buf.getChannelData(0);
+  const hop = 512, win = 1024;
+  const n = Math.floor((ch.length - win)/hop);
+  if(n < 400) return null;
+  const e = new Float32Array(n);
+  for(let i=0;i<n;i++){ let s=0; const o=i*hop; for(let j=0;j<win;j+=4){ const v=ch[o+j]; s+=v*v; } e[i]=s; }
+  let peak = 0; for(let i=0;i<n;i++) if(e[i]>peak) peak=e[i];
+  if(peak<=0) return null;
+  const thr = peak*0.02;
+  let head = 0; while(head<n && e[head]<thr) head++;
+  let tail = n-1; while(tail>0 && e[tail]<thr) tail--;
+  const fps = sr/hop;
+  const on = new Float32Array(n);
+  for(let i=1;i<n;i++){ const d2 = e[i]-e[i-1]; on[i] = d2>0 ? d2 : 0; }
+  const minLag = Math.round(fps*60/220), maxLag = Math.min(n>>1, Math.round(fps*60/40));
+  let bestLag = 0, best = 0, base = 0;
+  for(let i=0;i<n;i++) base += on[i]*on[i];
+  base /= n;
+  for(let lag=minLag; lag<=maxLag; lag++){
+    let s=0, c=0;
+    for(let i=lag;i<n;i+=4){ s += on[i]*on[i-lag]; c++; }
+    s /= c;
+    if(s>best){ best=s; bestLag=lag; }
+  }
+  const conf = base>0 ? Math.max(0, Math.min(1, (best/base - 1)/3)) : 0;
+  const bpm = bestLag ? 60*fps/bestLag : 0;
+  return { bpm, conf, headSec: head/fps, tailSec: tail/fps, dur: buf.duration };
+}
+async function getFeat(t){
+  if(!featCache.has(t.id)) featCache.set(t.id, decodeTrack(t).then(b=>b?computeFeat(b):null).catch(()=>null));
+  return featCache.get(t.id);
+}
+async function analyzePair(outT, inT){
+  const a = await getFeat(outT);
+  if(!a) return null;
+  const b = await getFeat(inT);
+  const outPoint = Math.min(a.dur, a.tailSec + 0.4);
+  const inStart = b ? Math.max(0, b.headSec - 0.15) : 0;
+  const conf = Math.min(a.conf, b ? b.conf : 0);
+  if(!a.bpm || conf < 0.35){
+    const dur = Math.max(3, S.crossfadeSec||6);
+    return { dur, startRem: a.dur - outPoint + dur, inStart, smart:false };
+  }
+  let dur = (S.automixBars||8) * 4 * 60 / a.bpm;
+  dur = Math.max(2, Math.min(20, dur));
+  return { dur, startRem: a.dur - outPoint + dur, inStart, smart:true, bpm: a.bpm };
+}
+[deckA, deckB].forEach(el=>{
+  el.addEventListener('timeupdate', ()=>{ if(el!==activeDeck) return; updateScrub(); mpTick(); xfTick(); });
+  el.addEventListener('ended', ()=>{
+    if(el!==activeDeck || xf.state==='fading') return;
+    if(S.repeat==='one'){ el.currentTime=0; el.play(); } else next(true);
+  });
+  el.addEventListener('play', ()=>{ if(el!==activeDeck) return; S.playing=true; reflectPlayState(); });
+  el.addEventListener('pause', ()=>{ if(el!==activeDeck || xf.state==='fading') return; S.playing=false; reflectPlayState(); });
+  el.addEventListener('error', ()=>{
+    if(el!==activeDeck) return;
+    const c=current(); if(!c) return;
+    if(!c.yt){ toast('Could not play this file'); return; }
+    const e=el.error; const detail='media error '+(e?e.code:'?')+(e&&e.message?' ('+e.message+')':'');
+    const resume = el.currentTime>2 ? el.currentTime : 0;
+    failOnline(c, detail, resume);
+  });
 });
 
 function setQueue(ids, startAt){
@@ -756,6 +942,7 @@ function setQueue(ids, startAt){
 }
 function playIndex(i){
   const t = byId(S.queue[i]); if(!t) return;
+  cancelFade();
   S.qIndex = i; S.lastTrackId = t.id;
   S.recent = [t.id, ...S.recent.filter(x=>x!==t.id)].slice(0,30);
   if(t.yt){ t.altTried=false; playOnline(t,0); return; }
@@ -788,9 +975,25 @@ async function playOnline(t,attempt,resumeAt){
   const url = r && r.ok ? r.url : null;
   if(!url){ failOnline(t, String((r&&r.error)||'unknown error'), resumeAt); return; }
   audio.crossOrigin='anonymous'; audio.src=url;
+  armStallWatch(t);
   if(resumeAt){ audio.addEventListener('loadedmetadata', ()=>{ try{ audio.currentTime=resumeAt; }catch(e){} }, {once:true}); }
   ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{});
   S.prefetched=null;
+}
+/* If a YouTube stream yields no audio data within 15s of starting, treat it as a
+   playback failure (retry -> alternate version -> skip) instead of sitting at 0:00. */
+let stallTimer = 0;
+function armStallWatch(t){
+  clearTimeout(stallTimer);
+  if(!t || !t.yt) return;
+  stallTimer = setTimeout(()=>{
+    const el = activeDeck;
+    if(xf.state==='fading') return;
+    if(current() && current().id===t.id && !el.paused && el.currentTime<0.5 && el.readyState<2){
+      if(B.logLine) B.logLine('stream stalled at 0:00 for '+t.yt+' (readyState '+el.readyState+')');
+      failOnline(t, 'stream did not start (no audio data after 15s)', 0);
+    }
+  }, 15000);
 }
 async function failOnline(t, detail, resumeAt){
   if(!current()||current().id!==t.id) return;
@@ -814,7 +1017,7 @@ function prefetchNext(){
   S.prefetched=n.id;
   B.ytUrl(n.yt,0).catch(()=>{});
 }
-audio.addEventListener('timeupdate', ()=>{ if(isFinite(audio.duration)&&audio.duration-audio.currentTime<40) prefetchNext(); });
+[deckA, deckB].forEach(el=>el.addEventListener('timeupdate', ()=>{ if(el===activeDeck && isFinite(el.duration) && el.duration-el.currentTime<40) prefetchNext(); }));
 function playContext(tracks, startId){
   setQueue(tracks.map(t=>t.id), Math.max(0, tracks.findIndex(t=>t.id===startId)));
 }
@@ -929,7 +1132,7 @@ function bindWake(el){
     const lo=Math.min(a,b), hi=Math.max(a,b);
     for(let i=lo;i<=hi;i++) st.energy[i]=Math.max(st.energy[i],push);
     const v=Math.round(f*100);
-    S.volume=f; audio.volume=f;
+    S.volume=f; deckA.volume=f; deckB.volume=f;
     track.setAttribute('aria-valuenow', v);
     valEl.textContent=v;
     const lit=Math.round(f*(n-1));
@@ -1057,6 +1260,9 @@ function bindMain(){
   const sd = $('#set-dots'); if(sd) sd.onclick=()=>{ S.dotsOn=!S.dotsOn; persist(); applyTheme(); ptcDraw(); renderMain(); };
   const sgl = $('#set-glass'); if(sgl) sgl.onclick=()=>{ S.glassOn=!S.glassOn; persist(); applyTheme(); renderMain(); };
   bindWake($('#set-vol'));
+  $$('#set-cf [data-cf]',m).forEach(b=>b.onclick=()=>{ S.crossfadeSec=+b.dataset.cf; persist(); renderMain(); });
+  const sam = $('#set-automix'); if(sam) sam.onclick=()=>{ S.automix=!S.automix; persist(); renderMain(); };
+  $$('#set-am-bars [data-ab]',m).forEach(b=>b.onclick=()=>{ S.automixBars=+b.dataset.ab; persist(); renderMain(); });
   $$('#sleep-seg [data-sleep]',m).forEach(b=>b.onclick=()=>setSleep(+b.dataset.sleep));
   const cl = $('#clear-lib'); if(cl) cl.onclick=async()=>{ if(confirm('Clear the library? Files on disk are not touched.')){ S.tracks=[]; S.folders=[]; S.queue=[]; S.qIndex=-1; await B.saveLibrary({folders:[],tracks:[]}); renderAll(); } };
   const ol = $('#open-log'); if(ol) ol.onclick=()=>{ if(B.openLog) B.openLog(); };
@@ -1264,9 +1470,11 @@ function karaokeTick(){
 }
 let kraf=null;
 function karaokeLoop(){ karaokeTick(); kraf = (!audio.paused && S.lyrics && S.lyrics.synced) ? requestAnimationFrame(karaokeLoop) : null; }
-audio.addEventListener('play', ()=>{ if(!kraf) karaokeLoop(); });
-audio.addEventListener('seeked', ()=>{ S.leadIdx=-1; karaokeTick(); for(const box of lrcBoxes()) lyricScrollTo(box, lyricLineTarget(box, Math.max(S.lyricIdx,0)), 400); });
-audio.addEventListener('pause', ()=>{ karaokeTick(); });
+[deckA, deckB].forEach(el=>{
+  el.addEventListener('play', ()=>{ if(el===activeDeck && !kraf) karaokeLoop(); });
+  el.addEventListener('seeked', ()=>{ if(el!==activeDeck) return; S.leadIdx=-1; karaokeTick(); for(const box of lrcBoxes()) lyricScrollTo(box, lyricLineTarget(box, Math.max(S.lyricIdx,0)), 400); });
+  el.addEventListener('pause', ()=>{ if(el===activeDeck) karaokeTick(); });
+});
 document.addEventListener('wheel', e=>{ const b=e.target.closest('.lrc-box'); if(b){ S.lyricHold = performance.now()+3000; b.classList.add('lrc-hold'); clearTimeout(b._holdT); b._holdT=setTimeout(()=>b.classList.remove('lrc-hold'),3000); } }, {passive:true});
 function lyricLinesHtml(){
   const lines = S.lyrics.lines;
@@ -1460,8 +1668,6 @@ document.addEventListener('keydown',(e)=>{
   if(h==='search'){ S.searchQuery = S.searchQuery || 'Static'; }
   renderAll();
   if(h==='fs') setTimeout(enterFullscreenLyrics, 300);
-  if(h==='firstrun') showFirstRun();
-  if(!S.tracks.length && B.isElectron) showFirstRun();
   if(S.lastTrackId && byId(S.lastTrackId)){
     const t = byId(S.lastTrackId);
     S.queue = t&&t.yt ? [t.id] : S.tracks.map(x=>x.id);
