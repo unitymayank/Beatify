@@ -305,7 +305,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             }
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.20)
+                    .maxSizePercent(context, if (BuildConfig.UPDATE_APK_PREFIX.startsWith("BeatifyTV", ignoreCase = true)) 0.12 else 0.20)
                     .build()
             }
             .diskCache {
