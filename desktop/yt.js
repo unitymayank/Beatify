@@ -340,7 +340,7 @@ function startServer() {
         let reqEnd = rm && rm[2] ? Number(rm[2]) : null;
         const base = Object.assign({}, info.headers);
         delete base['Accept-Encoding'];
-        const get = (s, e) => nfetch(info.url, { headers: Object.assign({}, base, { Range: 'bytes=' + s + '-' + e }) }, 20000);
+        const get = (s, e) => nfetch(info.url, { headers: Object.assign({}, base, { Range: 'bytes=' + s + '-' + e }) }, 30000);
         let up = await get(start, start + CH - 1);
         if (up.status >= 400) { cache.delete(m[1]); log('proxy upstream error ' + up.status); res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); return res.end(); }
         /* Never relay an error/consent page as if it were audio: re-resolve once, then fail loud. */
@@ -378,35 +378,55 @@ function startServer() {
             for(;;){
               const { value, done } = await Promise.race([
                 r.read(),
-                new Promise((_, rej)=>setTimeout(()=>rej(new Error('upstream read stalled')), ms||25000))
+                new Promise((_, rej)=>setTimeout(()=>rej(new Error('upstream read stalled')), ms||60000))
               ]);
               if(done) break;
               yield value;
             }
           } finally { try{ r.cancel().catch(()=>{}); }catch(e){} }
         }
-        while (!closed) {
-          if (up.status === 200 && !cr) { for await (const chunk of withStall(up.body)) { if (closed) break; res.write(chunk); } break; }
-          let got = 0;
-          for await (const chunk of withStall(up.body)) {
-            if (closed) break;
-            let buf = Buffer.from(chunk);
-            if (reqEnd !== null && pos + buf.length - 1 > reqEnd) buf = buf.subarray(0, reqEnd - pos + 1);
-            if (buf.length) res.write(buf);
-            pos += buf.length; got += buf.length;
-          }
-          if (closed || got === 0 || (reqEnd !== null && pos > reqEnd) || (total && pos >= total)) break;
+        /* Slow-network patience: an interruption never kills the song. The loop
+           resumes from the current byte with a fresh range request, re-resolving
+           the URL when the old one has gone stale, and only gives up after six
+           consecutive failures. */
+        let fails = 0;
+        const resume = async (why) => {
+          log('stream interrupted at ' + pos + ' (' + String(why).slice(0, 120) + '), resuming');
+          await new Promise(r => setTimeout(r, 800));
           up = await get(pos, pos + CH - 1);
           if (up.status >= 400) {
-            log('proxy chunk error ' + up.status + ' at ' + pos + ', re-resolving');
-            try {
-              cache.delete(m[1]);
-              const ni = await resolve(m[1], 1);
-              Object.assign(info, ni);
-              Object.keys(base).forEach(k => delete base[k]); Object.assign(base, ni.headers); delete base['Accept-Encoding'];
-              up = await get(pos, pos + CH - 1);
-            } catch (e2) { log('proxy re-resolve failed: ' + e2.message); break; }
-            if (up.status >= 400) { log('proxy chunk still ' + up.status); break; }
+            log('resume got ' + up.status + ', re-resolving');
+            cache.delete(m[1]);
+            const ni = await resolve(m[1], 1);
+            Object.assign(info, ni);
+            Object.keys(base).forEach(k => delete base[k]); Object.assign(base, ni.headers); delete base['Accept-Encoding'];
+            up = await get(pos, pos + CH - 1);
+            if (up.status >= 400) throw new Error('resume failed: http ' + up.status);
+          }
+        };
+        while (!closed) {
+          try {
+            if (up.status === 200 && !cr) {
+              for await (const chunk of withStall(up.body)) { if (closed) break; res.write(chunk); }
+              break;
+            }
+            let got = 0;
+            for await (const chunk of withStall(up.body)) {
+              if (closed) break;
+              let buf = Buffer.from(chunk);
+              if (reqEnd !== null && pos + buf.length - 1 > reqEnd) buf = buf.subarray(0, reqEnd - pos + 1);
+              if (buf.length) res.write(buf);
+              pos += buf.length; got += buf.length;
+            }
+            fails = 0;
+            if (closed || (reqEnd !== null && pos > reqEnd) || (total && pos >= total)) break;
+            up = await get(pos, pos + CH - 1);
+            if (up.status >= 400) { await resume('http ' + up.status); }
+          } catch (e) {
+            if (closed) break;
+            if (up.status === 200 && !cr && pos > start) { log('upstream ignored Range, cannot resume mid-stream at ' + pos); break; }
+            if (++fails > 6) { log('stream gave up at ' + pos + ' after ' + fails + ' failures: ' + String(e && e.message || e).slice(0, 120)); break; }
+            try { await resume(e && e.message || e); } catch (e2) { if (++fails > 6) { log('stream gave up at ' + pos + ': ' + String(e2 && e2.message || e2).slice(0, 120)); break; } }
           }
         }
         res.end();

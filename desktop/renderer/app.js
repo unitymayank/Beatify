@@ -25,7 +25,7 @@ const B = window.beatify || (() => {
     findLyrics:async()=>null,
     toggleFullscreen:async()=>false,
     openExternal:async(u)=>{window.open(u,'_blank');return true;},
-    appVersion:async()=>'1.0.21',
+    appVersion:async()=>'1.0.22',
     ytSearch:async()=>({ok:false}),
     ytUrl:async()=>({ok:false,error:'not available'}),
     ytHome:async()=>({ok:false}),
@@ -49,7 +49,7 @@ const S = {
   lyrics:null, lyricIdx:-1,
   scanning:false,
   updateInfo:null,
-  appVersion:'1.0.21',
+  appVersion:'1.0.22',
   homeSections:[], homeState:'idle', homeKey:'', homeError:'', online:{}, ytResults:[], ytQuery:'', ytState:'idle', ytError:''
 };
 function persist(){
@@ -980,8 +980,9 @@ async function playOnline(t,attempt,resumeAt){
   ensureEq(); if(actx&&actx.state==='suspended') actx.resume(); audio.play().catch(()=>{});
   S.prefetched=null;
 }
-/* If a YouTube stream yields no audio data within 15s of starting, treat it as a
-   playback failure (retry -> alternate version -> skip) instead of sitting at 0:00. */
+/* If a YouTube stream yields no audio data within 30s of starting, treat it as a
+   playback failure (retry -> alternate version -> skip) instead of sitting at 0:00.
+   Slow networks get time to buffer: this only fires before the first byte plays. */
 let stallTimer = 0;
 function armStallWatch(t){
   clearTimeout(stallTimer);
@@ -991,9 +992,9 @@ function armStallWatch(t){
     if(xf.state==='fading') return;
     if(current() && current().id===t.id && !el.paused && el.currentTime<0.5 && el.readyState<2){
       if(B.logLine) B.logLine('stream stalled at 0:00 for '+t.yt+' (readyState '+el.readyState+')');
-      failOnline(t, 'stream did not start (no audio data after 15s)', 0);
+      failOnline(t, 'stream did not start (no audio data after 30s)', 0);
     }
-  }, 15000);
+  }, 30000);
 }
 async function failOnline(t, detail, resumeAt){
   if(!current()||current().id!==t.id) return;
