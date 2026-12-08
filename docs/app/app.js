@@ -24,7 +24,11 @@
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>',
     fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>',
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 13.5A8 8 0 1 1 10.5 4 6.5 6.5 0 0 0 20 13.5Z"/></svg>',
-    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.8 5.3 3.8 8.5s-1.3 6.1-3.8 8.5c-2.5-2.4-3.8-5.3-3.8-8.5s1.3-6.1 3.8-8.5Z"/></svg>'
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.8 5.3 3.8 8.5s-1.3 6.1-3.8 8.5c-2.5-2.4-3.8-5.3-3.8-8.5s1.3-6.1 3.8-8.5Z"/></svg>',
+    mini: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 15 4 20m0 0v-4m0 4h4M15 9l5-5m0 0v4m0-4h-4"/></svg>',
+    expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/></svg>',
+    full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>'
   };
 
   /* ---------- persistent state ---------- */
@@ -40,7 +44,9 @@
     liked: new Map(store.get('bf_liked', [])),
     recentSearches: store.get('bf_recent_q', []),
     quick: [], quickState: 'idle',
-    lyrics: null, lyricsKey: ''
+    lyrics: null, lyricsKey: '',
+    miniMode: false, npOpen: false, npTab: 'lyrics', krOpen: false,
+    skipLog: []
   };
 
   function toast(msg) {
@@ -102,7 +108,7 @@
     inp.addEventListener('input', () => {
       S.searchQuery = inp.value;
       if (S.route !== 'search') { S.route = 'search'; renderSidebar(); renderMain(); const pt = $('#page-title'); if (pt) pt.textContent = 'Search'; } /* no toolbar rebuild: it would drop this input mid-typing */
-      else scheduleSearch();
+      scheduleSearch();
     });
     inp.addEventListener('focus', () => { if (S.route !== 'search' && inp.value.trim()) go('search'); });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') scheduleSearch(true); });
@@ -117,7 +123,10 @@
 
   function renderAll() {
     applyTheme();
-    renderSidebar(); renderToolbar(); renderMain(); renderRightPanel(); renderPlayerBar();
+    renderSidebar(); renderToolbar(); renderMain(); renderRightPanel(); renderPlayerBar(); renderMini(); renderNP(); renderKaraoke();
+    document.body.classList.toggle('mini-on', S.miniMode);
+    document.body.classList.toggle('np-on', S.npOpen);
+    document.body.classList.toggle('kr-on', S.krOpen);
   }
 
   function renderMain() {
@@ -194,7 +203,10 @@
       if (q !== S.searchQuery.trim()) return;
       S._lastQ = q;
       if (r.ok) {
-        S.ytResults = r.tracks; S.ytState = 'done'; S.ytVia = r.via;
+        const hid = r.tracks.filter(t => Player.S.blocked.has(t.id)).length;
+        S.ytResults = r.tracks.filter(t => !Player.S.blocked.has(t.id));
+        S.ytState = 'done'; S.ytVia = r.via;
+        if (hid) toast('Hid ' + hid + ' video' + (hid === 1 ? '' : 's') + ' this browser cannot play');
         S.recentSearches = [q, ...S.recentSearches.filter(x => x !== q)].slice(0, 6);
         store.set('bf_recent_q', S.recentSearches);
       } else { S.ytResults = []; S.ytState = 'error'; S.ytError = r.error; }
@@ -259,11 +271,17 @@
           <h3>Playback</h3><div class="sub">How songs flow into each other.</div>
           <div class="set-row"><div class="sr-info"><div class="sr-name">Crossfade</div><div class="sr-desc">Blend the next song in as this one ends.</div></div>
             <div class="seg" id="set-xf">${[0, 2, 4, 6, 8, 10, 12].map(s => `<button class="${xf === s ? 'active' : ''}" data-xf="${s}">${s ? s + 'S' : 'OFF'}</button>`).join('')}</div></div>
+          <div class="set-row"><div class="sr-info"><div class="sr-name">Autoplay</div><div class="sr-desc">When your queue runs out, similar songs keep playing.</div></div>
+            <div class="toggle ${Player.S.autoplay ? 'on' : ''}" id="set-autoplay" style="cursor:pointer"></div></div>
           <div class="set-row"><div class="sr-info"><div class="sr-name">Slow network mode</div><div class="sr-desc">Always on: Beatify Web waits out stalls and resumes dropped connections instead of skipping.</div></div>
             <div class="toggle on" style="pointer-events:none"></div></div>
         </div>
         <div class="glass set-card">
-          <h3>About</h3><div class="sub">Beatify Web v1.0.0</div>
+          <h3>Playback log</h3><div class="sub">Every skip this session, with its reason.</div>
+          ${S.skipLog.length ? `<div class="log-list">${S.skipLog.slice(-12).reverse().map(x => `<div class="log-line">${esc(x)}</div>`).join('')}</div>` : '<div class="sr-desc">No skips yet this session.</div>'}
+        </div>
+        <div class="glass set-card">
+          <h3>About</h3><div class="sub">Beatify Web v1.1.0</div>
           <div class="set-row"><div class="sr-info"><div class="sr-name">Made by Mayank Anuragi</div><div class="sr-desc">Free, no account, no tracking. Streams from YouTube; lyrics from LRCLIB. Likes and settings live in your browser only.</div></div></div>
           <div class="set-row"><div class="sr-info"><div class="sr-name">Desktop app</div><div class="sr-desc">Beatify for Windows adds local files, automix and offline downloads.</div></div>
             <a class="pill-btn" href="https://unitymayank.github.io/Beatify/" target="_blank" rel="noopener">Get the app</a></div>
@@ -380,10 +398,14 @@
         </div>
       </div>
       <div class="pb-right">
+        <button class="icon-btn" id="pb-mini" title="Mini player">${I.mini}</button>
+        <button class="icon-btn ${S.npOpen ? 'on' : ''}" id="pb-np" title="Now Playing">${I.expand}</button>
         <button class="icon-btn ${S.rightPanel === 'queue' ? 'on' : ''}" id="pb-queue" title="Queue (Q)">${I.queue}</button>
         <button class="icon-btn ${S.rightPanel === 'lyrics' ? 'on' : ''}" id="pb-lyrics" title="Lyrics (L)">${I.lyrics}</button>
         <div class="vol-wrap"><button class="icon-btn" title="Volume">${I.vol}</button>${wakeSlider('pb-vol', 14)}</div>
       </div>`;
+    $('#pb-mini').onclick = () => { if (!Player.S.track) { toast('Play a song first'); return; } S.miniMode = true; renderAll(); };
+    $('#pb-np').onclick = () => { if (!Player.S.track) { toast('Play a song first'); return; } S.npOpen = true; renderAll(); };
     $('#pb-queue').onclick = () => { S.rightPanel = S.rightPanel === 'queue' ? null : 'queue'; renderRightPanel(); renderPlayerBar(); };
     $('#pb-lyrics').onclick = () => { S.rightPanel = S.rightPanel === 'lyrics' ? null : 'lyrics'; renderRightPanel(); renderPlayerBar(); };
     $$('#playerbar [data-ctl]').forEach(b => b.onclick = () => {
@@ -466,14 +488,288 @@
     if (hr) hr.onclick = (e) => { e.stopPropagation(); Player.toggle(); };
     $$('#main [data-theme-pick]').forEach(b => b.onclick = () => { S.theme = b.dataset.themePick; store.set('bf_theme', S.theme); applyTheme(); renderMain(); });
     $$('#main [data-xf]').forEach(b => b.onclick = () => { Player.setXf(+b.dataset.xf); renderMain(); });
+    const sap = $('#set-autoplay');
+    if (sap) sap.onclick = () => { Player.toggleAutoplay(); toast('Autoplay ' + (Player.S.autoplay ? 'on - similar songs will follow' : 'off')); renderMain(); };
     bindLikes(document);
   }
 
+  /* ---------- mini player ---------- */
+  function renderMini() {
+    const mp = $('#miniplayer');
+    if (!mp) return;
+    const t = Player.S.track;
+    if (!S.miniMode || !t) { mp.classList.add('hidden'); return; }
+    mp.classList.remove('hidden');
+    mp.innerHTML = `
+      <div class="mpw-box glass">
+        <div class="mpw-art" data-mini-expand style="background-image:url('${esc(t.thumb || YTNet.thumb(t.id))}')"></div>
+        <div class="mpw-info" data-mini-expand>
+          <div class="mpw-title">${esc(t.title)}</div>
+          <div class="mpw-artist">${esc(t.artist)}</div>
+          <div class="mpw-rail"><div class="mpw-run" id="mpw-run"></div></div>
+        </div>
+        <div class="mpw-ops">
+          <button class="icon-btn" data-mctl="prev" title="Previous">${I.prev}</button>
+          <button class="icon-btn mpw-play" data-mctl="play" title="Play / pause">${Player.S.playing ? I.pause : I.play}</button>
+          <button class="icon-btn" data-mctl="next" title="Next">${I.next}</button>
+        </div>
+        <div class="mpw-top">
+          <button class="icon-btn" data-mctl="expand" title="Now Playing">${I.expand}</button>
+          <button class="icon-btn" data-mctl="close" title="Back to Beatify">&times;</button>
+        </div>
+      </div>`;
+    $$('#miniplayer [data-mctl]').forEach(b => b.onclick = (e) => {
+      e.stopPropagation();
+      const c = b.dataset.mctl;
+      if (c === 'play') Player.toggle();
+      else if (c === 'next') Player.next(false);
+      else if (c === 'prev') Player.prev();
+      else if (c === 'expand') { S.miniMode = false; S.npOpen = true; renderAll(); }
+      else if (c === 'close') { S.miniMode = false; renderAll(); }
+    });
+    $$('#miniplayer [data-mini-expand]').forEach(el => el.onclick = () => { S.miniMode = false; S.npOpen = true; renderAll(); });
+    tickMini();
+  }
+  function tickMini() {
+    if (!S.miniMode) return;
+    const run = $('#mpw-run');
+    if (!run) return;
+    const { cur, dur } = Player.pos();
+    run.style.width = (dur > 0 ? clampN(cur / dur, 0, 1) * 100 : 0) + '%';
+  }
+
+  /* ---------- Now Playing ---------- */
+  function renderNP() {
+    const np = $('#nowplaying');
+    if (!np) return;
+    const t = Player.S.track;
+    if (!S.npOpen || !t) { np.classList.add('hidden'); return; }
+    np.classList.remove('hidden');
+    const ps = Player.S;
+    const q = ps.queue, qi = ps.qIndex;
+    const nextRows = q.map((tr, i) => ({ tr, i })).filter(x => x.i > qi).slice(0, 30).map(x => `
+      <div class="rp-row" data-npq="${x.i}">
+        <span class="idx">${String(x.i + 1).padStart(2, '0')}</span>
+        <div class="info"><div class="t">${esc(x.tr.title)}</div><div class="a">${esc(x.tr.artist)}</div></div>
+        <span class="dur">${fmt(x.tr.duration)}</span>
+      </div>`).join('');
+    np.innerHTML = `
+      <button class="icon-btn np-close" id="np-close" title="Back">${I.back}</button>
+      <div class="np-grid">
+        <section class="np-left">
+          <div class="rp-tabs"><div class="seg" style="width:100%">
+            <button class="${S.npTab === 'lyrics' ? 'active' : ''}" data-nptab="lyrics" style="flex:1">LYRICS</button>
+            <button class="${S.npTab === 'queue' ? 'active' : ''}" data-nptab="queue" style="flex:1">QUEUE</button>
+          </div></div>
+          ${S.npTab === 'queue' ? `
+            <div class="np-toggles">
+              <button class="pill-btn ${ps.shuffle ? 'solid' : ''}" data-npt="shuffle">${I.shuffle} SHUFFLE</button>
+              <button class="pill-btn ${ps.repeat === 'one' ? 'solid' : ''}" data-npt="repeatone">${I.repeat} REPEAT ONE</button>
+              <button class="pill-btn ${ps.autoplay ? 'solid' : ''}" data-npt="autoplay">AUTOPLAY</button>
+            </div>
+            <div class="microlabel" style="margin:10px 2px 6px">NOW: ${esc(t.title)}</div>
+            <div class="microlabel" style="margin:4px 2px 6px">NEXT UP // ${Math.max(q.length - qi - 1, 0)}</div>
+            <div class="rp-list np-list">${nextRows || '<div class="empty-state" style="padding:24px">Queue is empty - turn on Autoplay</div>'}</div>
+          ` : `<div class="np-lyrics" id="np-lr-lines"></div>`}
+        </section>
+        <section class="np-right">
+          <div class="np-artwrap"><img class="np-art" src="${esc(t.thumb || YTNet.thumb(t.id))}" alt=""></div>
+          <div class="np-title">${esc(t.title)}</div>
+          <div class="np-artist">${esc(t.artist)}</div>
+          <div class="np-prog"><span class="tm" id="np-elapsed">00:00</span><div class="np-rail"><div class="np-run" id="np-run"></div></div><span class="tm" id="np-total">${fmt(t.duration)}</span></div>
+          <div class="np-controls">
+            <button class="ctl-btn" data-npctl="prev" title="Previous">${I.prev}</button>
+            <button class="play-btn" data-npctl="play" title="Play / pause">${ps.playing ? I.pause : I.play}</button>
+            <button class="ctl-btn" data-npctl="next" title="Next">${I.next}</button>
+            <button class="ctl-btn ${ps.muted ? 'on' : ''}" data-npctl="mute" title="Mute">${ps.muted ? I.mute : I.vol}</button>
+          </div>
+        </section>
+      </div>
+      <button class="pill-btn solid np-full" id="np-full">${I.full} FULL SCREEN</button>`;
+    $('#np-close').onclick = () => { S.npOpen = false; renderAll(); };
+    $('#np-full').onclick = () => openKaraoke();
+    $$('#nowplaying [data-nptab]').forEach(b => b.onclick = () => { S.npTab = b.dataset.nptab; renderNP(); renderNPLyrics(); });
+    $$('#nowplaying [data-npq]').forEach(b => b.onclick = () => Player.jump(+b.dataset.npq));
+    $$('#nowplaying [data-npctl]').forEach(b => b.onclick = () => {
+      const c = b.dataset.npctl;
+      if (c === 'play') Player.toggle();
+      else if (c === 'next') Player.next(false);
+      else if (c === 'prev') Player.prev();
+      else if (c === 'mute') Player.toggleMute();
+    });
+    $$('#nowplaying [data-npt]').forEach(b => b.onclick = () => {
+      const c = b.dataset.npt;
+      if (c === 'shuffle') { Player.toggleShuffle(); toast('Shuffle ' + (Player.S.shuffle ? 'on' : 'off')); }
+      else if (c === 'repeatone') { Player.setRepeatOne(Player.S.repeat !== 'one'); toast(Player.S.repeat === 'one' ? 'Repeating this song' : 'Repeat off'); }
+      else if (c === 'autoplay') { Player.toggleAutoplay(); toast('Autoplay ' + (Player.S.autoplay ? 'on - similar songs will follow' : 'off')); }
+    });
+    renderNPLyrics();
+    tickNP();
+  }
+  function renderNPLyrics() {
+    const box = $('#np-lr-lines');
+    if (!box) return;
+    const t = Player.S.track;
+    if (!t) { box.innerHTML = '<div class="empty-state" style="padding:30px">Play a song for lyrics</div>'; return; }
+    if (!S.lyrics) { box.innerHTML = '<div class="empty-state" style="padding:30px">Looking for lyrics...</div>'; return; }
+    if (S.lyrics.synced && S.lyrics.synced.length) {
+      box.innerHTML = S.lyrics.synced.map((l, i) => `<div class="lr-line" data-lt="${l.t}" data-li="${i}">${esc(l.text) || '\u00b7'}</div>`).join('');
+    } else if (S.lyrics.plain) {
+      box.innerHTML = S.lyrics.plain.split('\n').map(x => `<div class="lr-line" data-dist="2">${esc(x)}</div>`).join('');
+    } else {
+      box.innerHTML = '<div class="empty-state" style="padding:30px">No lyrics found for this one</div>';
+    }
+  }
+  function tickNP(cur, dur) {
+    if (!S.npOpen) return;
+    if (cur == null) { const p = Player.pos(); cur = p.cur; dur = p.dur; }
+    const run = $('#np-run');
+    if (run) run.style.width = (dur > 0 ? clampN(cur / dur, 0, 1) * 100 : 0) + '%';
+    const pe = $('#np-elapsed'), pt = $('#np-total');
+    if (pe) pe.textContent = fmt(cur);
+    if (pt && dur > 0 && isFinite(dur)) pt.textContent = fmt(dur);
+    const box = $('#np-lr-lines');
+    if (box && S.lyrics && S.lyrics.synced) {
+      const lines = S.lyrics.synced;
+      let ci = -1;
+      for (let i = 0; i < lines.length; i++) { if (lines[i].t <= cur + 0.15) ci = i; else break; }
+      if (ci !== tickNP._last) {
+        tickNP._last = ci;
+        $$('#np-lr-lines .lr-line').forEach((el, i) => {
+          el.dataset.dist = Math.min(Math.abs(i - ci), 4);
+          if (i === ci) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        });
+      }
+    }
+  }
+
+  /* ---------- karaoke full screen ---------- */
+  /* krData: [{t, endT, text, words:[{t, endT, text}]}] built from LRCLIB word
+     sync when available, else per-word interpolation inside each synced line
+     (approx flag shown honestly in the corner). */
+  let krData = null, krApprox = false, krKey = '';
+  function buildKrData() {
+    const t = Player.S.track;
+    const key = t ? t.id + '|' + S.lyricsKey : '';
+    if (key === krKey && krData) return;
+    krKey = key; krData = null; krApprox = false;
+    if (!t || !S.lyrics) return;
+    if (S.lyrics.words && S.lyrics.words.length) {
+      krData = S.lyrics.words.map(l => ({
+        t: l.t, endT: l.endT, text: l.text,
+        words: l.words.map((w, i) => ({ t: w.t, endT: (l.words[i + 1] ? l.words[i + 1].t : l.endT), text: w.text }))
+      }));
+      return;
+    }
+    if (S.lyrics.synced && S.lyrics.synced.length) {
+      const ls = S.lyrics.synced;
+      krApprox = true;
+      krData = ls.map((l, i) => {
+        const endT = ls[i + 1] ? ls[i + 1].t : l.t + 4;
+        const ws = l.text.split(/\s+/).filter(Boolean);
+        const span = Math.max(endT - l.t, 0.8) * 0.92;
+        return { t: l.t, endT, text: l.text, words: ws.map((w, j) => ({ t: l.t + span * j / ws.length, endT: l.t + span * (j + 1) / ws.length, text: w + ' ' })) };
+      }).filter(l => l.words.length);
+    }
+  }
+  function openKaraoke() {
+    if (!Player.S.track) { toast('Play a song first'); return; }
+    S.krOpen = true; renderAll();
+    const el = $('#karaoke');
+    if (el && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  }
+  function closeKaraoke() {
+    S.krOpen = false;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    renderAll();
+  }
+  function renderKaraoke() {
+    const kr = $('#karaoke');
+    if (!kr) return;
+    const t = Player.S.track;
+    if (!S.krOpen || !t) { kr.classList.add('hidden'); return; }
+    kr.classList.remove('hidden');
+    buildKrData();
+    const artUrl = t.thumb || YTNet.thumb(t.id);
+    kr.innerHTML = `
+      <div class="kr-bg" style="background-image:url('${esc(artUrl)}')"></div>
+      <div class="kr-shade"></div>
+      <div class="kr-top">
+        <img class="kr-art" src="${esc(artUrl)}" alt="">
+        <div class="kr-meta"><div class="kr-title">${esc(t.title)}</div><div class="kr-artist">${esc(t.artist)}</div></div>
+        <div style="flex:1"></div>
+        ${krApprox ? '<div class="kr-note">word timing estimated</div>' : ''}
+        <button class="icon-btn" id="kr-close" title="Exit full screen">&times;</button>
+      </div>
+      <div class="kr-stage" id="kr-stage">
+        ${krData && krData.length ? `
+          <div class="kr-line kr-cur" id="kr-cur"></div>
+          <div class="kr-line kr-next" id="kr-next"></div>
+        ` : `
+          <div class="kr-nolyr">
+            <img src="${esc(artUrl)}" alt="">
+            <div>${S.lyrics && S.lyrics.plain ? 'Synced lyrics not available for this song' : (S.lyrics ? 'No lyrics found for this one' : 'Looking for lyrics...')}</div>
+          </div>`}
+      </div>
+      <div class="kr-bottom">
+        <span class="tm" id="kr-elapsed">00:00</span>
+        <button class="ctl-btn" data-kctl="prev">${I.prev}</button>
+        <button class="play-btn" data-kctl="play">${Player.S.playing ? I.pause : I.play}</button>
+        <button class="ctl-btn" data-kctl="next">${I.next}</button>
+        <span class="tm" id="kr-total">${fmt(t.duration)}</span>
+      </div>`;
+    $('#kr-close').onclick = () => closeKaraoke();
+    $$('#karaoke [data-kctl]').forEach(b => b.onclick = () => {
+      const c = b.dataset.kctl;
+      if (c === 'play') Player.toggle();
+      else if (c === 'next') Player.next(false);
+      else if (c === 'prev') Player.prev();
+    });
+    tickKaraoke();
+  }
+  let krLine = -2;
+  function tickKaraoke(cur, dur) {
+    if (!S.krOpen) { krLine = -2; return; }
+    if (cur == null) { const p = Player.pos(); cur = p.cur; dur = p.dur; }
+    const pe = $('#kr-elapsed'), pt = $('#kr-total');
+    if (pe) pe.textContent = fmt(cur);
+    if (pt && dur > 0 && isFinite(dur)) pt.textContent = fmt(dur);
+    if (!krData || !krData.length) return;
+    let ci = -1;
+    for (let i = 0; i < krData.length; i++) { if (krData[i].t <= cur + 0.1) ci = i; else break; }
+    const curEl = $('#kr-cur'), nextEl = $('#kr-next');
+    if (!curEl) return;
+    if (ci !== krLine) {
+      krLine = ci;
+      if (ci < 0) {
+        curEl.innerHTML = '<span class="kr-w">...</span>';
+        nextEl.textContent = krData[0] ? krData[0].text : '';
+      } else {
+        curEl.innerHTML = krData[ci].words.map((w, j) => `<span class="kr-w" data-wt="${w.t}">${esc(w.text)}</span>`).join('');
+        nextEl.textContent = krData[ci + 1] ? krData[ci + 1].text : '';
+      }
+    }
+    if (ci >= 0) {
+      const ws = curEl.children;
+      for (let j = 0; j < ws.length; j++) {
+        const wt = +ws[j].dataset.wt;
+        const nt = j + 1 < ws.length ? +ws[j + 1].dataset.wt : krData[ci].endT;
+        ws[j].classList.toggle('sung', cur >= wt);
+        ws[j].classList.toggle('now', cur >= wt && cur < nt);
+      }
+    }
+  }
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && S.krOpen) { S.krOpen = false; renderAll(); }
+  });
+
   /* ---------- engine wiring ---------- */
-  Player.on('state', () => { renderPlayerBar(); });
-  Player.on('track', (t) => { loadLyrics(t); renderMain(); renderRightPanel(); renderPlayerBar(); });
-  Player.on('queue', () => { renderRightPanel(); });
-  Player.on('tick', (cur, dur) => { updateScrub(cur, dur); syncLyrics(cur); });
+  Player.on('state', () => { renderPlayerBar(); tickMini(); tickNP(); tickKaraoke(); });
+  Player.on('track', (t) => { loadLyrics(t); renderMain(); renderRightPanel(); renderPlayerBar(); renderMini(); renderNP(); renderKaraoke(); });
+  Player.on('queue', () => { renderRightPanel(); renderNP(); });
+  Player.on('blocked', () => { renderMain(); renderRightPanel(); renderNP(); });
+  Player.on('log', (m) => { S.skipLog.push(m); if (S.skipLog.length > 40) S.skipLog.shift(); if (S.route === 'settings') renderMain(); });
+  Player.on('tick', (cur, dur) => { updateScrub(cur, dur); syncLyrics(cur); tickMini(); tickNP(cur, dur); tickKaraoke(cur, dur); });
 
   document.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {

@@ -165,6 +165,10 @@ const YTNet = (() => {
 
   /* Synced lyrics (LRCLIB is free and CORS-enabled). Uses the fuzzy search
      endpoint because YouTube titles/channels are noisy. */
+  /* Synced lyrics (LRCLIB is free and CORS-enabled). Uses the fuzzy search
+     endpoint because YouTube titles/channels are noisy. When LRCLIB has a
+     word-synced record, its lyricsfile field carries per-word start times
+     (YAML subset) - that powers the karaoke view. */
   async function lyrics(artist, title, dur) {
     const cleanT = title.split('|')[0].replace(/\[.*?\]|\(.*?\)/g, '').trim();
     const cleanA = artist.replace(/\s*-\s*Topic$/, '').trim();
@@ -175,8 +179,13 @@ const YTNet = (() => {
       if (!r.ok) return null;
       const arr = await r.json();
       if (!Array.isArray(arr) || !arr.length) return null;
+      const wordBest = arr.find(x => x.hasWordSync && x.lyricsfile);
+      if (wordBest) {
+        const words = parseWordSync(wordBest.lyricsfile);
+        if (words.length) return { synced: words.map(w => ({ t: w.t, text: w.text })), words, approx: false };
+      }
       const best = arr.find(x => x.syncedLyrics) || arr[0];
-      if (best.syncedLyrics) return { synced: parseLrc(best.syncedLyrics) };
+      if (best.syncedLyrics) return { synced: parseLrc(best.syncedLyrics), words: null, approx: true };
       if (best.plainLyrics) return { plain: best.plainLyrics };
       return null;
     };
@@ -186,6 +195,7 @@ const YTNet = (() => {
     }
     return null;
   }
+
   function parseLrc(lrc) {
     const out = [];
     for (const line of lrc.split('\n')) {
@@ -195,5 +205,57 @@ const YTNet = (() => {
     return out;
   }
 
-  return { search, resolve, lyrics, thumb };
+  /* LRCLIB lyricsfile is a fixed-shape YAML subset:
+     lines: [- text, start_ms, end_ms, words: [- text, start_ms]...]... */
+  function parseWordSync(y) {
+    const lines = [];
+    let cur = null, curWord = null, inWords = false;
+    const unq = s => {
+      s = s.trim();
+      if (s.length >= 2 && s[0] === "'" && s[s.length - 1] === "'") return s.slice(1, -1).replace(/''/g, "'");
+      if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') return s.slice(1, -1);
+      return s;
+    };
+    for (const raw of y.split('\n')) {
+      const line = raw.replace(/\s+$/, '');
+      let m;
+      if ((m = /^- text: (.*)$/.exec(line))) {
+        cur = { text: unq(m[1]), t: 0, endT: 0, words: [] };
+        lines.push(cur); inWords = false; curWord = null;
+      } else if (cur && !inWords && (m = /^  start_ms: (\d+)$/.exec(line))) cur.t = +m[1] / 1000;
+      else if (cur && !inWords && (m = /^  end_ms: (\d+)$/.exec(line))) cur.endT = +m[1] / 1000;
+      else if (cur && /^  words:/.test(line)) inWords = true;
+      else if (cur && inWords && (m = /^  - text: (.*)$/.exec(line))) { curWord = { text: unq(m[1]), t: 0 }; cur.words.push(curWord); }
+      else if (cur && inWords && curWord && (m = /^    start_ms: (\d+)$/.exec(line))) curWord.t = +m[1] / 1000;
+    }
+    return lines.filter(l => l.words && l.words.length && l.t > 0);
+  }
+
+  /* Autoplay similarity. YouTube's real related-videos feed has no
+     CORS-enabled free endpoint (InnerTube /next is CORS-blocked, Piped
+     /streams is broken ecosystem-wide), so this builds similarity from
+     search: same artist + the song's own context, deduped. */
+  async function similar(track) {
+    const cleanT = (track.title || '').split('|')[0].replace(/\[.*?\]|\(.*?\)/g, '').trim();
+    const cleanA = (track.artist || '').replace(/\s*-\s*Topic$/, '').trim();
+    const queries = [];
+    if (cleanA && cleanT) queries.push(cleanA + ' ' + cleanT.split(' - ')[0]);
+    if (cleanA) queries.push(cleanA + ' songs');
+    if (cleanT) queries.push(cleanT);
+    const out = []; const seen = new Set();
+    for (const q of queries) {
+      try {
+        const r = await search(q);
+        if (!r.ok) continue;
+        for (const t of r.tracks) {
+          if (seen.has(t.id)) continue;
+          seen.add(t.id); out.push(t);
+        }
+      } catch (e) {}
+      if (out.length >= 12) break;
+    }
+    return out;
+  }
+
+  return { search, resolve, lyrics, similar, thumb };
 })();
