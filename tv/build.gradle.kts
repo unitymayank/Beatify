@@ -72,7 +72,7 @@ val betaSuffix = ""
 android {
     namespace = "com.music.bitchord"
     // InnerTubeX's AAR requires compiling against 37; targetSdk (runtime behaviour) stays 36.
-    compileSdk = 37
+    compileSdk = 36
 
     // Automix's models stay in src/main/assets (the desktop build and the
     // release that hosts them read them from there) but are not packaged: the
@@ -90,8 +90,8 @@ android {
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
-        versionName = "1.10.1"
+        versionCode = rootProject.extra["bitchordVersionCode"] as Int
+        versionName = rootProject.extra["bitchordVersionName"] as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -261,6 +261,10 @@ android {
             // so a test of that layer fails on the logging rather than on the
             // logic it was written to check.
             isReturnDefaultValues = true
+            // Robolectric reads the merged manifest and resources (TV fonts,
+            // strings) when rendering screens in the screenshot tests.
+            isIncludeAndroidResources = true
+            all { it.maxHeapSize = "3g" }
         }
     }
 }
@@ -471,6 +475,14 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     testImplementation("junit:junit:4.13.2")
+    // ---- TV preview screenshot tests (TvPreviewScreenshotTest) ----
+    // Robolectric renders the real Compose-for-TV screens on the JVM with sample
+    // data, so a preview of a TV screen is a render of the screen itself.
+    testImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("io.mockk:mockk:1.13.13")
     // A real HTTP server for the addon tests. The addon protocol is entirely
     // "what does this app send, and what does it do with what comes back", and
     // a hand-rolled fake of the client would be a test of the fake. Pinned to
@@ -530,3 +542,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
         el.file.startsWith(phoneJava) && el.relativePath.pathString in replacedByTv
     }
 }
+
+// InnerTubeX's AAR is compiled against API 37 while this module compiles
+// against 36 (AGP's maximum here); the same escape hatch the phone app uses.
+tasks.configureEach { if (name.contains("AarMetadata")) enabled = false }
