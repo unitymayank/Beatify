@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://*.googleusercontent.com https://*.ggpht.com; media-src https: blob:; connect-src 'self' https://youtubei.googleapis.com https://www.youtube.com https://suggestqueries-clients6.youtube.com https://lrclib.net https://api.piped.private.coffee https://pipedapi.kavin.rocks https://pipedapi.adminforge.de https://pipedapi.leptons.xyz https://pipedapi.reallyaweso.me https://pipedapi.r4fo.com;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src https://www.youtube.com https://www.youtube-nocookie.com; img-src 'self' data: blob: https://i.ytimg.com https://*.ytimg.com https://*.googleusercontent.com https://*.ggpht.com; media-src https: blob:; connect-src 'self' https://youtubei.googleapis.com https://www.youtube.com https://lrclib.net https://api.piped.private.coffee https://pipedapi.kavin.rocks https://pipedapi.adminforge.de https://pipedapi.leptons.xyz https://pipedapi.reallyaweso.me https://pipedapi.r4fo.com;">
 <title>Beatify Web</title>
 <link rel="icon" href="data:,">
 <meta name="description" content="Beatify in your browser. Search and play music, no install.">
@@ -22,6 +22,10 @@
   <footer id="playerbar"></footer>
 </div>
 <div id="toast-stack"></div>
+<div id="yt-mini" class="hidden" data-active="a">
+  <div class="yt-mini-head"><span class="microlabel">NOW STREAMING</span><button id="yt-mini-close" title="Hide video">&times;</button></div>
+  <div class="yt-mini-stage"><div id="yt-deck-a"></div><div id="yt-deck-b"></div></div>
+</div>
 <script src="art.js"></script>
 <script src="yt.js"></script>
 <script src="player.js"></script>

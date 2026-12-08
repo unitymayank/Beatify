@@ -297,7 +297,7 @@
       ` : `<div class="rp-lyrics lrc-box" id="rp-lr-lines"></div>`}`;
     $$('#rightpanel [data-rp]').forEach(b => b.onclick = () => { S.rightPanel = b.dataset.rp; renderRightPanel(); renderLyrics(); });
     $$('#rightpanel [data-qjump]').forEach(b => b.onclick = () => Player.jump(+b.dataset.qjump));
-    const cq = $('#clear-q'); if (cq) cq.onclick = () => { Player.S.queue = []; Player.S.qIndex = -1; Player.activeEl().pause(); Player.S.track = null; Player.S.playing = false; renderAll(); };
+    const cq = $('#clear-q'); if (cq) cq.onclick = () => { Player.S.queue = []; Player.S.qIndex = -1; Player.pauseAll(); Player.S.track = null; Player.S.playing = false; renderAll(); };
     renderLyrics();
   }
 
@@ -398,16 +398,18 @@
     if (scrub) scrub.addEventListener('click', e => {
       const r = scrub.getBoundingClientRect();
       Player.seek(clampN((e.clientX - r.left) / r.width, 0, 1));
-      updateScrub(Player.activeEl().currentTime, Player.activeEl().duration);
     });
     const vol = $('#pb-vol .wks-track');
     if (vol) vol.addEventListener('click', e => {
       const r = vol.getBoundingClientRect();
       Player.setVolume(clampN((e.clientX - r.left) / r.width, 0, 1));
-      renderPlayerBar(); updateScrub(Player.activeEl().currentTime, Player.activeEl().duration);
+      renderPlayerBar();
     });
     bindLikes(pb);
-    updateScrub(Player.activeEl().currentTime, Player.activeEl().duration);
+  }
+  function renderPlayerBarTick() {
+    const { cur, dur } = Player.pos();
+    updateScrub(cur, dur);
   }
   function updateScrub(cur, dur) {
     const el = $('#pb-scrub-d');
@@ -490,4 +492,6 @@
   applyTheme();
   renderAll();
   loadQuick();
+  const mc = document.getElementById('yt-mini-close');
+  if (mc) mc.onclick = () => { Player.hideMini(); toast('Video hidden - music keeps playing'); };
 })();

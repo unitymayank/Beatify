@@ -558,3 +558,14 @@ body.no-dots #ptc{display:none}
 .lk-d{left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:var(--c,#f48ea7);animation:lkdot .8s cubic-bezier(.16,.8,.3,1) forwards}
 .lk-d.d2{width:3.5px;height:3.5px;animation-duration:.95s}
 @keyframes lkdot{0%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(-34px) scale(.2);opacity:0}}
+
+/* ---------- Beatify Web: mini video card ---------- */
+#yt-mini{position:fixed;right:22px;bottom:96px;z-index:60;width:320px;border-radius:var(--r-md);overflow:hidden;border:1px solid var(--border);background:var(--glass-soft);backdrop-filter:blur(40px) saturate(1.2);-webkit-backdrop-filter:blur(40px) saturate(1.2)}
+#yt-mini.hidden{display:none}
+.yt-mini-head{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}
+#yt-mini-close{background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;line-height:1;padding:0 4px}
+#yt-mini-close:hover{color:var(--text)}
+.yt-mini-stage{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+.yt-mini-stage>div,.yt-mini-stage iframe{position:absolute;inset:0;width:100%;height:100%}
+#yt-mini[data-active="a"] #yt-deck-b{opacity:0;pointer-events:none}
+#yt-mini[data-active="b"] #yt-deck-a{opacity:0;pointer-events:none}
