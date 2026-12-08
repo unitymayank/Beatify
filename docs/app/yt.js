@@ -163,16 +163,24 @@ const YTNet = (() => {
     catch (e) { return { error: String(e && e.message || e) }; }
   }
 
-  /* Synced lyrics (LRCLIB is free and CORS-enabled). */
+  /* Synced lyrics (LRCLIB is free and CORS-enabled). Uses the fuzzy search
+     endpoint because YouTube titles/channels are noisy. */
   async function lyrics(artist, title, dur) {
-    const u = 'https://lrclib.net/api/get?artist_name=' + encodeURIComponent(artist) +
-      '&track_name=' + encodeURIComponent(title) + (dur ? '&duration=' + Math.round(dur) : '');
-    const r = await fetch(u, { signal: timeoutSignal(8000) });
-    if (!r.ok) return null;
-    const j = await r.json();
-    if (j.syncedLyrics) return { synced: parseLrc(j.syncedLyrics) };
-    if (j.plainLyrics) return { plain: j.plainLyrics };
-    return null;
+    const cleanT = title.split('|')[0].replace(/\[.*?\]|\(.*?\)/g, '').trim();
+    const cleanA = artist.replace(/\s*-\s*Topic$/, '').trim();
+    const tryQ = async (a, t) => {
+      const u = 'https://lrclib.net/api/search?track_name=' + encodeURIComponent(t) + (a ? '&artist_name=' + encodeURIComponent(a) : '');
+      const r = await fetch(u, { signal: timeoutSignal(8000) });
+      if (!r.ok) return null;
+      const arr = await r.json();
+      if (!Array.isArray(arr) || !arr.length) return null;
+      const best = arr.find(x => x.syncedLyrics) || arr[0];
+      if (best.syncedLyrics) return { synced: parseLrc(best.syncedLyrics) };
+      if (best.plainLyrics) return { plain: best.plainLyrics };
+      return null;
+    };
+    return (await tryQ(cleanA, cleanT).catch(() => null)) ||
+           (await tryQ('', cleanT).catch(() => null)) || null;
   }
   function parseLrc(lrc) {
     const out = [];
