@@ -195,7 +195,8 @@ class TvPreviewScreenshotTest {
     }
 
     private fun save(name: String) {
-        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
         val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
         FileOutputStream(File(outDir, "$name.png")).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -205,17 +206,20 @@ class TvPreviewScreenshotTest {
     @Test
     fun settings() {
         val vm = stubViewModel()
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             BitChordTvTheme {
                 TvSettingsScreen(viewModel = vm, onOpenAccount = {}, onRunSetupAgain = {})
             }
         }
+        composeRule.mainClock.advanceTimeBy(2_000L)
         save("settings")
     }
 
     @Test
     fun home() {
         val vm = stubViewModel()
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             BitChordTvTheme {
                 TvHomeScreen(
@@ -226,12 +230,14 @@ class TvPreviewScreenshotTest {
                 )
             }
         }
+        composeRule.mainClock.advanceTimeBy(2_000L)
         save("home")
     }
 
     @Test
     fun nowPlaying() {
         val vm = stubViewModel()
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             BitChordTvTheme {
                 TvNowPlayingScreen(
@@ -242,6 +248,7 @@ class TvPreviewScreenshotTest {
                 )
             }
         }
+        composeRule.mainClock.advanceTimeBy(2_000L)
         save("now_playing")
     }
 
@@ -253,6 +260,7 @@ class TvPreviewScreenshotTest {
     @Test
     fun fullScreen() {
         val vm = stubViewModel()
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             BitChordTvTheme {
                 TvNowPlayingScreen(
