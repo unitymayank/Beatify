@@ -106,6 +106,113 @@ class TvPreviewScreenshotTest {
             SingletonImageLoader.setSafe { ctx ->
                 ImageLoader.Builder(ctx)
                     .components {
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.os.Bundle
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.junit4.createComposeRule
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.asImage
+import coil3.fetch.FetchResult
+import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.request.Options
+import com.music.bitchord.auth.AuthStore
+import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.data.model.Account
+import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.model.ShelfLayout
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.UiState
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.TvSettings
+import com.music.bitchord.playback.PlaybackPosition
+import com.music.bitchord.ui.player.PlayerHost
+import com.music.bitchord.ui.player.PlayerPlatform
+import com.music.bitchord.playback.PlayerState
+import com.music.bitchord.ui.MainViewModel
+import com.music.bitchord.ui.tv.player.TvNowPlayingScreen
+import com.music.bitchord.ui.tv.screens.TvHomeScreen
+import com.music.bitchord.ui.tv.screens.TvSettingsScreen
+import com.music.bitchord.ui.tv.theme.BitChordTvTheme
+import io.mockk.every
+import io.mockk.mockk
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Before
+import org.junit.Rule
+import org.robolectric.RuntimeEnvironment
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Bare application for the previews: none of the real app's startup work runs. */
+class TvPreviewTestApp : Application()
+
+/**
+ * Renders the real TV screens to PNGs, for previewing the TV build without a TV.
+ *
+ * Everything on screen is the production composable; what is faked is the data
+ * behind it: the view model's flows are stubs with sample content, and every
+ * image request resolves to one generated bitmap (there is no network in a
+ * test). Canvas/video artwork is disabled because it would need the network.
+ * PNGs land in tv/build/previews/.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TvPreviewTestApp::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class TvPreviewScreenshotTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private var currentActivity: Activity? = null
+
+    @Before
+    fun setUp() {
+        if (!appReady) setUpApp()
+        val app = RuntimeEnvironment.getApplication()
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) { currentActivity = activity }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+    }
+
+    companion object {
+        private val outDir = File("tv/build/previews").let {
+            if (it.exists() || it.parentFile?.exists() == true) it else File("build/previews")
+        }
+        private var appReady = false
+
+        fun setUpApp() {
+            val context: Context = RuntimeEnvironment.getApplication()
+            TvSettings.init(context.getSharedPreferences("tv_settings_preview", Context.MODE_PRIVATE))
+            AppSettings.init(context, AuthStore(context))
+            // The looping video artwork needs the network; a render has none.
+            AppSettings.animatedCanvas.value = false
+            // The player backdrop reads host settings; a relaxed stub answers them.
+            PlayerPlatform.install(mockk<PlayerHost>(relaxed = true))
+            // Every artwork request answers with one generated cover.
+            SingletonImageLoader.setSafe { ctx ->
+                ImageLoader.Builder(ctx)
+                    .components {
                         add(Fetcher.Factory<Any> { _, _, _ ->
                             Fetcher { ImageFetchResult(generatedCover().asImage(), false, coil3.decode.DataSource.MEMORY) }
                         })
