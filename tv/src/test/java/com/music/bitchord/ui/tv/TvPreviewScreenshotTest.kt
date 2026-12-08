@@ -20,6 +20,7 @@ import coil3.fetch.ImageFetchResult
 import coil3.request.Options
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
@@ -27,9 +28,17 @@ import com.music.bitchord.data.model.ShelfLayout
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioQuality
+import com.music.bitchord.data.settings.LastPlayerScreen
+import com.music.bitchord.data.settings.MixBlend
+import com.music.bitchord.data.settings.MixTransitionView
+import com.music.bitchord.data.settings.PlayerTheme
+import com.music.bitchord.data.settings.SmartAnalysis
+import com.music.bitchord.data.settings.TransitionWindow
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.ui.player.PlayerHost
+import com.music.bitchord.ui.player.PlayerSettingsSource
 import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.playback.PlayerState
 import com.music.bitchord.ui.MainViewModel
@@ -106,8 +115,12 @@ class TvPreviewScreenshotTest {
             AppSettings.init(context, AuthStore(context))
             // The looping video artwork needs the network; a render has none.
             AppSettings.animatedCanvas.value = false
-            // The player backdrop reads host settings; a relaxed stub answers them.
-            PlayerPlatform.install(mockk<PlayerHost>(relaxed = true))
+            // The player backdrop reads host settings. The host itself is a relaxed
+            // stub, but its settings are real flows: a relaxed StateFlow answers a
+            // mocked Object, and the first Boolean read dies on the cast.
+            val host = mockk<PlayerHost>(relaxed = true)
+            every { host.settings } returns PreviewPlayerSettings()
+            PlayerPlatform.install(host)
             // Every artwork request answers with one generated cover.
             SingletonImageLoader.setSafe { ctx ->
                 ImageLoader.Builder(ctx)
@@ -299,3 +312,52 @@ class TvPreviewScreenshotTest {
         save("full_screen")
     }
 }
+
+/** Real flows for the player settings, so the previews draw what the TV build draws. */
+private class PreviewPlayerSettings : PlayerSettingsSource {
+    override val animatedCanvas = MutableStateFlow(false)
+    override val audioQualityCellular = MutableStateFlow(AudioQuality.HIGH)
+    override val audioQualityWifi = MutableStateFlow(AudioQuality.HIGH)
+    override val canvasOverCellular = MutableStateFlow(true)
+    override val fullBleedArtwork = MutableStateFlow(true)
+    override val showTotalDuration = MutableStateFlow(true)
+    override val hideSongStatus = MutableStateFlow(false)
+    override val hideLyricsPreview = MutableStateFlow(false)
+    override val showQueueHistory = MutableStateFlow(true)
+    override val hideVolumeBar = MutableStateFlow(false)
+    override val hideStatusBar = MutableStateFlow(false)
+    override val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
+    override val playerTheme = MutableStateFlow(PlayerTheme.DEFAULT)
+    override val lyricsBlur = MutableStateFlow(true)
+    override val lyricsOffsetMs = MutableStateFlow(0)
+    override val lyricsSourceOrder = MutableStateFlow(LyricsSource.entries.toList())
+    override val meteredConnection = MutableStateFlow<Boolean?>(null)
+    override val streamCeilingOverride = MutableStateFlow<AudioQuality?>(null)
+    override val preferUsbDac = MutableStateFlow(false)
+    override val disableSpotifyCanvas = MutableStateFlow(false)
+    override val prioritizeSpotifyCanvas = MutableStateFlow(false)
+    override val reduceAnimation = MutableStateFlow(false)
+    override val reduceDynamicBlur = MutableStateFlow(false)
+    override val disableBlendEffects = MutableStateFlow(false)
+    override val showNerdStats = MutableStateFlow(false)
+    override val showBestPart = MutableStateFlow(true)
+    override val showListenTogetherButton = MutableStateFlow(true)
+    override val smartAnalysis = MutableStateFlow(SmartAnalysis())
+    override val automixDetail = MutableStateFlow<String?>(null)
+    override val smartFadeEnabled = MutableStateFlow(false)
+    override val smartMixInProgress = MutableStateFlow(false)
+    override val smartMixBlend = MutableStateFlow<MixBlend?>(null)
+    override val smartMixView = MutableStateFlow<MixTransitionView?>(null)
+    override val smartMixProgress = MutableStateFlow(0f)
+    override val smartMixPreview = MutableStateFlow<MixTransitionView?>(null)
+    override val smartTransitionWindow = MutableStateFlow<TransitionWindow?>(null)
+    override val spotifyCanvasAutoHide = MutableStateFlow(false)
+    override val syncedLyrics = MutableStateFlow(true)
+    override val translationLanguage = MutableStateFlow("en")
+    override val versionAlignmentInProgress = MutableStateFlow(false)
+
+    override fun setLastPlayerScreen(value: LastPlayerScreen) = Unit
+    override fun setLyricsOffsetMs(value: Int) = Unit
+    override fun setMixViewOpen(open: Boolean) = Unit
+}
+
