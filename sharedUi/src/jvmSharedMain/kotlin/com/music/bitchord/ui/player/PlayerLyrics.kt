@@ -3551,6 +3551,8 @@ internal fun DynamicWordLyrics(
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val w = maxWidth.value
         val h = maxHeight.value
+        val widthPx = constraints.maxWidth.toFloat()
+        val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
         AnimatedContent(
             targetState = current,
             transitionSpec = {
@@ -3563,11 +3565,22 @@ internal fun DynamicWordLyrics(
         ) { index ->
             val word = words.getOrNull(index)
             if (word != null) {
-                // About 0.6em a letter in a heavy face: wide enough to run past the
-                // screen, but no taller than the screen.
+                // Measure the word in the real face at a reference size, then scale
+                // it to 70% of the width (and at most 30% of the height). A letters
+                // x constant guess ran past the screen in wide faces like BBH Bartle.
                 val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-                val size = minOf(0.82f * w / (word.text.length.coerceAtLeast(1) * 0.66f), h * 0.42f)
-                    .coerceAtLeast(h * 0.08f) / (LyricsFontStyle.scale * fontScale)
+                val refSp = 100f
+                val refStyle = TextStyle(fontSize = refSp.sp, fontWeight = FontWeight.Black).withLyricsFont()
+                val measured = textMeasurer.measure(
+                    text = word.text,
+                    style = refStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                    constraints = androidx.compose.ui.unit.Constraints(),
+                ).size.width.coerceAtLeast(1)
+                val fitSp = refSp * (0.70f * widthPx) / measured
+                val capSp = (h * 0.30f) / (LyricsFontStyle.scale * fontScale)
+                val size = minOf(fitSp, capSp).coerceAtLeast(8f)
                 Text(
                     text = word.text,
                     style = TextStyle(fontSize = size.sp, fontWeight = FontWeight.Black, color = Color.White).withLyricsFont(),
