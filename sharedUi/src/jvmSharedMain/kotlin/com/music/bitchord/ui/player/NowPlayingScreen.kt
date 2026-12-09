@@ -3027,7 +3027,8 @@ fun NowPlayingScreen(
                     lightDeck?.let { deck ->
                         Box(Modifier.fillMaxSize().background(deck.brush))
                         Box(Modifier.fillMaxSize().background(deck.scrim))
-                    }                }
+                    }
+                }
 
                 // Mount once, behind the controls. A known portrait aspect changes the
                 // invisible view to full-player bounds before its first frame is shown.
