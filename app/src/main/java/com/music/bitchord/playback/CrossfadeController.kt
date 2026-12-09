@@ -57,6 +57,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sin
 import java.util.Locale
+import com.music.bitchord.util.DeviceProfile
 
 /**
  * A real crossfade: two tracks audible at once, the outgoing one falling as the
@@ -337,6 +338,30 @@ class CrossfadeController(
     private var fadeMs = 0L
 
     /**
+     * The fade tick. A low-RAM television gets a coarser one: the fade is driven
+     * by a coroutine that wakes this often for the length of the blend, and on
+     * those sets the extra wake-ups cost more than the extra smoothness is worth.
+     */
+    private fun fadeStepMs(): Long = if (DeviceProfile.lowRam) LOW_RAM_FADE_STEP_MS else FADE_STEP_MS
+
+    /** Half of one fade tick, for extrapolating a position report that is one tick stale. */
+    private val halfTickNanos: Long get() =
+        if (DeviceProfile.lowRam) LOW_RAM_FADE_STEP_MS * 500_000L else HALF_TICK_NANOS
+
+    /**
+     * The overlap the planner asked for, shortened on a low-RAM device.
+     *
+     * Only ever shorter, and never below [LOW_RAM_FADE_MIN_MS]: the planner
+     * still decides where the blend starts, from the beat grid and the phrase
+     * boundary, and this only decides how long it takes to complete once it has
+     * started.
+     */
+    private fun lowRamFadeMs(planned: Long): Long {
+        if (!DeviceProfile.lowRam || planned <= LOW_RAM_FADE_MIN_MS) return planned
+        return (planned * LOW_RAM_FADE_SCALE).roundToLong().coerceAtLeast(LOW_RAM_FADE_MIN_MS)
+    }
+
+    /**
      * Where the fade window ends, in the session player's position ms.
      * Standard mode sets this to the track's own duration, which is what
      * [driveArming] always compared against before Automix existed; a
@@ -587,8 +612,8 @@ class CrossfadeController(
     private val beatScratch = DoubleArray(2)
 
     /** Where each side of the blend really is between the player's own reports — see [PositionClock]. */
-    private val outClock = PositionClock()
-    private val inClock = PositionClock()
+    private val outClock = PositionClock(halfTickNanos)
+    private val inClock = PositionClock(halfTickNanos)
 
     /**
      * A player's position between the moments it actually reports one.
@@ -607,7 +632,7 @@ class CrossfadeController(
      * next one. One subtraction and one multiply per read, and no need to turn
      * the scheduling — and the battery it saves — off.
      */
-    private class PositionClock {
+    private class PositionClock(private val halfTickNanos: Long) {
         private var player: ExoPlayer? = null
         private var reported = 0L
         private var seenAt = 0L
@@ -621,7 +646,7 @@ class CrossfadeController(
             val now = System.nanoTime()
             val position = p.currentPosition
             if (p !== player || position != reported) {
-                seenAt = if (p === player) now - HALF_TICK_NANOS else now
+                seenAt = if (p === player) now - halfTickNanos else now
                 player = p
                 reported = position
             }
@@ -883,8 +908,8 @@ class CrossfadeController(
                 val step = when (phase) {
                     Phase.IDLE -> if (parked()) null else IDLE_STEP_MS
                     Phase.ARMING -> ARM_STEP_MS
-                    Phase.FADING -> FADE_STEP_MS
-                    Phase.SLEEP_FADE -> FADE_STEP_MS
+                    Phase.FADING -> fadeStepMs()
+                    Phase.SLEEP_FADE -> fadeStepMs()
                     Phase.BAILING -> BAIL_STEP_MS
                     Phase.LOOP_ARMING -> ARM_STEP_MS
                     Phase.LOOP_RUNNING -> LOOP_STEP_MS
@@ -1362,7 +1387,7 @@ class CrossfadeController(
 
         if (plan.blocked || markerOnly) return
 
-        val fade = plan.fadeMs
+        val fade = lowRamFadeMs(plan.fadeMs)
         if (fade <= 0L) return
 
         val transitionStartMs = (plan.transitionStart * 1000).roundToLong()
@@ -4497,6 +4522,15 @@ class CrossfadeController(
          */
         const val ARM_STEP_MS = 40L
         const val FADE_STEP_MS = 30L
+
+        /** The fade tick on a low-RAM device; see [fadeStepMs]. */
+        const val LOW_RAM_FADE_STEP_MS = 50L
+
+        /** How much of the planned overlap a low-RAM device keeps; see [lowRamFadeMs]. */
+        const val LOW_RAM_FADE_SCALE = 0.75
+
+        /** The shortest overlap a low-RAM device is brought down to, so a blend stays a blend. */
+        const val LOW_RAM_FADE_MIN_MS = 4_000L
 
         /** A new position report landed somewhere in the last fade tick; half of one is the best guess. */
         const val HALF_TICK_NANOS = FADE_STEP_MS * 500_000L
