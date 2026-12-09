@@ -40,8 +40,7 @@ import com.music.bitchord.ui.player.PartyUi
 import com.music.bitchord.ui.player.SystemVolume
 import com.music.bitchord.ui.player.PlayerSettingsSource
 import com.music.bitchord.ui.player.WatchOutputUi
-import com.music.bitchord.ui.player.SystemVolume
-import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.BitChordThemeimport com.music.bitchord.ui.theme.BitChordTheme
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
