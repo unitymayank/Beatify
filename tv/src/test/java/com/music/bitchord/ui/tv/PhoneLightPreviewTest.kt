@@ -32,7 +32,10 @@ import com.music.bitchord.ui.LyricsProviderState
 import com.music.bitchord.ui.player.NowPlayingScreen
 import com.music.bitchord.ui.player.PlayerHost
 import com.music.bitchord.ui.player.PlayerPlatform
+import com.music.bitchord.ui.player.OutputFormatUi
+import com.music.bitchord.ui.player.PartyUi
 import com.music.bitchord.ui.player.PlayerSettingsSource
+import com.music.bitchord.ui.player.SystemVolume
 import com.music.bitchord.ui.theme.BitChordTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -71,6 +74,15 @@ class PhoneLightPreviewTest {
             AppSettings.animatedCanvas.value = false
             val host = mockk<PlayerHost>(relaxed = true)
             every { host.settings } returns PhonePreviewSettings()
+            // A relaxed mock answers a bare Object to these, and the player casts
+            // what it gets: the party state, the output format and the volume all
+            // need real flows behind them.
+            every { host.party } returns MutableStateFlow(PartyUi())
+            every { host.outputFormat } returns MutableStateFlow(OutputFormatUi())
+            every { host.volume } returns PhonePreviewVolume()
+            every { host.rememberAudioOutputs() } returns emptyList()
+            every { host.rememberOutputPicker(any()) } returns ({})
+            every { host.rememberRemoteArtworkUrl(any()) } returns null
             PlayerPlatform.install(host)
             SingletonImageLoader.setSafe { ctx ->
                 ImageLoader.Builder(ctx)
@@ -257,4 +269,10 @@ private class PhonePreviewSettings : PlayerSettingsSource {
     override fun setLastPlayerScreen(value: LastPlayerScreen) = Unit
     override fun setLyricsOffsetMs(value: Int) = Unit
     override fun setMixViewOpen(open: Boolean) = Unit
+
+/** A fixed media volume for the previews: no hardware, nothing to refresh. */
+private class PhonePreviewVolume : SystemVolume {
+    override val level = MutableStateFlow(0.6f)
+    override fun set(level: Float) = Unit
+    override fun refresh() = Unit
 }
