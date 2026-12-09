@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSupported
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.luminance
 
 /**
  * Whether the player's glyphs and secondary text are blended into the backdrop
@@ -37,8 +38,18 @@ private const val CHROME_ALPHA_DROP = 0.15f
 /** White at [alpha], or that less [CHROME_ALPHA_DROP] while the blend is on. */
 @Composable
 @ReadOnlyComposable
-internal fun chromeWhite(alpha: Float): Color =
-    PlayerInk.c.copy(alpha = if (LocalPlayerChrome.current) alpha - CHROME_ALPHA_DROP else alpha)
+internal fun chromeWhite(alpha: Float): Color {
+    // A dark ink means the panel under it is light, and the blend below assumes a
+    // dark backdrop: the drop it takes there would only thin the text further.
+    val ink = PlayerInk.c
+    return ink.copy(
+        alpha = if (LocalPlayerChrome.current && ink.luminance() > 0.5f) {
+            alpha - CHROME_ALPHA_DROP
+        } else {
+            alpha
+        },
+    )
+}
 
 /**
  * What [vibrantChrome] content is drawn in: a neutral ink, so the hue is all the backdrop's.
@@ -62,7 +73,9 @@ private const val VIBRANT_CHROME_FLOOR = 0.12f
  * stays solid white under it: the effect is in content drawn below full strength.
  */
 fun Modifier.additiveChrome(enabled: Boolean): Modifier =
-    if (!enabled) {
+    // Adding a dark ink onto a light panel only lifts it towards the panel's own
+    // white, so the blend stays off wherever the ink is dark.
+    if (!enabled || PlayerInk.c.luminance() <= 0.5f) {
         this
     } else {
         drawWithCache {
