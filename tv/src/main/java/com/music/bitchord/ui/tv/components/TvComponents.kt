@@ -194,7 +194,10 @@ fun TvCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .tvLift(interaction, RoundedCornerShape(11.dp), focusedScale = 1.07f, elevation = 18.dp)
-                .tvClick(interaction, onLongClick = onLongClick, onClick = onClick)
+                .then(
+                    if (onLongClick != null) Modifier.tvHoldClick(interaction, onHold = onLongClick, onClick = onClick)
+                    else Modifier.tvClick(interaction, onClick = onClick),
+                )
                 .drawBehind { drawRect(footer.value) },
         ) {
             Box(
