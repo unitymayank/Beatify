@@ -175,12 +175,12 @@ class PhoneLightPreviewTest {
         }
     }
 
-    private fun render(name: String) {
+    private fun render(name: String, art: Song = song) {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             BitChordTheme(darkTheme = false) {
                 NowPlayingScreen(
-                    song = song,
+                    song = art,
                     isPlaying = false,
                     isLoading = false,
                     position = position(),
@@ -244,6 +244,12 @@ class PhoneLightPreviewTest {
     fun lightOverPaleCover() {
         coverColors = intArrayOf(0xFFF4F1EA.toInt(), 0xFFE3E7EC.toInt(), 0xFFFAF7F2.toInt())
         render("phone_light_pale")
+    }
+
+    /** No artwork at all: the deck has no palette, so it falls back. */
+    @Test
+    fun lightWithNoArtwork() {
+        render("phone_light_no_art", art = song.copy(thumbnailUrl = null))
     }
 }
 
