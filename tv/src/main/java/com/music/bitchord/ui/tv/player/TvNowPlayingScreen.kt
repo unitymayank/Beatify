@@ -122,6 +122,7 @@ fun TvNowPlayingScreen(
     var controlsVisible by remember { mutableStateOf(true) }
     var upNextOpen by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<PlayerSheet?>(null) }
+    var queueMenuSong by remember { mutableStateOf<com.music.bitchord.data.model.Song?>(null) }
     var lastInput by remember { mutableLongStateOf(0L) }
     var flash by remember { mutableStateOf<TvFlash?>(null) }
     var flashTick by remember { mutableIntStateOf(0) }
@@ -307,6 +308,7 @@ fun TvNowPlayingScreen(
                             }
                         },
                         onToggleAutoplay = { mediaController?.toggleAutoplay() },
+                        onLongPress = { queueMenuSong = it },
                     )
                 },
             )
@@ -329,5 +331,15 @@ fun TvNowPlayingScreen(
             onDismiss = { sheet = null },
         )
         null -> Unit
+    }
+
+    queueMenuSong?.let { queued ->
+        com.music.bitchord.ui.tv.dialogs.TvSongMenu(
+            song = queued,
+            viewModel = viewModel,
+            mediaController = mediaController,
+            onNavigateToDetail = null,
+            onDismiss = { queueMenuSong = null },
+        )
     }
 }
