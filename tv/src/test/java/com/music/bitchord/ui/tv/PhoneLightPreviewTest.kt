@@ -253,7 +253,11 @@ private class PhonePreviewSettings : PlayerSettingsSource {
     override val disableSpotifyCanvas = MutableStateFlow(false)
     override val prioritizeSpotifyCanvas = MutableStateFlow(false)
     override val reduceAnimation = MutableStateFlow(false)
-    override val reduceDynamicBlur = MutableStateFlow(false)
+    // Frost stays off in the render: the host is a relaxed mock, so the
+    // player's @Composable rememberPlayerFrost() hands back a bare Object and
+    // casting it to a Modifier throws. The light deck paints itself, so the
+    // panel under test looks the same with frost off.
+    override val reduceDynamicBlur = MutableStateFlow(true)
     override val disableBlendEffects = MutableStateFlow(false)
     override val showNerdStats = MutableStateFlow(false)
     override val showBestPart = MutableStateFlow(true)
