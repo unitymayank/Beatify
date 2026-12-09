@@ -55,7 +55,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScopeimport androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +73,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.KeyEventTypeimport androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
@@ -81,7 +83,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalViewConfigurationimport androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.Song
@@ -95,6 +98,7 @@ import kotlin.math.floor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Focus
 // ─────────────────────────────────────────────────────────────────────────────
@@ -231,6 +235,7 @@ fun Modifier.tvHoldClick(
         }
         .tvClick(interactionSource, enabled = enabled, onLongClick = null, onClick = onClick)
 }
+
 /**
  * Fills the layer behind the content with the resting colour, or the white platter
  * while focused. The colour animates in the draw phase only.
