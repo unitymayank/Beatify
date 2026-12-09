@@ -3015,7 +3015,6 @@ fun NowPlayingScreen(
                             },
                         )
                     }
-
                     fullArtworkBlurContent(
                         Modifier
                             .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
