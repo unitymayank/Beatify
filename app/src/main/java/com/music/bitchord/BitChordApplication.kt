@@ -275,6 +275,23 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     }
 
     /**
+     * On the TV build only: lets go of cover bitmaps when Android says memory is
+     * short, instead of holding them until the system kills the app. A 1 GB TV
+     * is killed by the low-memory killer long before the heap is full.
+     */
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (!BuildConfig.UPDATE_APK_PREFIX.startsWith("BeatifyTV", ignoreCase = true)) return
+        val cache = SingletonImageLoader.get(this).memoryCache ?: return
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            cache.clear()
+        } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            cache.trimToSize(cache.size / 2)
+        }
+    }
+
+    /**
      * Artwork loading, which was previously left entirely on Coil's defaults.
      *
      * The defaults aren't unreasonable, but the disk cache is sized at 2% of
