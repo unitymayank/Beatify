@@ -6,10 +6,8 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.drawable.ColorDrawable
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -68,7 +66,7 @@ import org.robolectric.annotation.GraphicsMode
 class PhoneLightPreviewTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     companion object {
         private val outDir = File("tv/build/previews").let {
@@ -184,9 +182,13 @@ class PhoneLightPreviewTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
-        // The composition's own root, captured per test: the app's window is shared
-        // between the cases, and drawing it handed every case the first frame.
-        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        // This test's own activity: the rule provides it, so each case draws its own
+        // window instead of whichever one the app happened to resume first.
+        val activity = composeRule.activity
+        activity.window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.WHITE))
+        val root = activity.window.decorView
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bitmap))
         FileOutputStream(File(outDir, "$name.png")).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
