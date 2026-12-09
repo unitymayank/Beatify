@@ -55,7 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScopeimport androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +72,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.KeyEventTypeimport androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
@@ -81,7 +81,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalViewConfigurationimport androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.Song
@@ -92,7 +92,9 @@ import com.music.bitchord.ui.tv.theme.TvDimensions
 import com.music.bitchord.ui.tv.theme.TvGlass
 import com.music.bitchord.ui.tv.theme.TvType
 import kotlin.math.floor
-
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 // ─────────────────────────────────────────────────────────────────────────────
 // Focus
 // ─────────────────────────────────────────────────────────────────────────────
@@ -161,6 +163,74 @@ fun Modifier.tvClick(
     onClick = onClick,
 )
 
+/**
+ * A click with a long press that owns its key pair on a remote.
+ *
+ * [combinedClickable] starts its long-press timer on the D-pad's key-down but
+ * reports the click on the *next* key-up, so a press held long enough to open
+ * the song menu also fired the row's own click: on a queue row that seeked to
+ * the track, on Home it opened it. Here the press belongs to this row. A down
+ * starts the timer, the release after a hold does nothing at all, and a short
+ * press clicks exactly as it did before. The menu lives in the screen's state,
+ * so letting go of the key cannot close it either.
+ */
+@Composable
+fun Modifier.tvHoldClick(
+    interactionSource: MutableInteractionSource,
+    enabled: Boolean = true,
+    onHold: () -> Unit,
+    onClick: () -> Unit,
+): Modifier {
+    val scope = rememberCoroutineScope()
+    val holdMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    var holdJob by remember { mutableStateOf<Job?>(null) }
+    var held by remember { mutableStateOf(false) }
+    return this
+        // Focus leaving mid-press (a dialog taking it, a row scrolling away) ends
+        // the press; the next down starts a fresh one.
+        .onFocusChanged {
+            if (!it.isFocused) {
+                holdJob?.cancel()
+                holdJob = null
+            }
+        }
+        .onPreviewKeyEvent { event ->
+            if (!enabled) return@onPreviewKeyEvent false
+            val select = when (event.nativeKeyEvent.keyCode) {
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+                android.view.KeyEvent.KEYCODE_ENTER,
+                android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
+                android.view.KeyEvent.KEYCODE_SPACE,
+                -> true
+                else -> false
+            }
+            if (!select) return@onPreviewKeyEvent false
+            when (event.type) {
+                KeyEventType.KeyDown -> {
+                    // The remote repeats the down while the key is held; only the
+                    // first one starts the timer.
+                    if (holdJob == null && event.nativeKeyEvent.repeatCount == 0) {
+                        held = false
+                        holdJob = scope.launch {
+                            delay(holdMs)
+                            held = true
+                            onHold()
+                        }
+                    }
+                    true
+                }
+                KeyEventType.KeyUp -> {
+                    holdJob?.cancel()
+                    holdJob = null
+                    if (!held) onClick()
+                    held = false
+                    true
+                }
+                else -> false
+            }
+        }
+        .tvClick(interactionSource, enabled = enabled, onLongClick = null, onClick = onClick)
+}
 /**
  * Fills the layer behind the content with the resting colour, or the white platter
  * while focused. The colour animates in the draw phase only.
@@ -449,7 +519,10 @@ fun TvLockup(
                 .fillMaxWidth()
                 .aspectRatio(aspectRatio)
                 .tvLift(interaction, shape)
-                .tvClick(interaction, onLongClick = onLongClick, onClick = onClick),
+                .then(
+                    if (onLongClick != null) Modifier.tvHoldClick(interaction, onHold = onLongClick, onClick = onClick)
+                    else Modifier.tvClick(interaction, onClick = onClick),
+                ),
         ) {
             TvArtwork(
                 url = artworkUrl,
@@ -782,7 +855,10 @@ fun TvSongRow(
             .height(if (showArtwork) 48.dp else 42.dp)
             .tvLift(interaction, RoundedCornerShape(10.dp), focusedScale = 1.025f, elevation = 10.dp)
             .tvPlatter(interaction, resting = Color.Transparent)
-            .tvClick(interaction, onLongClick = onLongClick, onClick = onClick)
+            .then(
+                if (onLongClick != null) Modifier.tvHoldClick(interaction, onHold = onLongClick, onClick = onClick)
+                else Modifier.tvClick(interaction, onClick = onClick),
+            )
             .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp),
