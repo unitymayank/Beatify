@@ -35,40 +35,40 @@ fun TvMiniEqualizer(
     barWidth: Dp = 2.dp,
     barSpacing: Dp = 2.dp,
 ) {
-    val transition = rememberInfiniteTransition(label = "miniEqTransition")
-
-    val bar1Height by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 420, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "bar1",
-    )
-
-    val bar2Height by transition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 0.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 350, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "bar2",
-    )
-
-    val bar3Height by transition.animateFloat(
-        initialValue = 0.40f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 480, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "bar3",
-    )
-
+    // Only while a song is playing. A paused screen used to keep three infinite
+    // animations running behind bars that never move, which is a frame-rate
+    // draw on an idle television for no visible change.
     val heights = if (isPlaying) {
-        listOf(bar1Height, bar2Height, bar3Height)
+        val transition = rememberInfiniteTransition(label = "miniEqTransition")
+        listOf(
+            transition.animateFloat(
+                initialValue = 0.35f,
+                targetValue = 0.95f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 420, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "bar1",
+            ).value,
+            transition.animateFloat(
+                initialValue = 0.85f,
+                targetValue = 0.25f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 350, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "bar2",
+            ).value,
+            transition.animateFloat(
+                initialValue = 0.40f,
+                targetValue = 1.0f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 480, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "bar3",
+            ).value,
+        )
     } else {
         listOf(0.40f, 0.70f, 0.40f)
     }
