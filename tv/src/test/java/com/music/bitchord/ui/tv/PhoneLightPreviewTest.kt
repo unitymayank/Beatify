@@ -134,7 +134,7 @@ class PhoneLightPreviewTest {
         listOf(Color(0xFFF4F1EA), Color(0xFFE3E7EC), Color(0xFFFAF7F2)),
     )
 
-    /** No artwork at all: no palette, so the deck falls back. */
+    /** No artwork at all: no palette, so the deck paints the neutral light fallback. */
     @Test
     fun lightWithNoArtwork() = renderDeck("phone_light_no_art", emptyList())
 }
