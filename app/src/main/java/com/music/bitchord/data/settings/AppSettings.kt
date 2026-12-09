@@ -358,6 +358,16 @@ object AppSettings {
 
     /** The CPU budget used by Beat This! and vocal analysis for Automix. */
     val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
+
+    /**
+     * What a device picks when the listener has never chosen a mode for
+     * [automixPerformanceMode]. The TV app sets this from its startup hook,
+     * before [init] reads it, so analysis there gets one thread at background
+     * priority and cannot compete with a blend for a set's CPU. The phone
+     * leaves it alone, and a mode chosen in settings always wins.
+     */
+    var automixPerformanceDefault: AutomixPerformanceMode = AutomixPerformanceMode.BALANCED
+
     val skipSilence = MutableStateFlow(false)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
@@ -1172,9 +1182,9 @@ object AppSettings {
         sleepTimerFadeOut.value = prefs.getBoolean(KEY_SLEEP_TIMER_FADE_OUT, true)
         automixPerformanceMode.value = runCatching {
             AutomixPerformanceMode.valueOf(
-                prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
+                prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: automixPerformanceDefault.name,
             )
-        }.getOrDefault(AutomixPerformanceMode.BALANCED)
+        }.getOrDefault(automixPerformanceDefault)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(

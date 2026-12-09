@@ -39,7 +39,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -320,6 +323,15 @@ class CrossfadeController(
     /** Which player this class's own listener is currently attached to. */
     private var listeningTo: ExoPlayer? = null
     private var tickerJob: Job? = null
+
+    /** Watches the mix popup so opening it wakes a parked ticker. */
+    private var mixViewWatchJob: Job? = null
+
+    /**
+     * Wakes a parked ticker. Conflated, because only the fact that something
+     * changed matters, never how many times it changed.
+     */
+    private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
 
     /** Length of the transition in flight, in ms. Fixed when it begins. */
     private var fadeMs = 0L
@@ -754,9 +766,12 @@ class CrossfadeController(
             // crossfade should survive. Nothing this class does registers here
             // any more: the handoff is a role swap, not a seek.
             if (reason == Player.DISCONTINUITY_REASON_SEEK) bail()
+            // A seek moves the marker a paused ticker is holding.
+            wakeSignal.trySend(Unit)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            wakeSignal.trySend(Unit)
             // Something replaced the queue out from under the fade — a new
             // album, a new search result — or the user seeked, so the tail
             // still playing is a leftover of a session that no longer exists.
@@ -777,6 +792,12 @@ class CrossfadeController(
         }
 
         override fun onPlayerError(error: PlaybackException) = bail()
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            // Playback starting again is what wakes a parked ticker; a pause
+            // lets it park on the next tick, once the marker has been planned.
+            wakeSignal.trySend(Unit)
+        }
 
         // The session reached the end of a track [holdAtEnd] is holding, before
         // the handoff took it off that track. Only ever a late handoff, or a
@@ -842,33 +863,62 @@ class CrossfadeController(
         listeningTo?.removeListener(listener)
         target.addListener(listener)
         listeningTo = target
+        // A different player is a different answer to "is anything playing".
+        wakeSignal.trySend(Unit)
     }
 
     fun start() {
         listenTo(active())
         tickerJob?.cancel()
+        mixViewWatchJob?.cancel()
+        // The popup is opened from the UI side, so it is watched rather than
+        // signalled: opening it while parked has to put the ticker back on its
+        // short step, or a paused blend would draw a still frame.
+        mixViewWatchJob = scope.launch {
+            AppSettings.mixViewOpen.collect { wakeSignal.trySend(Unit) }
+        }
         tickerJob = scope.launch {
             while (isActive) {
                 tick()
-                delay(
-                    when (phase) {
-                        Phase.IDLE -> IDLE_STEP_MS
-                        Phase.ARMING -> ARM_STEP_MS
-                        Phase.FADING -> FADE_STEP_MS
-                        Phase.SLEEP_FADE -> FADE_STEP_MS
-                        Phase.BAILING -> BAIL_STEP_MS
-                        Phase.LOOP_ARMING -> ARM_STEP_MS
-                        Phase.LOOP_RUNNING -> LOOP_STEP_MS
-                    },
-                )
+                val step = when (phase) {
+                    Phase.IDLE -> if (parked()) null else IDLE_STEP_MS
+                    Phase.ARMING -> ARM_STEP_MS
+                    Phase.FADING -> FADE_STEP_MS
+                    Phase.SLEEP_FADE -> FADE_STEP_MS
+                    Phase.BAILING -> BAIL_STEP_MS
+                    Phase.LOOP_ARMING -> ARM_STEP_MS
+                    Phase.LOOP_RUNNING -> LOOP_STEP_MS
+                }
+                if (step == null) {
+                    // Stopped with nothing in flight: wait to be told rather
+                    // than waking four times a second for a screen that is not
+                    // changing. See [parked].
+                    withTimeoutOrNull(PARKED_STEP_MS) { wakeSignal.receive() }
+                } else {
+                    delay(step)
+                }
             }
         }
     }
+
+    /**
+     * Whether the ticker has nothing to do: idle, nothing playing, no blend to
+     * finish and no popup watching one. A paused track's marker is planned once
+     * on the way in by [refreshMarkerWhilePaused] and then left alone, so the
+     * wait ends on playback resuming, a seek, a queue change or the popup.
+     */
+    private fun parked(): Boolean =
+        phase == Phase.IDLE &&
+            easing == null &&
+            !AppSettings.mixViewOpen.value &&
+            !active().isPlaying
 
     fun release() {
         clearAutoMixVisual()
         tickerJob?.cancel()
         tickerJob = null
+        mixViewWatchJob?.cancel()
+        mixViewWatchJob = null
         loopBuildJob?.cancel()
         loopAlignJob?.cancel()
         loopSession?.let {
@@ -3104,6 +3154,7 @@ class CrossfadeController(
      * away gracefully.
      */
     private fun bail() {
+        wakeSignal.trySend(Unit)
         cancelAutoMixVisual()
         if (phase == Phase.IDLE || phase == Phase.BAILING) return
         if (phase == Phase.LOOP_ARMING || phase == Phase.LOOP_RUNNING) {
@@ -4431,6 +4482,13 @@ class CrossfadeController(
         const val TEMPO_TOLERANCE = 0.005f
 
         const val IDLE_STEP_MS = 250L
+
+        /**
+         * Longest a ticker parked on stopped playback waits before looking
+         * again. A floor under a wake that never arrives, not a cadence: the
+         * listener callbacks are what normally end the wait.
+         */
+        const val PARKED_STEP_MS = 30_000L
 
         /**
          * Arming only waits on a buffer now — nothing is being converged — so

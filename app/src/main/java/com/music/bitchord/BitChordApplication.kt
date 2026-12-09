@@ -215,9 +215,16 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // new build was installed. A build that really does change its keys or
         // its bytes says so through AudioCache's own cache format instead.
         if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
-            SingletonImageLoader.get(this).let { loader ->
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
+            // Off the main thread: clearing a 100 MB disk cache on the first
+            // launch after an update is a stall in front of the first frame,
+            // and on a television's storage a long one. Nothing reads the
+            // cache before the first image is asked for, so it can happen
+            // alongside the rest of startup.
+            CoroutineScope(Dispatchers.IO).launch {
+                SingletonImageLoader.get(this@BitChordApplication).let { loader ->
+                    loader.memoryCache?.clear()
+                    loader.diskCache?.clear()
+                }
             }
         }
         recordInit.join()
