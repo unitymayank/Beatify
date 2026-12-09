@@ -269,6 +269,7 @@ private class PhonePreviewSettings : PlayerSettingsSource {
     override fun setLastPlayerScreen(value: LastPlayerScreen) = Unit
     override fun setLyricsOffsetMs(value: Int) = Unit
     override fun setMixViewOpen(open: Boolean) = Unit
+}
 
 /** A fixed media volume for the previews: no hardware, nothing to refresh. */
 private class PhonePreviewVolume : SystemVolume {
