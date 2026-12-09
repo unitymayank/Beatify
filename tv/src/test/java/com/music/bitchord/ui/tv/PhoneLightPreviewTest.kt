@@ -6,6 +6,8 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.drawable.ColorDrawable
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
@@ -26,6 +28,7 @@ import com.music.bitchord.data.settings.MixTransitionView
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.settings.SmartAnalysis
 import com.music.bitchord.data.settings.TransitionWindow
+import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.data.settings.LibrarySort
@@ -83,6 +86,8 @@ class PhoneLightPreviewTest {
             TvSettings.init(context.getSharedPreferences("tv_settings_preview", android.content.Context.MODE_PRIVATE))
             AppSettings.init(context, AuthStore(context))
             AppSettings.animatedCanvas.value = false
+            // The player reads the app's own theme, not just the MaterialTheme wrapper.
+            AppSettings.themeMode.value = ThemeMode.LIGHT
             val host = mockk<PlayerHost>(relaxed = true)
             every { host.settings } returns PhonePreviewSettings()
             // A relaxed mock answers a bare Object to these, and the player casts
@@ -178,11 +183,9 @@ class PhoneLightPreviewTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
-        val activity = requireNotNull(TvPreviewTestApp.resumedActivity) { "no resumed activity" }
-        activity.window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.WHITE))
-        val root = activity.window.decorView
-        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
-        root.draw(Canvas(bitmap))
+        // The composition's own root, captured per test: the app's window is shared
+        // between the cases, and drawing it handed every case the first frame.
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
         FileOutputStream(File(outDir, "$name.png")).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
