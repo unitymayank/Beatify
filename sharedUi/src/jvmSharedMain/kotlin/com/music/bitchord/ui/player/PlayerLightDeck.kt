@@ -38,7 +38,21 @@ internal class LightDeck(
 internal fun rememberLightDeck(palette: List<Color>, surface: Color): LightDeck =
     remember(palette, surface) {
         val colors = palette.filter { it.alpha > 0f }
-        val average = if (colors.isEmpty()) 1f else colors.map { it.luminance() }.average().toFloat()
+        // No palette at all: no artwork, or the extraction failed. The panel is still
+        // a panel - a neutral light one, a shade under the page - and the ink on it is
+        // dark. White ink on a light panel is the bug this replaces.
+        if (colors.isEmpty()) {
+            val top = lerp(surface, Color(0xFF8E9298), 0.22f)
+            val bottom = lerp(top, surface, 0.35f)
+            return@remember LightDeck(
+                brush = Brush.verticalGradient(listOf(top, bottom)),
+                scrim = Brush.verticalGradient(
+                    listOf(Color.Black.copy(alpha = 0.02f), Color.Black.copy(alpha = 0.10f)),
+                ),
+                ink = Color(0xFF111111),
+            )
+        }
+        val average = colors.map { it.luminance() }.average().toFloat()
         val light = average >= 0.5f
         // The most colourful entry carries the hue; the palette's near-blacks and
         // near-whites only set the average above.
