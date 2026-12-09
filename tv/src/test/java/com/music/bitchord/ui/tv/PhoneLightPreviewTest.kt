@@ -32,6 +32,9 @@ import com.music.bitchord.ui.LyricsProviderState
 import com.music.bitchord.ui.player.NowPlayingScreen
 import com.music.bitchord.ui.player.PlayerHost
 import com.music.bitchord.ui.player.PlayerPlatform
+import com.music.bitchord.playback.AutoMixVisualState
+import com.music.bitchord.ui.player.CastUi
+import com.music.bitchord.ui.player.MusicVideoQualityUi
 import com.music.bitchord.ui.player.OutputFormatUi
 import com.music.bitchord.ui.player.PartyUi
 import com.music.bitchord.ui.player.PlayerSettingsSource
@@ -80,6 +83,11 @@ class PhoneLightPreviewTest {
             every { host.party } returns MutableStateFlow(PartyUi())
             every { host.outputFormat } returns MutableStateFlow(OutputFormatUi())
             every { host.volume } returns PhonePreviewVolume()
+            every { host.autoMixVisualState } returns MutableStateFlow<AutoMixVisualState?>(null)
+            every { host.castState } returns MutableStateFlow(CastUi())
+            every { host.watchOutput } returns MutableStateFlow(WatchOutputUi())
+            every { host.musicVideoAspect } returns MutableStateFlow(1f)
+            every { host.musicVideoQuality } returns MutableStateFlow(MusicVideoQualityUi())
             PlayerPlatform.install(host)
             SingletonImageLoader.setSafe { ctx ->
                 ImageLoader.Builder(ctx)
