@@ -53,6 +53,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Decode the Beatify TV banner image
+        run: base64 -d tv/banner.b64 > tv/src/main/res/drawable/beatify_tv_banner.png
       - name: Assemble TV and phone release APKs (unsigned for now)
         run: ./gradlew :tv:assembleProdRelease :app:assembleProdRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' -Pkotlin.compiler.execution.strategy=in-process
       - name: Verify the APK set in the log
