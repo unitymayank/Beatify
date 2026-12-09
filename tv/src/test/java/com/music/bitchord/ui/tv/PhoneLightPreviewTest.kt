@@ -300,7 +300,9 @@ private class PhonePreviewSettings : PlayerSettingsSource {
     // casting it to a Modifier throws. The light deck paints itself, so the
     // panel under test looks the same with frost off.
     override val reduceDynamicBlur = MutableStateFlow(true)
-    override val disableBlendEffects = MutableStateFlow(false)
+    // On: with the artwork backdrop on, the sleeve fills the screen and the deck is
+    // never the backdrop. Off it, the panel under the sleeve is what Dev photographed.
+    override val disableBlendEffects = MutableStateFlow(true)
     override val showNerdStats = MutableStateFlow(false)
     override val showBestPart = MutableStateFlow(true)
     override val showListenTogetherButton = MutableStateFlow(true)
