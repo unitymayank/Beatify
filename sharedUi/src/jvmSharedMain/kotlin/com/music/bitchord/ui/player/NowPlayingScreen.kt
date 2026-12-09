@@ -2937,7 +2937,19 @@ fun NowPlayingScreen(
                 // A full-screen Spotify Canvas is its own backdrop in every
                 // theme: washing it out to the page colour would fight the video.
                 val lightPlayer = lightSurface && fullArtworkBackdropAlpha < 0.5f && !spotifyCanvasPresentation
-                PlayerInk.c = if (lightPlayer) Color(0xFF111111) else Color.White
+                // Light theme paints the deck from the sleeve's palette instead of the
+                // page surface, and takes the ink from what that gradient came out as.
+                // Panels keep the older rule: they have a backdrop of their own.
+                val lightDeck = if (lightSurface && !spotifyCanvasPresentation && !lyricsOpen && !queueOpen) {
+                    rememberLightDeck(blurPalette.colors, MaterialTheme.colorScheme.surface)
+                } else {
+                    null
+                }
+                PlayerInk.c = when {
+                    lightDeck != null -> lightDeck.ink
+                    lightPlayer -> Color(0xFF111111)
+                    else -> Color.White
+                }
                 HeartPulse.playing = isPlaying
                 // One layer for all three, recorded for a shared lyrics card.
                 //
@@ -3003,15 +3015,19 @@ fun NowPlayingScreen(
                             },
                         )
                     }
-                    if (lightPlayer) {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)))
-                    }
+
                     fullArtworkBlurContent(
                         Modifier
                             .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
                             .graphicsLayer { alpha = fullArtworkBackdropAlpha },
                     )
-                }
+                    // Painted over the blurred cover rather than under it: in Light
+                    // theme the deck is the backdrop, and the blur of a bright sleeve
+                    // was what the white chrome disappeared into.
+                    lightDeck?.let { deck ->
+                        Box(Modifier.fillMaxSize().background(deck.brush))
+                        Box(Modifier.fillMaxSize().background(deck.scrim))
+                    }                }
 
                 // Mount once, behind the controls. A known portrait aspect changes the
                 // invisible view to full-player bounds before its first frame is shown.
