@@ -80,9 +80,6 @@ class PhoneLightPreviewTest {
             every { host.party } returns MutableStateFlow(PartyUi())
             every { host.outputFormat } returns MutableStateFlow(OutputFormatUi())
             every { host.volume } returns PhonePreviewVolume()
-            every { host.rememberAudioOutputs() } returns emptyList()
-            every { host.rememberOutputPicker(any()) } returns ({})
-            every { host.rememberRemoteArtworkUrl(any()) } returns null
             PlayerPlatform.install(host)
             SingletonImageLoader.setSafe { ctx ->
                 ImageLoader.Builder(ctx)
