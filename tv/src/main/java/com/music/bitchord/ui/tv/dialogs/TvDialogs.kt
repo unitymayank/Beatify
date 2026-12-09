@@ -1085,6 +1085,7 @@ private fun TvStep(number: Int, text: String) {
 @Composable
 private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSignedIn: () -> Unit) {
     var capture by remember { mutableIntStateOf(0) }
+    val pointer = remember { com.music.bitchord.ui.TvPointer() }
     // Google's page owns the D-pad while one of its fields has focus, so Up can't
     // be counted on to reach the buttons above it. Back does: the first press
     // comes up to Done / Cancel, a second leaves sign-in.
@@ -1115,7 +1116,7 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
                         color = TvGlass.TextPrimary,
                     )
                     Text(
-                        text = "Press Back for Done or Cancel",
+                        text = "D-pad moves the pointer, OK taps. Press Back for Done or Cancel",
                         style = TvType.Caption,
                         color = TvGlass.TextTertiary,
                     )
@@ -1131,7 +1132,7 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
             ) {
                 com.music.bitchord.auth.YtMusicLoginScreen(
                     mode = WebSessionMode.SIGN_IN,
-                    configureWebView = ::configureTvSignInWebView,
+                    configureWebView = { configureTvSignInWebView(it, pointer) },
                     captureRequest = capture,
                     onPageReady = { ready -> if (ready) capture++ },
                     onCaptured = { session ->
@@ -1140,6 +1141,23 @@ private fun TvGoogleSignIn(viewModel: MainViewModel, onBack: () -> Unit, onSigne
                         }
                     },
                 )
+                androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (pointer.x >= 0f) {
+                        val u = size.minDimension / 54f
+                        val arrow = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(pointer.x, pointer.y)
+                            lineTo(pointer.x, pointer.y + 14f * u)
+                            lineTo(pointer.x + 4f * u, pointer.y + 10.5f * u)
+                            lineTo(pointer.x + 7f * u, pointer.y + 16f * u)
+                            lineTo(pointer.x + 9.5f * u, pointer.y + 15f * u)
+                            lineTo(pointer.x + 6.5f * u, pointer.y + 9.5f * u)
+                            lineTo(pointer.x + 11f * u, pointer.y + 9.5f * u)
+                            close()
+                        }
+                        drawPath(arrow, Color.Black, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f * u))
+                        drawPath(arrow, Color.White)
+                    }
+                }
             }
         }
     }
