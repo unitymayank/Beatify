@@ -687,6 +687,7 @@ internal fun TvUpNext(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onToggleAutoplay: () -> Unit,
+    onLongPress: (Song) -> Unit = {},
 ) {
     val upcoming = remember(queue, currentIndex) { queue.drop(currentIndex + 1) }
     Column {
@@ -753,6 +754,7 @@ internal fun TvUpNext(
                     artworkUrl = entry.value.thumbnailUrl,
                     width = 99.dp,
                     onClick = { onJump(currentIndex + 1 + i) },
+                    onLongClick = { onLongPress(entry.value) },
                     modifier = if (i == 0) Modifier.focusRequester(firstCardFocus) else Modifier,
                 )
             }
