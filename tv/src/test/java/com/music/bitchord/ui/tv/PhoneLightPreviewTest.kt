@@ -28,6 +28,9 @@ import com.music.bitchord.data.settings.SmartAnalysis
 import com.music.bitchord.data.settings.TransitionWindow
 import com.music.bitchord.data.settings.TvSettings
 import com.music.bitchord.playback.PlaybackPosition
+import com.music.bitchord.data.settings.LibrarySort
+import com.music.bitchord.ui.AppUi
+import com.music.bitchord.ui.AppUiHost
 import com.music.bitchord.ui.LyricsProviderState
 import com.music.bitchord.ui.player.NowPlayingScreen
 import com.music.bitchord.ui.player.PlayerHost
@@ -90,6 +93,12 @@ class PhoneLightPreviewTest {
             every { host.musicVideoAspect } returns MutableStateFlow(1f)
             every { host.musicVideoQuality } returns MutableStateFlow(MusicVideoQualityUi())
             PlayerPlatform.install(host)
+            // AppUi is installed beside PlayerPlatform at start; the player's queue reads it.
+            val appUi = mockk<AppUiHost>(relaxed = true)
+            every { appUi.swipeToPlayNext } returns MutableStateFlow(false)
+            every { appUi.pinnedPlaylists } returns MutableStateFlow(emptyList<String>())
+            every { appUi.librarySort } returns MutableStateFlow(LibrarySort.DEFAULT)
+            AppUi.install(appUi)
             SingletonImageLoader.setSafe { ctx ->
                 ImageLoader.Builder(ctx)
                     .components {
@@ -146,6 +155,14 @@ class PhoneLightPreviewTest {
     }
 
     private fun save(name: String) {
+        // Let the artwork palette and the deck's crossfade settle before the
+        // capture: with a frozen clock the deck never paints and the frame is
+        // the old flat panel.
+        composeRule.mainClock.autoAdvance = true
+        composeRule.mainClock.advanceTimeBy(2_000L)
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
         val activity = requireNotNull(TvPreviewTestApp.resumedActivity) { "no resumed activity" }
