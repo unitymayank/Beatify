@@ -37,7 +37,8 @@ import com.music.bitchord.ui.player.CastUi
 import com.music.bitchord.ui.player.MusicVideoQualityUi
 import com.music.bitchord.ui.player.OutputFormatUi
 import com.music.bitchord.ui.player.PartyUi
-import com.music.bitchord.ui.player.PlayerSettingsSource
+import com.music.bitchord.ui.player.SystemVolume
+import com.music.bitchord.ui.player.WatchOutputUi
 import com.music.bitchord.ui.player.SystemVolume
 import com.music.bitchord.ui.theme.BitChordTheme
 import io.mockk.every
