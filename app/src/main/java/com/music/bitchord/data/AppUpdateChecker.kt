@@ -54,7 +54,7 @@ object AppUpdateChecker {
     private const val CACHE_SUBDIR = "updates"
 
     private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/unitymayank/Beatify/releases?per_page=5"
+        "https://api.github.com/repos/unitymayank/Beatify/releases?per_page=30"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -88,7 +88,11 @@ object AppUpdateChecker {
                 val pre = o["prerelease"]?.jsonPrimitive?.contentOrNull == "true"
                 // A test build follows test releases; a stable build is never
                 // offered one.
-                !draft && (!pre || BuildConfig.VERSION_NAME.contains('-'))
+                // The desktop app's releases share this repo; they are not
+                // offered to the phone and must not hide a phone release.
+                val tag = o["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                !draft && !tag.startsWith("desktop-", ignoreCase = true) &&
+                    (!pre || BuildConfig.VERSION_NAME.contains('-'))
             } as? JsonObject ?: return@runCatching
             val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
             val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
