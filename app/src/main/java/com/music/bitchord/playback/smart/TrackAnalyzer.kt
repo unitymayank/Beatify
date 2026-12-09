@@ -63,7 +63,18 @@ import java.util.Locale
  * plain fade.
  */
 @UnstableApi
-class TrackAnalyzer(private val context: Context, private val cache: AudioCache) {
+class TrackAnalyzer(
+    private val context: Context,
+    private val cache: AudioCache,
+    /**
+     * Whether a blend is arming or running right now. A pass that would start
+     * inside that window is put back instead, because both players already have
+     * the CPU then, and a decode plus two inference passes arriving now is what
+     * makes the arming late. The planner asks again on the next idle tick, so
+     * the wait costs a few seconds and nothing else.
+     */
+    private val transitionInProgress: () -> Boolean = { false },
+) {
 
     // The weights are downloaded rather than shipped; see [AutomixModels]. Until
     // they arrive, these throw, and the trackers answer with no evidence.
@@ -306,6 +317,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // mix. See [stopped].
         if (stopped) return
         if (trackId in running) return
+        // Not while a blend is arming or running; see [transitionInProgress].
+        if (transitionInProgress()) return
         // A track measured in an earlier session costs nothing to restore, so
         // only the work below waits for the phone to cool.
         if (overheated) {
@@ -405,6 +418,11 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
 
         executor.execute {
             try {
+                // Queued while the ticker was idle, which is not the same as
+                // starting now: a blend may have armed in between. Put it back
+                // and let the planner ask again rather than compete with the
+                // fade for the CPU. The finally below clears [running].
+                if (transitionInProgress()) return@execute
                 // Efficient mode yields to decoding and playback rather than
                 // competing for a core. Thread count remains the speed knob.
                 Process.setThreadPriority(
