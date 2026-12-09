@@ -13,6 +13,7 @@ import com.music.bitchord.data.settings.TvSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.music.bitchord.util.DeviceProfile
 
 object TvRefreshRateController {
 
@@ -44,7 +45,15 @@ object TvRefreshRateController {
         val stored = TvSettings.tvRefreshRate.value
         val pref = TvRefreshRatePreference.fromString(stored)
         _preference.value = pref
-        applyToWindow(activity, pref)
+        // On a low-RAM television a forced mode change at launch is the wrong
+        // trade: the set re-syncs the HDMI link, which is a black screen and a
+        // second or two of handshake every time the app opens. The stored
+        // preference is still honoured the moment the listener changes it.
+        if (DeviceProfile.lowRam && pref != TvRefreshRatePreference.SYSTEM_AUTO) {
+            Log.d(TAG, "Low-RAM device: leaving the display mode to the system at launch")
+        } else {
+            applyToWindow(activity, pref)
+        }
 
         val listener = object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(displayId: Int) {}

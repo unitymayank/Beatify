@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.util.DeviceProfile
 
 /**
  * Animated mini 3-bar equalizer indicator that displays next to the active playing song title,
@@ -38,7 +39,10 @@ fun TvMiniEqualizer(
     // Only while a song is playing. A paused screen used to keep three infinite
     // animations running behind bars that never move, which is a frame-rate
     // draw on an idle television for no visible change.
-    val heights = if (isPlaying) {
+    // On a low-RAM television the bars are drawn still: the same three infinite
+    // animations are three frames a second of recomposition on a set that has no
+    // frames to spare, and a moving bar that size is not worth one.
+    val heights = if (isPlaying && !DeviceProfile.lowRam) {
         val transition = rememberInfiniteTransition(label = "miniEqTransition")
         listOf(
             transition.animateFloat(

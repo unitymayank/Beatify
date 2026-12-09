@@ -49,6 +49,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
+import com.music.bitchord.util.DeviceProfile
 
 class BitChordApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
 
@@ -67,6 +68,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // One reading of what this device is, before anything asks: the caches,
+        // the fade tick and the load control all consult it. See [DeviceProfile].
+        DeviceProfile.init(this)
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
@@ -329,13 +333,22 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             }
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(context, if (BuildConfig.UPDATE_APK_PREFIX.startsWith("BeatifyTV", ignoreCase = true)) 0.12 else 0.20)
+                    .maxSizePercent(
+                        context,
+                        when {
+                            // A weak television keeps a smaller share of a smaller
+                            // heap: a few screens of covers rather than a dozen.
+                            DeviceProfile.lowRam -> 0.06
+                            DeviceProfile.isTv -> 0.12
+                            else -> 0.20
+                        },
+                    )
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))
-                    .maxSizeBytes(100L * 1024 * 1024)
+                    .maxSizeBytes(if (DeviceProfile.lowRam) 48L * 1024 * 1024 else 100L * 1024 * 1024)
                     .build()
             }
             // Covers arriving with a hard cut read as the list flickering as

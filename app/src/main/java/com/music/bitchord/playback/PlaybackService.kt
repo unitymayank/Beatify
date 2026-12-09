@@ -199,6 +199,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import java.util.Locale
 import java.util.UUID
+import com.music.bitchord.util.DeviceProfile
 
 
 /** Session command used by both the player UI and the media notification. */
@@ -7690,12 +7691,15 @@ class PlaybackService : MediaLibraryService() {
     private fun farBufferingLoadControl() = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
             DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-            /* maxBufferMs = */ FAR_BUFFER_MS,
+            /* maxBufferMs = */ if (DeviceProfile.lowRam) LOW_RAM_FAR_BUFFER_MS else FAR_BUFFER_MS,
             /* bufferForPlaybackMs = */ START_PLAYBACK_MS,
             /* bufferForPlaybackAfterRebufferMs = */ RESUME_PLAYBACK_MS,
         )
-        .setTargetBufferBytes(FAR_BUFFER_BYTES)
-        .setBackBuffer(/* backBufferDurationMs = */ BACK_BUFFER_MS, /* retainBackBufferFromKeyframe = */ true)
+        .setTargetBufferBytes(if (DeviceProfile.lowRam) LOW_RAM_FAR_BUFFER_BYTES else FAR_BUFFER_BYTES)
+        .setBackBuffer(
+            /* backBufferDurationMs = */ if (DeviceProfile.lowRam) LOW_RAM_BACK_BUFFER_MS else BACK_BUFFER_MS,
+            /* retainBackBufferFromKeyframe = */ true,
+        )
         .build()
 
     /**
@@ -10719,6 +10723,15 @@ class PlaybackService : MediaLibraryService() {
 
         /** ~6 minutes at 160kbps: a whole track, for all but the longest. */
         const val FAR_BUFFER_BYTES = 8 * 1024 * 1024
+
+        /**
+         * The same buffer on a low-RAM device. Read-ahead is held in the heap, and
+         * on those sets the heap is what runs out first; six minutes is still far
+         * more than a song, and the byte ceiling is what actually binds there.
+         */
+        const val LOW_RAM_FAR_BUFFER_MS = 6 * 60 * 1000
+        const val LOW_RAM_FAR_BUFFER_BYTES = 3 * 1024 * 1024
+        const val LOW_RAM_BACK_BUFFER_MS = 10 * 1000
 
         /**
          * A short nudge backwards, and no more: this shares the byte ceiling
