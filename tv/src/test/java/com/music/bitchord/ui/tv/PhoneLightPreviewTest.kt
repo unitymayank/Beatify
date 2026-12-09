@@ -72,7 +72,11 @@ class PhoneLightPreviewTest {
         }
         private var appReady = false
 
-        private var coverColors: IntArray = intArrayOf(0xFFE8590C.toInt(), 0xFF9C1F60.toInt(), 0xFF1B2A6B.toInt())
+        /** A loud, saturated sleeve: orange into magenta into navy. */
+        private val COLOURFUL_COVER = intArrayOf(0xFFE8590C.toInt(), 0xFF9C1F60.toInt(), 0xFF1B2A6B.toInt())
+
+        /** A sleeve that is almost the page colour itself. */
+        private val PALE_COVER = intArrayOf(0xFFF4F1EA.toInt(), 0xFFE3E7EC.toInt(), 0xFFFAF7F2.toInt())
 
         fun setUpApp() {
             val context = RuntimeEnvironment.getApplication()
@@ -102,8 +106,17 @@ class PhoneLightPreviewTest {
             SingletonImageLoader.setSafe { ctx ->
                 ImageLoader.Builder(ctx)
                     .components {
-                        add(Fetcher.Factory<Any> { _, _, _ ->
-                            Fetcher { ImageFetchResult(generatedCover().asImage(), false, coil3.decode.DataSource.MEMORY) }
+                        add(Fetcher.Factory<Any> { data, _, _ ->
+                            // Which sleeve was asked for: the cases use distinct URLs so
+                            // Coil's memory cache cannot hand one case another's cover.
+                            val pale = data.toString().contains("pale")
+                            Fetcher {
+                                ImageFetchResult(
+                                    generatedCover(pale).asImage(),
+                                    false,
+                                    coil3.decode.DataSource.MEMORY,
+                                )
+                            }
                         })
                     }
                     .build()
@@ -112,13 +125,13 @@ class PhoneLightPreviewTest {
             appReady = true
         }
 
-        private fun generatedCover(): Bitmap {
+        private fun generatedCover(pale: Boolean = false): Bitmap {
             val bmp = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
             paint.shader = LinearGradient(
                 0f, 0f, 512f, 512f,
-                coverColors,
+                if (pale) PALE_COVER else COLOURFUL_COVER,
                 floatArrayOf(0f, 0.55f, 1f),
                 Shader.TileMode.CLAMP,
             )
@@ -236,14 +249,12 @@ class PhoneLightPreviewTest {
 
     @Test
     fun lightOverColourfulCover() {
-        coverColors = intArrayOf(0xFFE8590C.toInt(), 0xFF9C1F60.toInt(), 0xFF1B2A6B.toInt())
-        render("phone_light_colourful")
+        render("phone_light_colourful", art = song.copy(thumbnailUrl = "https://example.invalid/cover-colourful.jpg"))
     }
 
     @Test
     fun lightOverPaleCover() {
-        coverColors = intArrayOf(0xFFF4F1EA.toInt(), 0xFFE3E7EC.toInt(), 0xFFFAF7F2.toInt())
-        render("phone_light_pale")
+        render("phone_light_pale", art = song.copy(thumbnailUrl = "https://example.invalid/cover-pale.jpg"))
     }
 
     /** No artwork at all: the deck has no palette, so it falls back. */
@@ -258,7 +269,9 @@ private class PhonePreviewSettings : PlayerSettingsSource {
     override val audioQualityCellular = MutableStateFlow(AudioQuality.HIGH)
     override val audioQualityWifi = MutableStateFlow(AudioQuality.HIGH)
     override val canvasOverCellular = MutableStateFlow(true)
-    override val fullBleedArtwork = MutableStateFlow(true)
+    // Off: with the sleeve filling the screen the deck is not the backdrop at all,
+    // and the panel under the sleeve is what Dev photographed.
+    override val fullBleedArtwork = MutableStateFlow(false)
     override val showTotalDuration = MutableStateFlow(true)
     override val hideSongStatus = MutableStateFlow(false)
     override val hideLyricsPreview = MutableStateFlow(false)
