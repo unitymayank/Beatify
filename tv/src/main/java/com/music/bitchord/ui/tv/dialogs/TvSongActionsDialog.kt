@@ -20,6 +20,8 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbDownOffAlt
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
@@ -77,7 +79,7 @@ fun TvSongMenu(
     song: Song,
     viewModel: MainViewModel,
     mediaController: MediaController?,
-    onNavigateToDetail: (browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit,
+    onNavigateToDetail: ((browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val overrides by LikeState.overrides.collectAsState()
@@ -88,11 +90,11 @@ fun TvSongMenu(
         viewModel = viewModel,
         mediaController = mediaController,
         onToggleLike = { viewModel.toggleLike(song.videoId) },
-        onOpenAlbum = song.albumId?.let { id ->
-            { _: String -> onNavigateToDetail(id, song.albumName.orEmpty(), song.artist, song.thumbnailUrl, BrowseType.ALBUM) }
+        onOpenAlbum = song.albumId?.takeIf { onNavigateToDetail != null }?.let { id ->
+            { _: String -> onNavigateToDetail?.invoke(id, song.albumName.orEmpty(), song.artist, song.thumbnailUrl, BrowseType.ALBUM) }
         },
-        onOpenArtist = song.artistId?.let { id ->
-            { _: String -> onNavigateToDetail(id, song.artist, "", null, BrowseType.ARTIST) }
+        onOpenArtist = song.artistId?.takeIf { onNavigateToDetail != null }?.let { id ->
+            { _: String -> onNavigateToDetail?.invoke(id, song.artist, "", null, BrowseType.ARTIST) }
         },
         onDismiss = onDismiss,
     )
@@ -119,6 +121,8 @@ fun TvSongActionMenuDialog(
     val sleepDeadline by SleepTimer.deadline.collectAsState()
     val sleepAfterTrack by SleepTimer.afterTrack.collectAsState()
     val nerdStats by AppSettings.showNerdStats.collectAsState()
+    val likeOverrides by LikeState.overrides.collectAsState()
+    val isDisliked = likeOverrides[song.videoId] == LikeStatus.DISLIKE
 
     when (sheet) {
         SongSheet.Playlist -> {
@@ -153,42 +157,21 @@ fun TvSongActionMenuDialog(
         ) {
             item {
                 TvListRow(
-                    title = "Play Next",
-                    trailingIcon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    title = if (isLiked) "Liked" else "Like",
+                    trailingIcon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     modifier = Modifier.tvInitialFocus(),
                     onClick = {
-                        mediaController?.let { it.addMediaItem(it.currentMediaItemIndex + 1, song.toMediaItem()) }
-                        onDismiss()
-                    },
-                )
-            }
-            item {
-                TvListRow(
-                    title = "Play Last",
-                    trailingIcon = Icons.Rounded.PlaylistPlay,
-                    onClick = {
-                        mediaController?.addMediaItem(song.toMediaItem())
-                        onDismiss()
-                    },
-                )
-            }
-            item {
-                TvListRow(
-                    title = "Start Station",
-                    trailingIcon = Icons.Rounded.Radio,
-                    onClick = {
-                        val controller = mediaController
-                        if (controller != null) scope.launch { controller.startStation(song) }
-                        onDismiss()
-                    },
-                )
-            }
-            item {
-                TvListRow(
-                    title = if (isLiked) "Unlove" else "Love",
-                    trailingIcon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    onClick = {
                         onToggleLike()
+                        onDismiss()
+                    },
+                )
+            }
+            item {
+                TvListRow(
+                    title = if (isDisliked) "Disliked" else "Dislike",
+                    trailingIcon = if (isDisliked) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt,
+                    onClick = {
+                        viewModel.toggleDislike(song.videoId)
                         onDismiss()
                     },
                 )
@@ -198,6 +181,26 @@ fun TvSongActionMenuDialog(
                     title = "Add to Playlist…",
                     trailingIcon = Icons.AutoMirrored.Rounded.PlaylistAdd,
                     onClick = { sheet = SongSheet.Playlist },
+                )
+            }
+            item {
+                TvListRow(
+                    title = "Play Next",
+                    trailingIcon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    onClick = {
+                        mediaController?.let { it.addMediaItem(it.currentMediaItemIndex + 1, song.toMediaItem()) }
+                        onDismiss()
+                    },
+                )
+            }
+            item {
+                TvListRow(
+                    title = "Add to Queue",
+                    trailingIcon = Icons.Rounded.PlaylistPlay,
+                    onClick = {
+                        mediaController?.addMediaItem(song.toMediaItem())
+                        onDismiss()
+                    },
                 )
             }
             if (onOpenAlbum != null) {
