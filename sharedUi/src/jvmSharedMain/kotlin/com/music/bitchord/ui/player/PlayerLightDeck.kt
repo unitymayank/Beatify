@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.luminance
  * under dark ink, black under white ink — so the brightest patch of a cover
  * cannot wash the text out.
  */
-internal class LightDeck(
+class LightDeck(
     val brush: Brush,
     val scrim: Brush,
     val ink: Color,
@@ -35,7 +35,7 @@ internal class LightDeck(
  * text is legible.
  */
 @Composable
-internal fun rememberLightDeck(palette: List<Color>, surface: Color): LightDeck =
+fun rememberLightDeck(palette: List<Color>, surface: Color): LightDeck =
     remember(palette, surface) {
         val colors = palette.filter { it.alpha > 0f }
         // No palette at all: no artwork, or the extraction failed. The panel is still
