@@ -81,6 +81,8 @@ fun TvSongMenu(
     mediaController: MediaController?,
     onNavigateToDetail: ((browseId: String, title: String, subtitle: String, thumbnailUrl: String?, type: BrowseType) -> Unit)?,
     onDismiss: () -> Unit,
+    /** Draw inside the screen rather than in a Dialog — see [TvDialog]. */
+    inWindow: Boolean = false,
 ) {
     val overrides by LikeState.overrides.collectAsState()
     val isLiked = overrides[song.videoId] == LikeStatus.LIKE
@@ -97,6 +99,7 @@ fun TvSongMenu(
             { _: String -> onNavigateToDetail?.invoke(id, song.artist, "", null, BrowseType.ARTIST) }
         },
         onDismiss = onDismiss,
+        inWindow = inWindow,
     )
 }
 
@@ -115,6 +118,8 @@ fun TvSongActionMenuDialog(
     onOpenAlbum: ((String) -> Unit)? = null,
     onOpenArtist: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
+    /** Draw inside the screen rather than in a Dialog — see [TvDialog]. */
+    inWindow: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf(SongSheet.Actions) }
@@ -140,7 +145,12 @@ fun TvSongActionMenuDialog(
         SongSheet.Actions -> Unit
     }
 
-    TvDialog(title = song.title, message = song.artist.ifBlank { null }, onDismissRequest = onDismiss) {
+    TvDialog(
+        title = song.title,
+        message = song.artist.ifBlank { null },
+        onDismissRequest = onDismiss,
+        inWindow = inWindow,
+    ) {
         TvArtwork(
             url = song.thumbnailUrl,
             px = 320,
