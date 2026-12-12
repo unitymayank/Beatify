@@ -123,6 +123,8 @@ fun TvNowPlayingScreen(
     var upNextOpen by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<PlayerSheet?>(null) }
     var queueMenuSong by remember { mutableStateOf<com.music.bitchord.data.model.Song?>(null) }
+    // The last few remote events, for the on-screen readout while this bug is open.
+    val keyLog = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var lastInput by remember { mutableLongStateOf(0L) }
     var flash by remember { mutableStateOf<TvFlash?>(null) }
     var flashTick by remember { mutableIntStateOf(0) }
@@ -204,6 +206,11 @@ fun TvNowPlayingScreen(
         modifier = modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
+                keyLog.add(
+                    "${if (event.type == KeyEventType.KeyDown) "down" else "up"} " +
+                        "${event.nativeKeyEvent.keyCode} x${event.nativeKeyEvent.repeatCount}",
+                )
+                while (keyLog.size > 6) keyLog.removeAt(0)
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 lastInput = System.nanoTime()
                 when (event.nativeKeyEvent.keyCode) {
@@ -319,6 +326,40 @@ fun TvNowPlayingScreen(
             tick = flashTick,
             modifier = Modifier.align(Alignment.Center),
         )
+
+        // The song menu lives inside this screen now, not in a Dialog: one
+        // window, one focus owner, so the release that opened it cannot land
+        // somewhere else. See TvDialog's inWindow.
+        queueMenuSong?.let { queued ->
+            com.music.bitchord.ui.tv.dialogs.TvSongMenu(
+                song = queued,
+                viewModel = viewModel,
+                mediaController = mediaController,
+                onNavigateToDetail = null,
+                onDismiss = { queueMenuSong = null },
+                inWindow = true,
+            )
+        }
+
+        // While the hold-OK bug is open: what the remote actually sends.
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 12.dp, bottom = 10.dp),
+        ) {
+            androidx.compose.material3.Text(
+                text = "menu ${if (queueMenuSong != null) "open" else "closed"}",
+                color = androidx.compose.ui.graphics.Color(0x99FFFFFF),
+                fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
+            )
+            keyLog.forEach { line ->
+                androidx.compose.material3.Text(
+                    text = line,
+                    color = androidx.compose.ui.graphics.Color(0x99FFFFFF),
+                    fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
+                )
+            }
+        }
     }
 
     when (sheet) {
@@ -333,13 +374,4 @@ fun TvNowPlayingScreen(
         null -> Unit
     }
 
-    queueMenuSong?.let { queued ->
-        com.music.bitchord.ui.tv.dialogs.TvSongMenu(
-            song = queued,
-            viewModel = viewModel,
-            mediaController = mediaController,
-            onNavigateToDetail = null,
-            onDismiss = { queueMenuSong = null },
-        )
-    }
 }
