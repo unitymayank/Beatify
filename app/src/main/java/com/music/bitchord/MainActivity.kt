@@ -2857,10 +2857,20 @@ private fun BitChordApp(
                     it.repeatMode = next
                 }
             },
-            onToggleAutoplay = {
-                // PlaybackService owns the setting and queue extension so
-                // this path and the notification use exactly one loader.
-                controller?.toggleAutoplay()
+            onToggleRepeatOne = {
+                // One tap repeats this song when it ends, one more turns it
+                // off. The count presets belong to the long cycle in the
+                // song menu; this button is the plain on/off Dev asked for.
+                controller?.let {
+                    val next = if (it.repeatMode == Player.REPEAT_MODE_ONE) {
+                        Player.REPEAT_MODE_OFF
+                    } else {
+                        Player.REPEAT_MODE_ONE
+                    }
+                    AppSettings.setRepeatSongTimes(0)
+                    AppSettings.setRepeatMode(next)
+                    it.repeatMode = next
+                }
             },
             onJumpTo = { index ->
                 controller?.let { c ->
