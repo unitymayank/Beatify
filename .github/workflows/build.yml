@@ -83,3 +83,20 @@ jobs:
             tv/build/outputs/apk/prod/release/*.apk
             app/build/outputs/apk/prod/release/*.apk
           if-no-files-found: error
+
+      # The unsigned APKs on a branch, so they can be fetched over plain HTTPS
+      # and signed where the key lives. Artifacts need an authenticated session;
+      # this does not.
+      - name: Publish the unsigned APKs to the apks branch
+        if: success()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout --orphan apks-tmp
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p apks
+          cp tv/build/outputs/apk/prod/release/*.apk apks/ 2>/dev/null || true
+          cp app/build/outputs/apk/prod/release/*.apk apks/ 2>/dev/null || true
+          git add apks
+          git commit --allow-empty -m 'Unsigned APKs'
+          git push -f origin apks-tmp:apks
