@@ -6,15 +6,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.settings.AppSettings
@@ -65,8 +66,6 @@ class TvHoldMenuKeyTest {
         PlayerPlatform.install(host)
     }
 
-    private val rowFocus = FocusRequester()
-
     private fun showCardAndMenu() {
         val open = mutableStateOf(false)
         composeRule.mainClock.autoAdvance = false
@@ -81,7 +80,6 @@ class TvHoldMenuKeyTest {
                             width = 200.dp,
                             onClick = { },
                             onLongClick = { open.value = true },
-                            modifier = Modifier.focusRequester(rowFocus),
                         )
                         if (open.value) {
                             TvDialog(title = "Bad Habit", onDismissRequest = { open.value = false }) {
@@ -99,8 +97,12 @@ class TvHoldMenuKeyTest {
             }
         }
         composeRule.mainClock.advanceTimeBy(300L)
-        composeRule.runOnUiThread { rowFocus.requestFocus() }
+        // Focus through the semantics action, after first composition, so the
+        // press lands on the row rather than on nothing.
+        composeRule.onNode(hasClickAction())
+            .performSemanticsAction(SemanticsActions.RequestFocus)
         composeRule.mainClock.advanceTimeBy(100L)
+        composeRule.onNode(hasClickAction()).assertIsFocused()
     }
 
     /** Down, hold past the long-press timeout, up: the menu has to still be there. */
@@ -108,7 +110,7 @@ class TvHoldMenuKeyTest {
     fun holdingOkThenReleasingItLeavesTheMenuOpen() {
         showCardAndMenu()
 
-        composeRule.onRoot().performKeyInput { keyDown(Key.DirectionCenter) }
+        composeRule.onNode(hasClickAction()).performKeyInput { keyDown(Key.DirectionCenter) }
         composeRule.mainClock.advanceTimeBy(800L)
         composeRule.onNodeWithText("Like").assertExists()
 
@@ -124,7 +126,7 @@ class TvHoldMenuKeyTest {
     fun downMovesInsideTheMenuNotBehindIt() {
         showCardAndMenu()
 
-        composeRule.onRoot().performKeyInput { keyDown(Key.DirectionCenter) }
+        composeRule.onNode(hasClickAction()).performKeyInput { keyDown(Key.DirectionCenter) }
         composeRule.mainClock.advanceTimeBy(800L)
         composeRule.onRoot().performKeyInput { keyUp(Key.DirectionCenter) }
         composeRule.mainClock.advanceTimeBy(300L)
