@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -385,6 +389,18 @@ fun TvDialog(
     modifier: Modifier = Modifier,
     message: String? = null,
     width: Dp = 448.dp,
+    /**
+     * Draw this as a layer inside the screen instead of a Dialog.
+     *
+     * A Dialog is a second window, and on a remote the key stream follows the
+     * window: the press that opened it went to the screen, the release lands in
+     * the dialog, and which of the two handles a given key depends on timing
+     * nobody controls. In-window there is one window, one focus owner, and one
+     * place the keys can go. [inWindow] also swallows the select key-up for a
+     * moment after opening, so the release that opened the menu cannot reach
+     * the row underneath it.
+     */
+    inWindow: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var shown by remember { mutableStateOf(false) }
@@ -395,15 +411,7 @@ fun TvDialog(
         label = "tvDialogIn",
     )
 
-    Dialog(
-        onDismissRequest = onDismissRequest,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
+    val body: @Composable () -> Unit = {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -442,7 +450,40 @@ fun TvDialog(
             }
         }
     }
+    if (inWindow) {
+        val openedAt = remember { android.os.SystemClock.uptimeMillis() }
+        BackHandler { onDismissRequest() }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { event ->
+                    val select = event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                        event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                        event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+                    // The release that opened this belongs to the row behind it.
+                    select && event.type == KeyEventType.KeyUp &&
+                        android.os.SystemClock.uptimeMillis() - openedAt < SELECT_SWALLOW_MS
+                },
+        ) {
+            body()
+        }
+    } else {
+        Dialog(
+            onDismissRequest = onDismissRequest,
+            properties = DialogProperties(
+                dismissOnBackPress = true,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            body()
+        }
+    }
 }
+
+/** How long after an in-window menu opens a select key-up is still swallowed. */
+private const val SELECT_SWALLOW_MS = 600L
 
 /** A full-width alert button, stacked one per row as tvOS alerts do. */
 @Composable
