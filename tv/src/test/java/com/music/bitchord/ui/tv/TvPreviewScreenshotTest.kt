@@ -350,7 +350,7 @@ class TvPreviewScreenshotTest {
 }
 
 /** Real flows for the player settings, so the previews draw what the TV build draws. */
-private class PreviewPlayerSettings : PlayerSettingsSource {
+internal class PreviewPlayerSettings(private val listenTogetherButton: Boolean = true) : PlayerSettingsSource {
     override val animatedCanvas = MutableStateFlow(false)
     override val audioQualityCellular = MutableStateFlow(AudioQuality.HIGH)
     override val audioQualityWifi = MutableStateFlow(AudioQuality.HIGH)
@@ -377,7 +377,7 @@ private class PreviewPlayerSettings : PlayerSettingsSource {
     override val disableBlendEffects = MutableStateFlow(false)
     override val showNerdStats = MutableStateFlow(false)
     override val showBestPart = MutableStateFlow(true)
-    override val showListenTogetherButton = MutableStateFlow(true)
+    override val showListenTogetherButton = MutableStateFlow(listenTogetherButton)
     override val smartAnalysis = MutableStateFlow(SmartAnalysis())
     override val automixDetail = MutableStateFlow<String?>(null)
     override val smartFadeEnabled = MutableStateFlow(false)
