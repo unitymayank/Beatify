@@ -2857,6 +2857,11 @@ private fun BitChordApp(
                     it.repeatMode = next
                 }
             },
+            onToggleAutoplay = {
+                // PlaybackService owns the setting and queue extension so
+                // this path and the notification use exactly one loader.
+                controller?.toggleAutoplay()
+            },
             onToggleRepeatOne = {
                 // One tap repeats this song when it ends, one more turns it
                 // off. The count presets belong to the long cycle in the
