@@ -48,6 +48,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,6 +83,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -342,6 +345,11 @@ internal fun InlineQueue(
     queue: List<Song>,
     currentIndex: Int,
     autoplayEnabled: Boolean,
+    /**
+     * Turns AutoPlay on and off from its own heading. Null leaves the heading
+     * read-only, which is what the TV queue gets.
+     */
+    onToggleAutoplay: (() -> Unit)? = null,
     /**
      * Read-only: the party's running order is the host's while this is set, so
      * the queue is here to be looked at and scrolled, not worked.
@@ -637,8 +645,18 @@ internal fun InlineQueue(
                     hasPreviousSection = tracks.history.isNotEmpty() || tracks.user.isNotEmpty() || tracks.context.isNotEmpty(),
                 ) {
                     AutoplayHeading(hasTracks = tracks.autoplay.isNotEmpty()) {
-                        if (canAddAll && !selectionState.active && tracks.autoplay.isNotEmpty()) {
-                            QueueAddAllButton(controlsLocked) { addAll(tracks.autoplay) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (canAddAll && !selectionState.active && tracks.autoplay.isNotEmpty()) {
+                                QueueAddAllButton(controlsLocked) { addAll(tracks.autoplay) }
+                            }
+                            onToggleAutoplay?.let { toggle ->
+                                Spacer(Modifier.width(4.dp))
+                                AutoplaySwitch(
+                                    checked = autoplayEnabled,
+                                    enabled = !controlsLocked,
+                                    onToggle = toggle,
+                                )
+                            }
                         }
                     }
                 }
@@ -904,6 +922,34 @@ private fun AutoplayHeading(
         }
         QueueHeadingActions(content = trailing)
     }
+}
+
+/**
+ * AutoPlay's switch, beside its heading.
+ *
+ * It lives here because the player's own row no longer carries it: that slot
+ * now holds repeat-this-song. Same setting, same service call, one place.
+ */
+@Composable
+private fun AutoplaySwitch(
+    checked: Boolean,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = { onToggle() },
+        enabled = enabled,
+        modifier = Modifier.scale(0.8f),
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = PlayerInk.c,
+            checkedBorderColor = PlayerInk.c,
+            uncheckedThumbColor = PlayerInk.c.copy(alpha = 0.6f),
+            uncheckedTrackColor = Color.Transparent,
+            uncheckedBorderColor = PlayerInk.c.copy(alpha = 0.4f),
+        ),
+    )
 }
 
 /**
