@@ -10,9 +10,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.keyDown
-import androidx.compose.ui.test.keyUp
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -48,6 +47,7 @@ import org.robolectric.annotation.GraphicsMode
  * shipped, and [TvDialog], the Dialog the song menu really is — and then
  * asserts the menu survived the release.
  */
+@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TvPreviewTestApp::class, qualifiers = "w960dp-h540dp-tvdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
