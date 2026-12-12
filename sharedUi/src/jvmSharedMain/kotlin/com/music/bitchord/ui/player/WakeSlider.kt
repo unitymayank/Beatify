@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -62,7 +63,6 @@ fun WakeSlider(
 ) {
     val n = bars.coerceIn(12, 64)
     val barWidth = 3.dp
-    val barGap = 4.dp
 
     // One little energy store per bar; written every frame while any is live.
     val energy = remember(n) { FloatArray(n) }
@@ -144,10 +144,14 @@ fun WakeSlider(
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(barGap),
+            // Spread across the whole slot, not a fixed run at its start: the
+            // bars are the track, and a 248dp run left-aligned in a wider slot
+            // put the bar's centre to the left of everything under it.
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier
                 .align(Alignment.BottomStart)
+                .fillMaxWidth()
                 .onSizeChanged { trackWidth = it.width.toFloat().coerceAtLeast(1f) },
         ) {
             @Suppress("UNUSED_EXPRESSION") frame // the bars redraw on the loop's tick

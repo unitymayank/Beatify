@@ -150,13 +150,6 @@ import com.music.bitchord.ui.design.BDT
  * mean in that window, so the rest are dropped rather than queued behind it.
  */
 private const val SHUFFLE_TAP_WINDOW_MS = 400L
-/**
- * The same gate for AutoPlay, held longer because its work is heavier: the
- * toggle crosses to the playback service, tears down the in-flight suggestion
- * load, and then either strips AutoPlay's tracks out of the queue or goes back
- * to the network for a fresh set of them.
- */
-private const val AUTOPLAY_TAP_WINDOW_MS = 700L
 
 /**
  * "Playing from …", "Played by …" or the radio station — what the player is
@@ -808,7 +801,7 @@ internal val VOLUME_ROW_HEIGHT = 32.dp
 
 /** The volume bar between its two speaker glyphs. */
 @Composable
-internal fun VolumeRow(
+fun VolumeRow(
     /**
      * Read inside the row, so the level's tween recomposes the row alone rather
      * than the whole player around it.
@@ -857,13 +850,14 @@ internal fun VolumeRow(
  * It stays centred between the two glyphs either way.
  */
 @Composable
-internal fun PlayerActionRow(
+fun PlayerActionRow(
     lyricsOpen: Boolean,
     queueOpen: Boolean,
-    autoplayEnabled: Boolean,
+    /** Repeat this one song when it ends. */
+    repeatOne: Boolean,
     onToggleLyrics: () -> Unit,
     onToggleQueue: () -> Unit,
-    onToggleAutoplay: () -> Unit,
+    onToggleRepeatOne: () -> Unit,
     onOpenOutput: () -> Unit,
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
@@ -873,8 +867,8 @@ internal fun PlayerActionRow(
     val badge = rememberPartyBadge()
     val output = rememberOutputGlyph()
     // One frosted capsule for the whole row: lyrics, queue, where the sound
-    // goes, the party when there is one, and autoplay. Shuffle and repeat
-    // moved up beside play; the sleep timer stays in the song menu.
+    // goes, the party when there is one, and repeat this song. Shuffle stays
+    // up beside play; the sleep timer stays in the song menu.
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Pill {
             PillSegment(
@@ -918,14 +912,13 @@ internal fun PlayerActionRow(
             }
             PillDivider()
             PillSegment(
-                icon = BitChordIcons.Infinity,
+                icon = BitChordIcons.Repeat,
                 contentDescription = stringResource(
-                    if (autoplayEnabled) Res.string.autoplay_on else Res.string.autoplay_off,
+                    if (repeatOne) Res.string.repeat_one else Res.string.repeat_off,
                 ),
-                onClick = onToggleAutoplay,
-                highlighted = autoplayEnabled,
-                haptic = if (autoplayEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
-                tapWindowMs = AUTOPLAY_TAP_WINDOW_MS,
+                onClick = onToggleRepeatOne,
+                highlighted = repeatOne,
+                haptic = if (repeatOne) Haptic.ToggleOff else Haptic.ToggleOn,
             )
         }
     }
