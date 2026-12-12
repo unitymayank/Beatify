@@ -1,0 +1,133 @@
+name: release
+
+# Signs the phone and TV release APKs with the repo's keystore secrets, proves
+# what they are in the log, and puts them on a DRAFT release so Dev can install
+# from the releases page without anybody downloading artifacts by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example v1.48.13'
+        required: true
+        default: 'v1.48.13'
+  push:
+    branches: [corrections-batch]
+    paths:
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  signed-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: corrections-batch
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode the Beatify TV banner image
+        run: base64 -d tv/banner.b64 > tv/src/main/res/drawable/beatify_tv_banner.png
+
+      - name: Setup keystore and local.properties
+        run: |
+          : > local.properties
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > mmusic-release.jks
+          {
+            echo "storeFile=mmusic-release.jks"
+            echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
+            echo "keyAlias=${{ secrets.KEY_ALIAS }}"
+            echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
+          } > keystore.properties
+
+      - name: Assemble the signed release APKs
+        run: |
+          ./gradlew :tv:assembleProdRelease :app:assembleProdRelease --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' \
+            -Pkotlin.compiler.execution.strategy=in-process
+
+      - name: Rename to the release contract, verify and digest
+        run: |
+          set -e
+          TAG="${{ github.event.inputs.tag }}"
+          [ -n "$TAG" ] || TAG="v1.48.13"
+          VER="${TAG#v}"
+          echo "VERSION=$VER" >> "$GITHUB_ENV"
+          mkdir -p out
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)
+          pick() { ls $1 2>/dev/null | grep -v unsigned | head -1; }
+          for spec in \
+            "app/build/outputs/apk/prod/release/app-prod-universal-release.apk:Beatify-$VER.apk" \
+            "app/build/outputs/apk/prod/release/app-prod-arm64-v8a-release.apk:Beatify-${VER}_arm64-v8a.apk" \
+            "app/build/outputs/apk/prod/release/app-prod-armeabi-v7a-release.apk:Beatify-${VER}_armeabi-v7a.apk" \
+            "app/build/outputs/apk/prod/release/app-prod-x86_64-release.apk:Beatify-${VER}_x86_64.apk" \
+            "tv/build/outputs/apk/prod/release/tv-prod-universal-release.apk:BeatifyTV-$VER.apk" \
+            "tv/build/outputs/apk/prod/release/tv-prod-arm64-v8a-release.apk:BeatifyTV-${VER}_arm64-v8a.apk" \
+            "tv/build/outputs/apk/prod/release/tv-prod-armeabi-v7a-release.apk:BeatifyTV-${VER}_armeabi-v7a.apk" \
+            "tv/build/outputs/apk/prod/release/tv-prod-x86_64-release.apk:BeatifyTV-${VER}_x86_64.apk" \
+          ; do
+            src="${spec%%:*}"; dst="${spec##*:}"
+            if [ ! -f "$src" ]; then echo "MISSING $src"; ls -l "$(dirname "$src")" || true; exit 1; fi
+            cp "$src" "out/$dst"
+          done
+          cd out
+          echo '=== certificate and package of every APK ==='
+          for a in *.apk; do
+            echo "-- $a"
+            "$APKSIGNER" verify --print-certs "$a" | grep -E 'SHA-256 digest|DN' || true
+            "$AAPT" dump badging "$a" 2>/dev/null | grep -E "^package:|^application-label:" || true
+            sha256sum "$a"
+          done
+          sha256sum Beatify*.apk > SHA256SUMS.txt
+          echo '=== SHA256SUMS.txt ==='
+          cat SHA256SUMS.txt
+
+      - name: Upload the signed APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-apks
+          path: out/*
+          if-no-files-found: error
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="${{ github.event.inputs.tag }}"
+          [ -n "$TAG" ] || TAG="v1.48.13"
+          cat > notes.md <<'NOTES'
+          Beatify 1.48.13 - phone and Android TV.
+
+          **SIGNING KEY - READ IF YOU ARE UPDATING FROM AN OLD BUILD**
+          This build is signed with the same key as 1.48.12, 1.48.11, 1.48.10, 1.48.9 and 1.48.8-test, so 1.48.8-test and later install straight over each other with no uninstall. Only builds signed with the old key, meaning 1.48.8 and earlier, need the one-time export, uninstall and reinstall: uninstall first (this clears local app data), then install this one. Before uninstalling, keep your data: Settings > Export data saves your settings and listening history as one JSON file. After installing: sign in again, then Settings > Import data. Sign-in and downloaded songs are NOT carried by the backup.
+
+          **TV: the song menu no longer closes when you let go of OK**
+          The menu used to be its own window, so the key that opened it and the key that released it were handled in different places. It is now drawn inside the player screen: the release that opened it is swallowed, focus moves into the menu when it opens, the D-pad moves inside it, Back closes it.
+
+          **TV: a small readout in the bottom-left corner**
+          It shows whether the menu is open and the last few remote events (down/up, key code, repeat count). It is there to diagnose this exact bug and will be removed once it is confirmed fixed.
+
+          **Phone: the volume bar is centred and the fourth control is Repeat**
+          The volume bars were a fixed-width run left-aligned in a wider slot, so the track sat left of the pill under it. It now spans the slot. The fourth control in the pill is now Repeat this song instead of AutoPlay; AutoPlay's switch moved to the queue panel beside its heading.
+
+          **TV: About**
+          Names unitymayank first, keeps the BitChord origin and the GPL v3 notice, and adds the Media3 Apache 2.0 attribution.
+
+          **Phone APKs** (package com.dev.beatify, label "Beatify")
+          Beatify-1.48.13.apk, Beatify-1.48.13_arm64-v8a.apk, Beatify-1.48.13_armeabi-v7a.apk, Beatify-1.48.13_x86_64.apk
+          **TV APKs** (package com.music.bitchord.tv, label "Beatify TV")
+          BeatifyTV-1.48.13.apk, BeatifyTV-1.48.13_arm64-v8a.apk, BeatifyTV-1.48.13_armeabi-v7a.apk, BeatifyTV-1.48.13_x86_64.apk
+          SHA256SUMS.txt has the digests.
+
+          Untested on physical hardware; report issues here.
+          NOTES
+          gh release create "$TAG" --draft --title "Beatify ${TAG#v}" --notes-file notes.md out/*.apk out/SHA256SUMS.txt
