@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
@@ -342,24 +344,13 @@ fun TvNowPlayingScreen(
         }
 
         // While the hold-OK bug is open: what the remote actually sends.
-        androidx.compose.foundation.layout.Column(
+        TvKeyReadout(
+            menuOpen = queueMenuSong != null,
+            lines = keyLog,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = 12.dp, bottom = 10.dp),
-        ) {
-            androidx.compose.material3.Text(
-                text = "menu ${if (queueMenuSong != null) "open" else "closed"}",
-                color = androidx.compose.ui.graphics.Color(0x99FFFFFF),
-                fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
-            )
-            keyLog.forEach { line ->
-                androidx.compose.material3.Text(
-                    text = line,
-                    color = androidx.compose.ui.graphics.Color(0x99FFFFFF),
-                    fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
-                )
-            }
-        }
+        )
     }
 
     when (sheet) {
