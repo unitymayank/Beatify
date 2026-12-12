@@ -33,6 +33,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # The runner starts with a few GB free and this build writes eight APKs
+      # plus the whole Gradle tree. Clearing the preinstalled toolchains is the
+      # difference between packaging finishing and dying in IncrementalSplitter.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/share/boost /usr/local/.ghcup "$AGENT_TOOLSDIRECTORY" || true
+          df -h /
+
       - name: Decode the Beatify TV banner image
         run: base64 -d tv/banner.b64 > tv/src/main/res/drawable/beatify_tv_banner.png
 
@@ -50,8 +58,7 @@ jobs:
       - name: Assemble the signed release APKs
         run: |
           ./gradlew :tv:assembleProdRelease :app:assembleProdRelease --no-daemon --max-workers=2 \
-            -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' \
-            -Pkotlin.compiler.execution.strategy=in-process
+            -Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g'
 
       - name: Rename to the release contract, verify and digest
         run: |
