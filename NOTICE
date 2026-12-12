@@ -2,3 +2,4 @@ Beatify
 Modified by unitymayank (https://github.com/unitymayank).
 Based on BitChord by Kushagra Singh, GPLv3.
 Licensed under the GNU GPL v3, see LICENSE.
+Uses AndroidX Media3 (ExoPlayer), Apache License 2.0.

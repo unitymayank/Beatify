@@ -28,8 +28,13 @@ Needs JDK 17 and the Android SDK.
 
 The APK is written to app/build/outputs/apk/prod/release/.
 
+## Credits
+
+- [unitymayank](https://github.com/unitymayank): this build.
+- Based on BitChord by Kushagra Singh (https://github.com/kushagrasinghx/BitChord), GPL v3.
+- TV app by Nithyanantha.
+
 ## License
 
-Beatify is free software under the GPLv3. See LICENSE and NOTICE.
-
-Made with love by [unitymayank](https://github.com/unitymayank)
+Beatify is free software under the GNU GPL v3. See LICENSE and NOTICE.
+It uses AndroidX Media3 (ExoPlayer), Apache License 2.0.
