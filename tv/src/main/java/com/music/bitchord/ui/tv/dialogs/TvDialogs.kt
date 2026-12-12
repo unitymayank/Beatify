@@ -1231,12 +1231,30 @@ fun TvAboutDialog(onDismiss: () -> Unit) {
     TvDialog(title = "Beatify TV", message = "Version ${BuildConfig.VERSION_NAME}", onDismissRequest = onDismiss) {
         TvAppMark(size = 77.dp, modifier = Modifier.padding(bottom = 21.dp))
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            TvListRow(title = "Kushagra Singh", value = "Creator", enabled = false, onClick = {})
+            TvListRow(
+                title = "unitymayank",
+                value = "github.com/unitymayank",
+                enabled = false,
+                onClick = {},
+            )
+            TvListRow(
+                title = "Based on BitChord",
+                value = "Kushagra Singh",
+                enabled = false,
+                onClick = {},
+            )
             TvListRow(title = "Nithyanantha", value = "TV App", enabled = false, onClick = {})
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "Free software under the GNU GPL v3. Not affiliated with YouTube or Google.",
+            style = TvType.Caption,
+            color = TvGlass.TextTertiary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Uses AndroidX Media3 (ExoPlayer), Apache License 2.0.",
             style = TvType.Caption,
             color = TvGlass.TextTertiary,
             textAlign = TextAlign.Center,
