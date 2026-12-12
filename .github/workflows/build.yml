@@ -1,3 +1,5 @@
+# Beatify build. The apks job force-pushes the unsigned APKs to the apks branch
+# so a build can be signed wherever the key lives, without an authenticated session.
 name: build
 on:
   workflow_dispatch:
