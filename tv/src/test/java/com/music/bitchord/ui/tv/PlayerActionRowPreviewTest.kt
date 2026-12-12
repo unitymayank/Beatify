@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.tv
 
-import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -15,15 +14,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
-import com.music.bitchord.auth.AuthStore
-import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.player.PlayerActionRow
-import com.music.bitchord.ui.player.PlayerHost
-import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.ui.player.VolumeRow
 import com.music.bitchord.ui.theme.BitChordTheme
-import io.mockk.every
-import io.mockk.mockk
 import java.io.File
 import java.io.FileOutputStream
 import org.junit.Before
@@ -31,7 +24,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -58,11 +50,11 @@ class PlayerActionRowPreviewTest {
 
     @Before
     fun setUp() {
-        val context: Context = RuntimeEnvironment.getApplication()
-        AppSettings.init(context, AuthStore(context))
-        val host = mockk<PlayerHost>(relaxed = true)
-        every { host.settings } returns PreviewPlayerSettings(listenTogetherButton = false)
-        PlayerPlatform.install(host)
+        // The same app setup the TV previews use: settings initialised, a host
+        // whose settings are real flows, and an image loader that answers
+        // offline. Doing it by hand here left the composition without
+        // something it needs and threw inside setContent.
+        TvPreviewScreenshotTest.setUpApp()
         outDir.mkdirs()
     }
 
