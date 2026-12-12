@@ -12,6 +12,10 @@ import com.music.bitchord.playback.MusicLink
 import com.music.bitchord.playback.PlayerDeepLink
 import com.music.bitchord.playback.rememberMediaController
 import com.music.bitchord.playback.rememberPlayerState
+import com.music.bitchord.tvcrash.TvCrashLog
+import com.music.bitchord.tvcrash.TvCrashScreen
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.music.bitchord.ui.MainViewModel
 import com.music.bitchord.ui.theme.BitChordTheme
 import com.music.bitchord.ui.tv.TvApp
@@ -29,6 +33,9 @@ class TvActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Last uncaught crash goes to a file, so the next launch can show it.
+        TvCrashLog.install(applicationContext)
+
         // Attach TV Refresh Rate and Display Controller
         TvRefreshRateController.attach(this)
 
@@ -44,11 +51,18 @@ class TvActivity : ComponentActivity() {
                     val mediaController = rememberMediaController()
                     val playerState = rememberPlayerState(mediaController)
 
+                    val lastCrash = remember { mutableStateOf(TvCrashLog.read(this@TvActivity)) }
                     TvApp(
                         viewModel = viewModel,
                         mediaController = mediaController,
                         playerState = playerState,
                     )
+                    lastCrash.value?.let { text ->
+                        TvCrashScreen(text) {
+                            TvCrashLog.clear(this@TvActivity)
+                            lastCrash.value = null
+                        }
+                    }
                 }
             }
         }
