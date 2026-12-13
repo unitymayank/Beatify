@@ -24,7 +24,7 @@ jobs:
       - name: Decode the Beatify TV banner image
         run: base64 -d tv/banner.b64 > tv/src/main/res/drawable/beatify_tv_banner.png
       - name: Robolectric preview renders
-        run: ./gradlew :tv:testProdDebugUnitTest --tests 'com.music.bitchord.ui.tv.TvPreviewScreenshotTest' --tests 'com.music.bitchord.ui.tv.PhoneLightPreviewTest' --tests 'com.music.bitchord.ui.tv.PlayerActionRowPreviewTest' --tests 'com.music.bitchord.ui.tv.TvHoldMenuKeyTest' --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' -Pkotlin.compiler.execution.strategy=in-process
+        run: ./gradlew :tv:testProdDebugUnitTest --tests 'com.music.bitchord.ui.tv.TvPreviewScreenshotTest' --tests 'com.music.bitchord.ui.tv.PhoneLightPreviewTest' --tests 'com.music.bitchord.ui.tv.PlayerActionRowPreviewTest' --tests 'com.music.bitchord.ui.tv.TvHoldMenuKeyTest' --tests 'com.music.bitchord.ui.tv.QueueHeaderPreviewTest' --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' -Pkotlin.compiler.execution.strategy=in-process
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -85,4 +85,3 @@ jobs:
             tv/build/outputs/apk/prod/release/*.apk
             app/build/outputs/apk/prod/release/*.apk
           if-no-files-found: error
-
