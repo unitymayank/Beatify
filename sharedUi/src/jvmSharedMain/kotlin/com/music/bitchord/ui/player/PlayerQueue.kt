@@ -48,8 +48,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,7 +81,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -324,19 +321,14 @@ private fun LazyListScope.queueHeadingItem(
 
 /**
  * Lazy-list index of the first upcoming section's heading, mirroring the slots
- * [InlineQueue] emits. The panel always opens on the AutoPlay header row, so the
- * first heading under it is index one; without history the absent leading headings
- * emit no slot, so the first upcoming heading is that same index one. After
- * history, every later heading keeps a slot (zero-height while hidden); a lazy list
- * skips zero-height leading items, so this targets the first heading that is
- * actually shown.
+ * [InlineQueue] emits. Without history, absent leading headings emit no slot, so
+ * the first upcoming heading is index zero. After history, every later heading
+ * keeps a slot (zero-height while hidden); a lazy list skips zero-height leading
+ * items, so this targets the first heading that is actually shown.
  */
 private fun upcomingStartIndex(tracks: QueueTracks): Int {
-    // The panel opens on the fixed AutoPlay header row, so every heading below it
-    // sits one slot further down than its section order alone implies.
-    val lead = 1
-    if (tracks.history.isEmpty()) return lead
-    val userHeading = lead + 1 + tracks.history.size
+    if (tracks.history.isEmpty()) return 0
+    val userHeading = 1 + tracks.history.size
     if (tracks.user.isNotEmpty()) return userHeading
     val contextHeading = userHeading + 1
     if (tracks.context.isNotEmpty()) return contextHeading
@@ -516,40 +508,18 @@ internal fun InlineQueue(
     }
 
     Column(modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = if (selectionState.active) {
-                    stringResource(Res.string.queue_selected_count, selectionState.selected(allTracks).size)
-                } else stringResource(Res.string.queue),
-                style = MaterialTheme.typography.titleLarge,
-                color = PlayerInk.c,
-                modifier = Modifier.weight(1f),
-            )
-            if (selectionState.active) {
-                TextButton(
-                    onClick = { selectionState.selectAll(allTracks) },
-                    enabled = !selectionState.busy && allTracks.isNotEmpty(),
-                ) {
-                    Text(stringResource(Res.string.queue_select_all), color = PlayerInk.c)
-                }
-                IconButton(onClick = selectionState::clear) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.queue_close_selection), tint = PlayerInk.c)
-                }
-            } else if (selection != null) {
-                Text(
-                    text = stringResource(Res.string.queue_select),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = PlayerInk.c.copy(alpha = if (controlsLocked) 0.25f else 0.75f),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
-                        .clickable(enabled = !controlsLocked, onClick = selectionState::start)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-            }
-        }
+        QueueHeaderRow(
+            selecting = selectionState.active,
+            selectedCount = selectionState.selected(allTracks).size,
+            selectAllEnabled = !selectionState.busy && allTracks.isNotEmpty(),
+            selectionAvailable = selection != null,
+            controlsLocked = controlsLocked,
+            autoplayEnabled = autoplayEnabled,
+            onToggleAutoplay = onToggleAutoplay,
+            onStartSelection = selectionState::start,
+            onSelectAll = { selectionState.selectAll(allTracks) },
+            onClearSelection = selectionState::clear,
+        )
         Spacer(Modifier.height(4.dp))
         Box(
             modifier = Modifier
@@ -575,28 +545,6 @@ internal fun InlineQueue(
                     .then(if (collapsePlayerOnScroll) Modifier.nestedScroll(controlsOnScroll) else Modifier),
                 contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = footerHeight + playerDeckInset),
             ) {
-                // The AutoPlay switch sits at the top of the panel, directly under
-                // the queue header, so it is reachable without scrolling past the
-                // upcoming songs. It stays visible even when AutoPlay is off and
-                // has no tracks, because this is the only place it can be turned
-                // back on.
-                item(key = "autoplay-header") {
-                    Box(Modifier.bleedHorizontally(PLAYER_GUTTER)) {
-                        Box(Modifier.padding(horizontal = PLAYER_GUTTER)) {
-                            AutoplayHeading(hasTracks = tracks.autoplay.isNotEmpty()) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    onToggleAutoplay?.let { toggle ->
-                                        AutoplaySwitch(
-                                            checked = autoplayEnabled,
-                                            enabled = !controlsLocked,
-                                            onToggle = toggle,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
                 queueHeadingItem(
                     "header-history", tracks.history.isNotEmpty(), reduceAnimation,
                     hasPreviousSection = false,
@@ -944,31 +892,94 @@ private fun AutoplayHeading(
 }
 
 /**
- * AutoPlay's switch, beside its heading.
+ * The queue panel's header row: the title on the left, the AutoPlay toggle, then
+ * Select.
  *
- * It lives here because the player's own row no longer carries it: that slot
- * now holds repeat-this-song. Same setting, same service call, one place.
+ * The toggle belongs here because the player bar's fourth slot now holds
+ * repeat-this-song, and because the bottom of the queue put it under every
+ * upcoming song: this row is on screen the moment the panel opens, whether
+ * AutoPlay is on or off, so it can always be turned either way from here.
  */
 @Composable
-private fun AutoplaySwitch(
+fun QueueHeaderRow(
+    selecting: Boolean,
+    selectedCount: Int,
+    selectAllEnabled: Boolean,
+    selectionAvailable: Boolean,
+    controlsLocked: Boolean,
+    autoplayEnabled: Boolean,
+    onToggleAutoplay: (() -> Unit)?,
+    onStartSelection: () -> Unit,
+    onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (selecting) {
+                stringResource(Res.string.queue_selected_count, selectedCount)
+            } else stringResource(Res.string.queue),
+            style = MaterialTheme.typography.titleLarge,
+            color = PlayerInk.c,
+            modifier = Modifier.weight(1f),
+        )
+        if (!selecting) {
+            onToggleAutoplay?.let { toggle ->
+                AutoplayHeaderButton(
+                    checked = autoplayEnabled,
+                    enabled = !controlsLocked,
+                    onToggle = toggle,
+                )
+            }
+        }
+        if (selecting) {
+            TextButton(onClick = onSelectAll, enabled = selectAllEnabled) {
+                Text(stringResource(Res.string.queue_select_all), color = PlayerInk.c)
+            }
+            IconButton(onClick = onClearSelection) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.queue_close_selection), tint = PlayerInk.c)
+            }
+        } else if (selectionAvailable) {
+            Text(
+                text = stringResource(Res.string.queue_select),
+                style = MaterialTheme.typography.titleMedium,
+                color = PlayerInk.c.copy(alpha = if (controlsLocked) 0.25f else 0.75f),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .clickable(enabled = !controlsLocked, onClick = onStartSelection)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+/**
+ * AutoPlay's toggle in the queue header: the infinity glyph the player bar used
+ * for it, tinted with the accent while AutoPlay is on and dimmed while it is
+ * off. A plain IconButton, so the touch target is the standard 48 dp.
+ */
+@Composable
+private fun AutoplayHeaderButton(
     checked: Boolean,
     enabled: Boolean,
     onToggle: () -> Unit,
 ) {
-    Switch(
-        checked = checked,
-        onCheckedChange = { onToggle() },
-        enabled = enabled,
-        modifier = Modifier.scale(0.8f),
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = PlayerInk.c,
-            checkedBorderColor = PlayerInk.c,
-            uncheckedThumbColor = PlayerInk.c.copy(alpha = 0.6f),
-            uncheckedTrackColor = Color.Transparent,
-            uncheckedBorderColor = PlayerInk.c.copy(alpha = 0.4f),
-        ),
-    )
+    val tint = when {
+        !enabled -> PlayerInk.c.copy(alpha = 0.25f)
+        checked -> MaterialTheme.colorScheme.tertiary
+        else -> PlayerInk.c.copy(alpha = 0.45f)
+    }
+    IconButton(onClick = onToggle, enabled = enabled) {
+        Icon(
+            BitChordIcons.Infinity,
+            contentDescription = stringResource(Res.string.autoplay),
+            tint = tint,
+            modifier = Modifier.size(24.dp),
+        )
+    }
 }
 
 /**
