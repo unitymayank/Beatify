@@ -94,8 +94,15 @@ jobs:
             echo "apksigner verify exit code: $rc"
             printf '%s\n' "$cert" | sed -n '1,60p'
             [ "$rc" -eq 0 ]
-            printf '%s\n' "$cert" | grep -F 'Signer #1 certificate SHA-256 digest: 189859fd560746205da597f3f4525ea73ce89d6b4f860d440a82520a8486773e'
+            if printf '%s\n' "$cert" | grep -q 'certificate SHA-256 digest: 189859fd560746205da597f3f4525ea73ce89d6b4f860d440a82520a8486773e' \
+               && [ "$(printf '%s\n' "$cert" | grep -c 'certificate SHA-256 digest:')" -eq 1 ]; then
+              echo "Signer certificate check passed: 189859fd560746205da597f3f4525ea73ce89d6b4f860d440a82520a8486773e"
+            else
+              echo "Signer certificate check failed"
+              exit 1
+            fi
             badging=$("$(dirname "$bt")/aapt2" dump badging "$target")
+            printf '%s\n' "$badging" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" | head -3
             printf '%s\n' "$badging" | grep -F "package: name='$package' versionCode='93' versionName='1.48.13'"
           done
           cd out
