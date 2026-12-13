@@ -1,4 +1,4 @@
-name: Beatify 1.48.13 diagnostic build
+name: Beatify 1.48.14 release build
 on:
   workflow_dispatch:
   push:
@@ -51,8 +51,8 @@ jobs:
         run: |
           set -euo pipefail
           trap 'df -h /' EXIT
-          grep -Fx 'extra["bitchordVersionCode"] = 93' build.gradle.kts
-          grep -Fx 'extra["bitchordVersionName"] = "1.48.13"' build.gradle.kts
+          grep -Fx 'extra["bitchordVersionCode"] = 94' build.gradle.kts
+          grep -Fx 'extra["bitchordVersionName"] = "1.48.14"' build.gradle.kts
           base64 -d tv/banner.b64 > tv/src/main/res/drawable/beatify_tv_banner.png
           python3 - <<'PY'
           from pathlib import Path
@@ -84,7 +84,7 @@ jobs:
             if [[ "$module" == app ]]; then name=Beatify; package=com.dev.beatify; else name=BeatifyTV; package=com.music.bitchord.tv; fi
             mapfile -t files < <(find "$module/build/outputs/apk/prod/release" -maxdepth 1 -name '*.apk')
             [[ ${#files[@]} == 1 ]]
-            target="out/$name-1.48.13.apk"
+            target="out/$name-1.48.14.apk"
             "$bt" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --v4-signing-enabled false --out "$target" "${files[0]}"
             echo "Verifying $target"
             set +e
@@ -103,7 +103,7 @@ jobs:
             fi
             badging=$("$(dirname "$bt")/aapt2" dump badging "$target")
             printf '%s\n' "$badging" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" | head -3
-            printf '%s\n' "$badging" | grep -F "package: name='$package' versionCode='93' versionName='1.48.13'"
+            printf '%s\n' "$badging" | grep -F "package: name='$package' versionCode='94' versionName='1.48.14'"
           done
           cd out
           sha256sum *.apk > SHA256SUMS.txt
@@ -113,18 +113,20 @@ jobs:
           name: signed-universal-apks
           path: out/
           if-no-files-found: error
-      - name: Stage the private draft
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cat > notes.md <<'NOTES'
-          Beatify 1.48.13 diagnostic build for phone and Android TV. Not tested on physical hardware.
+          Beatify 1.48.14 for phone and Android TV.
 
-          - TV: the Now Playing queue's song menu now opens inside the player window. Test whether it stays open after releasing OK, whether the D-pad moves inside it, and whether Back dismisses it. The on-screen key readout helps diagnose any remaining issue. The crash catcher can show an uncaught exception on the next launch; it cannot catch every type of process exit.
-          - Phone: centered volume control, repeat-one in the player bar, and the AutoPlay switch in the queue.
-          - TV About: unitymayank first, with BitChord attribution and licence notices retained.
+          The AutoPlay switch now lives in the queue header, between the queue title and Select, as an infinity button: the same glyph the player bar used for it, tinted with the accent while AutoPlay is on and dimmed while it is off. Before this it sat at the bottom of the queue, under every upcoming song, and disappeared once AutoPlay was turned off, so there was no way back on. Nothing else changed.
 
-          Updating from 1.48.8-test or later uses the same signing key. Builds signed with the old key (1.48.8 and earlier) need a one-time uninstall and reinstall. Export your settings and listening history first, then import them after reinstalling. The backup does not carry sign-in or downloaded songs.
+          Nothing here has run on a real device yet.
+
+          Downloads: Beatify-1.48.14.apk for the phone (universal), BeatifyTV-1.48.14.apk for Android TV (universal), and SHA256SUMS.txt for both.
+
+          Installing: signed with the same key as 1.48.13, so it installs straight over it with no uninstall.
           NOTES
-          gh release create v1.48.13 --draft --target "$GITHUB_SHA" --title 'Beatify 1.48.13 diagnostic build' --notes-file notes.md out/Beatify-1.48.13.apk out/BeatifyTV-1.48.13.apk out/SHA256SUMS.txt
+          gh release create v1.48.14 --latest --target "$GITHUB_SHA" --title 'Beatify 1.48.14' --notes-file notes.md out/Beatify-1.48.14.apk out/BeatifyTV-1.48.14.apk out/SHA256SUMS.txt
