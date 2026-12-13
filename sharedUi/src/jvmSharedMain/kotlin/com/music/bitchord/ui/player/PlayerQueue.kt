@@ -324,14 +324,19 @@ private fun LazyListScope.queueHeadingItem(
 
 /**
  * Lazy-list index of the first upcoming section's heading, mirroring the slots
- * [InlineQueue] emits. Without history, absent leading headings emit no slot, so
- * the first upcoming heading is index zero. After history, every later heading
- * keeps a slot (zero-height while hidden); a lazy list skips zero-height leading
- * items, so this targets the first heading that is actually shown.
+ * [InlineQueue] emits. The panel always opens on the AutoPlay header row, so the
+ * first heading under it is index one; without history the absent leading headings
+ * emit no slot, so the first upcoming heading is that same index one. After
+ * history, every later heading keeps a slot (zero-height while hidden); a lazy list
+ * skips zero-height leading items, so this targets the first heading that is
+ * actually shown.
  */
 private fun upcomingStartIndex(tracks: QueueTracks): Int {
-    if (tracks.history.isEmpty()) return 0
-    val userHeading = 1 + tracks.history.size
+    // The panel opens on the fixed AutoPlay header row, so every heading below it
+    // sits one slot further down than its section order alone implies.
+    val lead = 1
+    if (tracks.history.isEmpty()) return lead
+    val userHeading = lead + 1 + tracks.history.size
     if (tracks.user.isNotEmpty()) return userHeading
     val contextHeading = userHeading + 1
     if (tracks.context.isNotEmpty()) return contextHeading
@@ -570,6 +575,28 @@ internal fun InlineQueue(
                     .then(if (collapsePlayerOnScroll) Modifier.nestedScroll(controlsOnScroll) else Modifier),
                 contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = footerHeight + playerDeckInset),
             ) {
+                // The AutoPlay switch sits at the top of the panel, directly under
+                // the queue header, so it is reachable without scrolling past the
+                // upcoming songs. It stays visible even when AutoPlay is off and
+                // has no tracks, because this is the only place it can be turned
+                // back on.
+                item(key = "autoplay-header") {
+                    Box(Modifier.bleedHorizontally(PLAYER_GUTTER)) {
+                        Box(Modifier.padding(horizontal = PLAYER_GUTTER)) {
+                            AutoplayHeading(hasTracks = tracks.autoplay.isNotEmpty()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    onToggleAutoplay?.let { toggle ->
+                                        AutoplaySwitch(
+                                            checked = autoplayEnabled,
+                                            enabled = !controlsLocked,
+                                            onToggle = toggle,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 queueHeadingItem(
                     "header-history", tracks.history.isNotEmpty(), reduceAnimation,
                     hasPreviousSection = false,
@@ -648,14 +675,6 @@ internal fun InlineQueue(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (canAddAll && !selectionState.active && tracks.autoplay.isNotEmpty()) {
                                 QueueAddAllButton(controlsLocked) { addAll(tracks.autoplay) }
-                            }
-                            onToggleAutoplay?.let { toggle ->
-                                Spacer(Modifier.width(4.dp))
-                                AutoplaySwitch(
-                                    checked = autoplayEnabled,
-                                    enabled = !controlsLocked,
-                                    onToggle = toggle,
-                                )
                             }
                         }
                     }
