@@ -24,6 +24,25 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc
           df -h /
           java -version
+      - name: Check the signing key before assembling anything
+        env:
+          STORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keyfile=$(mktemp "$RUNNER_TEMP/beatify-key.XXXXXX")
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$STORE_BASE64" | base64 -d > "$keyfile"
+          unset STORE_BASE64
+          fp=$(keytool -list -v -keystore "$keyfile" -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD 2>/dev/null \
+               | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Signing certificate SHA-256: $fp"
+          if [ "$fp" != "189859fd560746205da597f3f4525ea73ce89d6b4f860d440a82520a8486773e" ]; then
+            echo "Signing key does not match the Beatify certificate; stopping before assembly"
+            exit 1
+          fi
       - name: Assemble the two universal APKs unsigned
         run: |
           set -euo pipefail
