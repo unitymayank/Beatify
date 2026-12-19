@@ -1,4 +1,4 @@
-name: Beatify 1.48.14 release build
+name: Beatify 1.48.15 release build
 on:
   workflow_dispatch:
   push:
@@ -47,12 +47,18 @@ jobs:
           echo "apksigner in use: $bt"
           "$bt" version || true
           "$bt" verify --print-certs /tmp/no-such-file.apk 2>&1 | sed -n '1,5p' || true
+      - name: Lyrics pick unit tests
+        run: |
+          set -euo pipefail
+          ./gradlew :shared:jvmTest --tests 'com.music.bitchord.data.lyrics.LyricsPickTest' --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' -Pkotlin.compiler.execution.strategy=in-process
+          grep -h 'tests=' shared/build/test-results/jvmTest/*.xml || true
       - name: Assemble the two universal APKs unsigned
         run: |
           set -euo pipefail
           trap 'df -h /' EXIT
-          grep -Fx 'extra["bitchordVersionCode"] = 94' build.gradle.kts
-          grep -Fx 'extra["bitchordVersionName"] = "1.48.14"' build.gradle.kts
+          grep -Fx 'extra["bitchordVersionCode"] = 95' build.gradle.kts
+          grep -Fx 'extra["bitchordVersionName"] = "1.48.15"' build.gradle.kts
           base64 -d tv/banner.b64 > tv/src/main/res/drawable/beatify_tv_banner.png
           python3 - <<'PY'
           from pathlib import Path
@@ -84,7 +90,7 @@ jobs:
             if [[ "$module" == app ]]; then name=Beatify; package=com.dev.beatify; else name=BeatifyTV; package=com.music.bitchord.tv; fi
             mapfile -t files < <(find "$module/build/outputs/apk/prod/release" -maxdepth 1 -name '*.apk')
             [[ ${#files[@]} == 1 ]]
-            target="out/$name-1.48.14.apk"
+            target="out/$name-1.48.15.apk"
             "$bt" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --v4-signing-enabled false --out "$target" "${files[0]}"
             echo "Verifying $target"
             set +e
@@ -103,7 +109,7 @@ jobs:
             fi
             badging=$("$(dirname "$bt")/aapt2" dump badging "$target")
             printf '%s\n' "$badging" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" | head -3
-            printf '%s\n' "$badging" | grep -F "package: name='$package' versionCode='94' versionName='1.48.14'"
+            printf '%s\n' "$badging" | grep -F "package: name='$package' versionCode='95' versionName='1.48.15'"
           done
           cd out
           sha256sum *.apk > SHA256SUMS.txt
@@ -119,14 +125,20 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<'NOTES'
-          Beatify 1.48.14 for phone and Android TV.
+          Beatify 1.48.15 for phone and Android TV.
 
-          The AutoPlay switch now lives in the queue header, between the queue title and Select, as an infinity button: the same glyph the player bar used for it, tinted with the accent while AutoPlay is on and dimmed while it is off. Before this it sat at the bottom of the queue, under every upcoming song, and disappeared once AutoPlay was turned off, so there was no way back on. Nothing else changed.
+          Lyrics, three changes.
 
-          Nothing here has run on a real device yet.
+          1. Word-by-word sync. A track whose lyrics carry no word timings no longer gets a made-up sweep: the line stays lit until the next one. Where there are word timings the words still light on their own stamps. And the search no longer stops at the first timed match: a line-synced answer is held as a fallback while the other sources are checked for one that actually has word timings, which is what makes the words land on the beat.
 
-          Downloads: Beatify-1.48.14.apk for the phone (universal), BeatifyTV-1.48.14.apk for Android TV (universal), and SHA256SUMS.txt for both.
+          2. The fullscreen background is always sharp. The blur slider is gone from Settings and so is the blur itself, so nothing is blurred and nothing is spent computing a blur.
 
-          Installing: signed with the same key as 1.48.13, so it installs straight over it with no uninstall.
+          3. New mode: Immersive Lyrics, in Settings under Lyrics. Fullscreen in landscape, one line of the song at a time, all caps and heavy, hard left in the upper half, sized so the whole line fits. Each word fades in on the beat it is sung and stays lit, the line starts empty and grows, and the backdrop is the artwork's own colours, sharp. It is its own mode: the normal lyrics screen is unchanged, and turning it on stands Dynamic Lyrics for full screen down.
+
+          Tested: the lyrics pick unit tests run in this workflow before assembly, and both APKs are assembled, signed, verified against the Beatify certificate and badged at versionCode 95 / versionName 1.48.15 before anything is published. Nothing here has run on a real device yet.
+
+          Downloads: Beatify-1.48.15.apk for the phone (universal), BeatifyTV-1.48.15.apk for Android TV (universal), and SHA256SUMS.txt for both.
+
+          Installing: signed with the same key as 1.48.14, so it installs straight over it with no uninstall.
           NOTES
-          gh release create v1.48.14 --latest --target "$GITHUB_SHA" --title 'Beatify 1.48.14' --notes-file notes.md out/Beatify-1.48.14.apk out/BeatifyTV-1.48.14.apk out/SHA256SUMS.txt
+          gh release create v1.48.15 --latest --target "$GITHUB_SHA" --title 'Beatify 1.48.15' --notes-file notes.md out/Beatify-1.48.15.apk out/BeatifyTV-1.48.15.apk out/SHA256SUMS.txt
