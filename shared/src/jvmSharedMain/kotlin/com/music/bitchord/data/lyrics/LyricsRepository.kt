@@ -76,13 +76,10 @@ object LyricsRepository {
      * missing from it (an upgrade that added one after the order was last
      * saved) falls in after everything named, in [LyricsSource]'s own order.
      *
-     * [prioritizeSyllableSync] decides what happens once *something* has come
-     * back: off, the highest-priority source's own answer is taken as-is,
-     * word-synced or not — priority is priority, and second-guessing it with
-     * more network calls after it has already answered is not what "first"
-     * was supposed to mean. On, a merely line-synced answer is kept only as a
-     * fallback, and the search keeps going through the rest of [order] for a
-     * word-synced one, taking the top-priority source that has one.
+     * [prioritizeSyllableSync] is no longer consulted — see [pick]. A
+     * word-synced answer wins wherever it comes from, and a merely line-synced
+     * one is held only as a fallback while the rest of [order] is checked. The
+     * parameter stays because the settings and cached lyrics are keyed on it.
      */
     suspend fun lyrics(
         videoId: String,
@@ -168,8 +165,13 @@ object LyricsRepository {
 
     /**
      * The first word-synced result in [racing] order; failing that, the first
-     * line-synced one; failing that, the first plain one. Without
-     * [prioritizeSyllableSync], the first timed result wins outright.
+     * line-synced one; failing that, the first plain one.
+     *
+     * A line-synced answer never ends the search. Every source is already
+     * running by then, so waiting for the rest costs only the wait, and the
+     * word timings a later source might carry are the difference between the
+     * words landing on the beat and the whole line lighting up at once.
+     * [prioritizeSyllableSync] used to make that a choice; it no longer does.
      *
      * Plain and line-synced are kept apart: a plain result that happened to
      * arrive first must not shadow a line-synced one further down the order.
@@ -187,7 +189,6 @@ object LyricsRepository {
             val found = runCatching { await() }.getOrNull() ?: continue
             if (found.lines.any { it.isWordSynced }) return found
             if (found.lines.any { it.timeMs > 0 }) {
-                if (!prioritizeSyllableSync) return found
                 if (lineSynced == null) lineSynced = found
             } else if (plain == null) {
                 plain = found

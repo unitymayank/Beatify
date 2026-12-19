@@ -296,7 +296,7 @@ fun SettingsScreen(
     val dynamicLyricsFullscreen by AppSettings.dynamicLyricsFullscreen.collectAsStateWithLifecycle()
     val lyricsOffsetMs by AppSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val lyricsCardLogo by AppSettings.lyricsCardLogo.collectAsStateWithLifecycle()
-    val fullscreenBlurDensity by AppSettings.fullscreenBlurDensity.collectAsStateWithLifecycle()
+    val immersiveLyrics by AppSettings.immersiveLyrics.collectAsStateWithLifecycle()
     val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
     val playbackVersion by AppSettings.playbackVersion.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -1489,6 +1489,21 @@ fun SettingsScreen(
                         onClick = { AppSettings.setDynamicLyricsFullscreen(!dynamicLyricsFullscreen) },
                     )
                 }
+                val immersiveLyricsTitle = stringResource(R.string.immersive_lyrics)
+                row(immersiveLyricsTitle, "lyrics", "immersive", "landscape", "full screen", "word") {
+                    SettingsRow(
+                        icon = SfIcons.Fullscreen,
+                        title = immersiveLyricsTitle,
+                        subtitle = stringResource(R.string.immersive_lyrics_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = immersiveLyrics,
+                                onCheckedChange = { AppSettings.setImmersiveLyrics(it) },
+                            )
+                        },
+                        onClick = { AppSettings.setImmersiveLyrics(!immersiveLyrics) },
+                    )
+                }
                 val lyricsOffsetTitle = stringResource(R.string.lyrics_offset)
                 row(lyricsOffsetTitle, "lyrics", "offset", "sync", "delay", "timing") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp)) {
@@ -1712,25 +1727,6 @@ fun SettingsScreen(
                 val progressiveBlurTitle = stringResource(R.string.progressive_blur)
                 row(progressiveBlurTitle, "blur", "status bar", "top", divided = false) {
                     SettingsRow(icon = SfIcons.BlurOn, title = progressiveBlurTitle, subtitle = "Fade content softly under the status bar", trailing = { IosSwitch(checked = progressiveBlur, onCheckedChange = AppSettings::setProgressiveBlur) }, onClick = { AppSettings.setProgressiveBlur(!progressiveBlur) })
-                }
-            }
-            val fullscreenBlurTitle = stringResource(R.string.fullscreen_blur_density)
-            row(fullscreenBlurTitle, "blur", "density", "full screen", "music", "background") {
-                Column(Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(SfIcons.BlurOn, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onBackground)
-                        Spacer(Modifier.width(12.dp))
-                        Text(fullscreenBlurTitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
-                        Text(if (fullscreenBlurDensity >= 0.98f) "Full blur" else if (fullscreenBlurDensity <= 0.02f) "Sharp" else Math.round(fullscreenBlurDensity * 100).toString() + "%", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    WakeSlider(
-                        value = fullscreenBlurDensity,
-                        onValueChange = { AppSettings.setFullscreenBlurDensity(it) },
-                        restHeight = 16.dp,
-                        activeColor = MaterialTheme.colorScheme.onBackground,
-                        inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                    )
                 }
             }
             // Left out where the player won't honour it: a window too wide for

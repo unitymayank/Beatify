@@ -1327,7 +1327,6 @@ fun TvThemeDialog(onDismiss: () -> Unit) {
 fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
     val selected by AppSettings.lyricsSources.collectAsState()
     val savedOrder by AppSettings.lyricsSourceOrder.collectAsState()
-    val wordFirst by AppSettings.prioritizeSyllableSync.collectAsState()
     val order = remember(savedOrder) { LyricsSource.ordered(savedOrder) }
 
     TvDialog(
@@ -1367,14 +1366,6 @@ fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
                         if (checked && selected.size <= 1) return@TvListRow
                         AppSettings.setLyricsSources(if (checked) selected - source else selected + source)
                     },
-                )
-            }
-            item(key = "wordFirst") {
-                TvListRow(
-                    title = "Prefer Word-Synced",
-                    subtitle = "Hold out for word-by-word lyrics before settling for line-by-line.",
-                    value = if (wordFirst) "On" else "Off",
-                    onClick = { AppSettings.setPrioritizeSyllableSync(!wordFirst) },
                 )
             }
         }

@@ -475,14 +475,14 @@ class MainActivity : AppCompatActivity() {
             val lyricsFontScale = AppSettings.lyricsFontScale.collectAsStateWithLifecycle().value
             val lyricsLiquidGlass = AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle().value
             val dynamicLyricsFullscreen = AppSettings.dynamicLyricsFullscreen.collectAsStateWithLifecycle().value
-            val fullscreenBlurDensity = AppSettings.fullscreenBlurDensity.collectAsStateWithLifecycle().value
+            val immersiveLyrics = AppSettings.immersiveLyrics.collectAsStateWithLifecycle().value
             androidx.compose.runtime.SideEffect {
                 com.music.bitchord.ui.design.BDT.AnimationSpeed = animationScale
                 com.music.bitchord.ui.player.LyricsFontStyle.family = lyricsFont?.let(::appFontFamily)
                 com.music.bitchord.ui.player.LyricsFontStyle.scale = lyricsFontScale
                 com.music.bitchord.ui.player.LyricsFontStyle.glass = lyricsLiquidGlass
                 com.music.bitchord.ui.player.LyricsFontStyle.dynamicFullscreen = dynamicLyricsFullscreen
-                com.music.bitchord.ui.player.FullscreenBackdropStyle.density = fullscreenBlurDensity
+                com.music.bitchord.ui.player.LyricsFontStyle.immersive = immersiveLyrics
             }
             BitChordTheme(darkTheme = darkTheme, font = appFont, skin = appSkin, classic = false) {
                 UpdateSuccessGate()

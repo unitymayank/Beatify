@@ -409,10 +409,11 @@ private fun QualityRow(name: String, detail: String?, active: Boolean, onSelect:
 
 
 /**
- * Music playback held sideways, full screen: the cover blurred over the whole
- * screen, with larger lyrics — word by word, as in the lyrics panel — over it.
- * A tap brings the title, the transport and the scrubber up over it, and they
- * stand down again a few seconds after the last touch while it plays.
+ * Music playback held sideways, full screen: the cover sharp over the whole
+ * screen, with larger lyrics — word by word, as in the lyrics panel — over it,
+ * or the immersive line instead when that mode is on. A tap brings the title,
+ * the transport and the scrubber up over it, and they stand down again a few
+ * seconds after the last touch while it plays.
  */
 @Composable
 internal fun FullscreenMusicPlayer(
@@ -424,6 +425,8 @@ internal fun FullscreenMusicPlayer(
     transport: @Composable () -> Unit,
     lyrics: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Immersive lyrics own the whole screen: no wash over the backdrop and no panel density over them. */
+    immersive: Boolean = false,
 ) {
     HideSystemBars(true)
     // Over the blurred cover under a dark wash the lyrics' ink is white in
@@ -449,20 +452,29 @@ internal fun FullscreenMusicPlayer(
             ) { controlsShown = !controlsShown },
     ) {
         background(Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)))
+        if (!immersive) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)))
+        }
         if (lyrics != null) {
-            // The same panel at 1.35x: every size inside it grows together.
-            val density = LocalDensity.current
-            CompositionLocalProvider(
-                LocalDensity provides Density(density.density * 1.35f, density.fontScale),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.displayCutout)
-                        .padding(horizontal = 28.dp),
+            if (immersive) {
+                // Immersive lyrics read off the artwork's own colours and fit
+                // their own type, so neither the dark wash above nor the
+                // panel's 1.35x density belongs over them.
+                Box(Modifier.fillMaxSize()) { lyrics() }
+            } else {
+                // The same panel at 1.35x: every size inside it grows together.
+                val density = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalDensity provides Density(density.density * 1.35f, density.fontScale),
                 ) {
-                    lyrics()
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.displayCutout)
+                            .padding(horizontal = 28.dp),
+                    ) {
+                        lyrics()
+                    }
                 }
             }
         }

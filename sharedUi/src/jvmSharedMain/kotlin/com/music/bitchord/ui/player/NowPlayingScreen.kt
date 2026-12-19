@@ -2046,6 +2046,9 @@ fun NowPlayingScreen(
     // queue in turn, and in landscape none of them has anything to do — the
     // sleeve never has to get out of anything's way.
     val landscape = sideways
+    // Immersive lyrics take the sideways player's lyric slot and its backdrop
+    // while they are on — see [ImmersiveLyrics].
+    val immersiveLyrics = LyricsFontStyle.immersive
     // Tablet-sized players use the full-cover blur in all three states, and so
     // does the phone under the simple theme — see the backdrop.
     val tabletArtworkBackdrop = tabletSizedPlayer(windowWidth)
@@ -2397,30 +2400,49 @@ fun NowPlayingScreen(
                 FullscreenMusicPlayer(
                     song = song,
                     isPlaying = isPlaying,
+                    immersive = immersiveLyrics,
                     background = { backgroundModifier ->
-                        // 1 is the soft blurred cover the screen always had. Below it the
-                        // cover itself comes up over that, less and less blurred, to a
-                        // sharp picture at 0 (the baked blur is already so diffuse that
-                        // blurring it further changes nothing you can see).
-                        val level = FullscreenBackdropStyle.density
-                        Box(backgroundModifier) {
-                            fullArtworkBlurContent(Modifier.fillMaxSize())
-                            if (level < 0.98f && ambientBlurUrl != null) {
-                                coil3.compose.AsyncImage(
-                                    model = ambientBlurUrl,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
+                        if (immersiveLyrics) {
+                            // Immersive lyrics stand on the sleeve's own
+                            // colours, sharp: a wash down the screen from the
+                            // artwork's palette, its foot darkened enough to
+                            // keep white type legible.
+                            val colors = rememberArtworkColors(ambientBlurUrl).colors
+                            val top = colors.getOrNull(0) ?: Color.Black
+                            val middle = colors.getOrNull(1) ?: top
+                            Box(
+                                backgroundModifier.background(
+                                    Brush.verticalGradient(listOf(top, middle)),
+                                ),
+                            ) {
+                                Box(
+                                    Modifier
                                         .fillMaxSize()
-                                        .then(
-                                            if (level > 0.02f) Modifier.blur(
-                                                (level * FULLSCREEN_EXTRA_BLUR_DP).dp,
-                                                androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded,
-                                            ) else Modifier,
-                                        )
-                                        .graphicsLayer { alpha = (1f - level).coerceIn(0f, 1f) },
+                                        .background(
+                                            Brush.verticalGradient(
+                                                0f to Color.Transparent,
+                                                1f to Color.Black.copy(alpha = 0.45f),
+                                            ),
+                                        ),
                                 )
-                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f * (1f - level))))
+                            }
+                        } else {
+                            // The sharp cover, always. This used to be the baked
+                            // blur with a slider to soften it further; both are
+                            // gone, so nothing here is blurred and nothing is
+                            // spent computing a blur.
+                            Box(backgroundModifier) {
+                                if (ambientBlurUrl != null) {
+                                    coil3.compose.AsyncImage(
+                                        model = ambientBlurUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    fullArtworkBlurContent(Modifier.fillMaxSize())
+                                }
+                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
                             }
                         }
                     },
@@ -2460,7 +2482,15 @@ fun NowPlayingScreen(
                     },
                     lyrics = if (!lyrics.isNullOrEmpty()) {
                         {
-                            if (LyricsFontStyle.dynamicFullscreen && lyrics.orEmpty().any { it.timeMs > 0L }) {
+                            if (immersiveLyrics) {
+                                ImmersiveLyrics(
+                                    lines = lyrics.orEmpty(),
+                                    trackKey = song.videoId,
+                                    playhead = lyricsPlayhead,
+                                    isPlaying = isPlaying && position.advancing,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else if (LyricsFontStyle.dynamicFullscreen && lyrics.orEmpty().any { it.timeMs > 0L }) {
                                 DynamicWordLyrics(
                                     lines = lyrics.orEmpty(),
                                     trackKey = song.videoId,
@@ -5051,13 +5081,3 @@ private fun MadeWithLoveFooter() {
 }
 
 
-/**
- * Extra blur laid over the music full screen's blurred cover, 0 to 1. 0 is the
- * look the screen has always had; 1 adds [FULLSCREEN_EXTRA_BLUR_DP] more.
- * Set from the app process, same pattern as the lyrics font.
- */
-object FullscreenBackdropStyle {
-    var density by androidx.compose.runtime.mutableStateOf(1f)
-}
-
-private const val FULLSCREEN_EXTRA_BLUR_DP = 48f

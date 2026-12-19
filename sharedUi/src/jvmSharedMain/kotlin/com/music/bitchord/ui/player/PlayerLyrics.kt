@@ -34,6 +34,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -2822,6 +2830,13 @@ object LyricsFontStyle {
 
     /** Dynamic lyrics in full screen: one huge word at a time, in time with the vocal. Off by default. */
     var dynamicFullscreen by mutableStateOf(false)
+
+    /**
+     * Immersive lyrics: the sideways full screen draws one whole line at a time,
+     * sized to fit and lit word by word. Off by default; the dynamic full screen
+     * above answers the same question and stands down when this one is on.
+     */
+    var immersive by mutableStateOf(false)
 }
 
 /**
@@ -3479,10 +3494,14 @@ private class DynamicWord(val startMs: Long, val endMs: Long, val text: String)
 
 /**
  * Every word of [lines] in time order. A word-synced line gives its own words
- * and timings. A line with only a line stamp has its words timed by an
- * estimate: the line's span (to its sung-until stamp, else the next line's
- * stamp, else three seconds, never more than eight) shared out by how many
- * letters each word has.
+ * and timings. A line with only a line stamp is one entry: the whole line, on
+ * the line's own stamp, held until the next line starts.
+ *
+ * That last part used to be an estimate — the line's span shared out across its
+ * words by letter count — which lit words before they were sung on every line
+ * whose singing is not paced by its spelling, which is every line. Where there
+ * are no word timings there is no sweep to draw, so the line simply stays lit
+ * until the next one.
  */
 private fun dynamicWords(lines: List<LyricLine>): List<DynamicWord> {
     val out = ArrayList<DynamicWord>()
@@ -3494,17 +3513,11 @@ private fun dynamicWords(lines: List<LyricLine>): List<DynamicWord> {
                 if (t.isNotEmpty()) out.add(DynamicWord(w.startMs, w.endMs.coerceAtLeast(w.startMs + 1), t))
             }
         } else {
-            val parts = line.text.replace("(", "").replace(")", "").split(Regex("\\s+")).filter { it.isNotEmpty() }
-            if (parts.isEmpty()) return@forEachIndexed
+            val text = line.text.replace("(", "").replace(")", "").trim()
+            if (text.isEmpty()) return@forEachIndexed
             val next = lines.drop(i + 1).firstOrNull { !it.isGap && it.timeMs > line.timeMs }?.timeMs
-            val end = (line.sungUntilMs ?: next ?: (line.timeMs + 3000L)).coerceIn(line.timeMs + 400L, line.timeMs + 8000L)
-            val total = parts.sumOf { it.length.coerceAtLeast(1) }.toFloat()
-            var at = line.timeMs.toFloat()
-            parts.forEach { p ->
-                val span = (end - line.timeMs) * (p.length.coerceAtLeast(1) / total)
-                out.add(DynamicWord(at.toLong(), (at + span).toLong().coerceAtLeast(at.toLong() + 1), p))
-                at += span
-            }
+            val end = (line.sungUntilMs ?: next ?: (line.timeMs + 4000L)).coerceAtLeast(line.timeMs + 400L)
+            out.add(DynamicWord(line.timeMs, end, text))
         }
     }
     out.sortBy { it.startMs }
@@ -3603,3 +3616,187 @@ internal fun DynamicWordLyrics(
         }
     }
 }
+
+
+/** One word of [ImmersiveLyrics]: the text it draws, and when it is sung. */
+private class ImmersiveWord(val startMs: Long, val text: String)
+
+/**
+ * The words [ImmersiveLyrics] draws for [line], in order. A word-synced line
+ * gives its own words and their stamps; a line with nothing finer than its own
+ * stamp is drawn as one piece, which is what having no word timings has to look
+ * like — the line arrives whole, on time, and no word of it is lit before it is
+ * sung.
+ */
+private fun immersiveWords(line: LyricLine): List<ImmersiveWord> {
+    if (line.isWordSynced) {
+        val words = line.words.mapNotNull { word ->
+            val text = word.text.trim().replace("(", "").replace(")", "")
+            if (text.isEmpty()) null else ImmersiveWord(word.startMs, text)
+        }
+        if (words.isNotEmpty()) return words
+    }
+    val text = line.text.replace("(", "").replace(")", "").trim().replace(Regex("\\s+"), " ")
+    return if (text.isEmpty()) emptyList() else listOf(ImmersiveWord(line.timeMs, text))
+}
+
+/**
+ * Immersive lyrics: the sideways full screen given over to the song.
+ *
+ * One line at a time, in the upper half, hard left, all caps and as heavy as
+ * the type goes. Every word comes up on its own stamp and stays lit, so the
+ * line starts empty and grows word by word; a line with no word stamps arrives
+ * whole on its line's stamp. The line is fitted to the screen before the first
+ * word lands — a short line comes out enormous and a long one smaller — so the
+ * words appear where they will stay instead of pushing the line around as they
+ * arrive. The clock is the lyrics panel's own, so seeks, pauses and the lyrics
+ * offset all land here the same way.
+ */
+@Composable
+internal fun ImmersiveLyrics(
+    lines: List<LyricLine>,
+    trackKey: Any,
+    playhead: LyricPlayhead,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
+    val sung = remember(lines) { lines.filter { !it.isGap && it.text.isNotBlank() } }
+    // The line being sung: the last one whose stamp has passed. Derived, so a
+    // frame that stays inside one line reads the clock without recomposing.
+    val current by remember(sung) {
+        derivedStateOf {
+            val t = clock.longValue
+            var lo = 0
+            var hi = sung.size - 1
+            var found = -1
+            while (lo <= hi) {
+                val mid = (lo + hi) ushr 1
+                if (sung[mid].timeMs <= t) {
+                    found = mid
+                    lo = mid + 1
+                } else {
+                    hi = mid - 1
+                }
+            }
+            found
+        }
+    }
+    AnimatedContent(
+        targetState = current,
+        transitionSpec = {
+            fadeIn(tween(IMMERSIVE_LINE_IN_MS)) togetherWith fadeOut(tween(IMMERSIVE_LINE_OUT_MS))
+        },
+        modifier = modifier,
+    ) { index ->
+        val line = sung.getOrNull(index)
+        if (line == null) Box(Modifier.fillMaxSize()) else ImmersiveLine(line, clock)
+    }
+}
+
+/** One line of [ImmersiveLyrics]: fitted to the screen, lit word by word. */
+@Composable
+private fun ImmersiveLine(line: LyricLine, clock: MutableLongState) {
+    val words = remember(line) { immersiveWords(line) }
+    val pieces = remember(words) { words.map { it.text.uppercase() } }
+    val joined = remember(pieces) { pieces.joinToString(" ") }
+    // How far each word has come up: 0 before its stamp, 1 once its fade has
+    // run. Stepped rather than continuous, so a line at rest is read once
+    // instead of on every frame, and only the frames a word is arriving in
+    // redraw the text.
+    val revealed by remember(words) {
+        derivedStateOf {
+            val t = clock.longValue
+            words.map { word ->
+                val steps = ((t - word.startMs) / IMMERSIVE_WORD_FADE_STEP_MS).toInt()
+                steps.coerceIn(0, IMMERSIVE_WORD_FADE_STEPS) / IMMERSIVE_WORD_FADE_STEPS.toFloat()
+            }
+        }
+    }
+    if (words.isEmpty()) return
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.displayCutout),
+    ) {
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val face = LyricsFontStyle.family ?: FontFamily.Default
+        val widthPx = constraints.maxWidth
+        val heightPx = constraints.maxHeight
+        val sidePx = with(density) { IMMERSIVE_SIDE.toPx() }
+        // A size in pixels, as the type unit that renders to it: TextMeasurer
+        // and the Text below both convert back through the same density and
+        // font scale, so what is measured is what is drawn.
+        val pxToSp = 1f / (density.density * density.fontScale)
+        val roomW = (widthPx - 2 * sidePx).toInt().coerceAtLeast(1)
+        val roomH = (heightPx * IMMERSIVE_BLOCK_FRACTION).toInt().coerceAtLeast(1)
+        val topPad = with(density) { (heightPx * IMMERSIVE_TOP_FRACTION).toDp() }
+        // The largest size at which the whole line still fits the room it has:
+        // the width, or the upper half's height once it wraps.
+        val fitPx = remember(joined, roomW, roomH, face, pxToSp) {
+            var lo = 1f
+            var hi = roomH.toFloat().coerceAtLeast(2f)
+            var best = lo
+            repeat(12) {
+                val mid = (lo + hi) / 2f
+                val measured = measurer.measure(
+                    text = joined,
+                    style = TextStyle(
+                        fontWeight = FontWeight.Black,
+                        fontFamily = face,
+                        fontSize = (mid * pxToSp).sp,
+                    ),
+                    maxLines = IMMERSIVE_MAX_LINES,
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = roomW),
+                ).size
+                if (measured.width <= roomW && measured.height <= roomH) {
+                    best = mid
+                    lo = mid
+                } else {
+                    hi = mid
+                }
+            }
+            best
+        }
+        val text = remember(joined, revealed, face, fitPx) {
+            buildAnnotatedString {
+                pieces.forEachIndexed { index, piece ->
+                    if (index > 0) append(' ')
+                    val alpha = revealed.getOrElse(index) { 0f }
+                    withStyle(SpanStyle(color = Color.White.copy(alpha = alpha))) { append(piece) }
+                }
+            }
+        }
+        Text(
+            text = text,
+            style = TextStyle(
+                fontWeight = FontWeight.Black,
+                fontFamily = face,
+                fontSize = (fitPx * pxToSp).sp,
+                color = Color.White,
+            ),
+            maxLines = IMMERSIVE_MAX_LINES,
+            softWrap = true,
+            textAlign = TextAlign.Start,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = IMMERSIVE_SIDE, end = IMMERSIVE_SIDE, top = topPad)
+                .fillMaxWidth(),
+        )
+    }
+}
+
+/** Immersive lyrics' geometry and pacing. */
+private val IMMERSIVE_SIDE = 28.dp
+
+/** How far down the screen the line starts, and how much of its height the line may fill. */
+private const val IMMERSIVE_TOP_FRACTION = 0.07f
+private const val IMMERSIVE_BLOCK_FRACTION = 0.52f
+private const val IMMERSIVE_MAX_LINES = 6
+
+/** A word's fade, in steps of [IMMERSIVE_WORD_FADE_STEP_MS] up to [IMMERSIVE_WORD_FADE_STEPS]. */
+private const val IMMERSIVE_WORD_FADE_STEP_MS = 24L
+private const val IMMERSIVE_WORD_FADE_STEPS = 8
+private const val IMMERSIVE_LINE_IN_MS = 260
+private const val IMMERSIVE_LINE_OUT_MS = 200
