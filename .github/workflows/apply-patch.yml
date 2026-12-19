@@ -1,10 +1,13 @@
 name: apply-patch
 
 # One-shot: applies changes.patch to corrections-batch and pushes the result as
-# one commit, deleting the patch in the same commit. Dispatched by hand from the
-# Actions tab; removed from the branch once it has run.
+# one commit, deleting the patch in the same commit. Runs when this file is
+# pushed; removed from the branch once it has run.
 on:
-  workflow_dispatch:
+  push:
+    branches: [corrections-batch]
+    paths:
+      - '.github/workflows/apply-patch.yml'
 
 permissions:
   contents: write
