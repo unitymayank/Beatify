@@ -1,0 +1,829 @@
+diff --git a/app/src/main/java/com/music/bitchord/MainActivity.kt b/app/src/main/java/com/music/bitchord/MainActivity.kt
+index 87c7fd5c..52caa341 100644
+--- a/app/src/main/java/com/music/bitchord/MainActivity.kt
++++ b/app/src/main/java/com/music/bitchord/MainActivity.kt
+@@ -475,14 +475,14 @@ class MainActivity : AppCompatActivity() {
+             val lyricsFontScale = AppSettings.lyricsFontScale.collectAsStateWithLifecycle().value
+             val lyricsLiquidGlass = AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle().value
+             val dynamicLyricsFullscreen = AppSettings.dynamicLyricsFullscreen.collectAsStateWithLifecycle().value
+-            val fullscreenBlurDensity = AppSettings.fullscreenBlurDensity.collectAsStateWithLifecycle().value
++            val immersiveLyrics = AppSettings.immersiveLyrics.collectAsStateWithLifecycle().value
+             androidx.compose.runtime.SideEffect {
+                 com.music.bitchord.ui.design.BDT.AnimationSpeed = animationScale
+                 com.music.bitchord.ui.player.LyricsFontStyle.family = lyricsFont?.let(::appFontFamily)
+                 com.music.bitchord.ui.player.LyricsFontStyle.scale = lyricsFontScale
+                 com.music.bitchord.ui.player.LyricsFontStyle.glass = lyricsLiquidGlass
+                 com.music.bitchord.ui.player.LyricsFontStyle.dynamicFullscreen = dynamicLyricsFullscreen
+-                com.music.bitchord.ui.player.FullscreenBackdropStyle.density = fullscreenBlurDensity
++                com.music.bitchord.ui.player.LyricsFontStyle.immersive = immersiveLyrics
+             }
+             BitChordTheme(darkTheme = darkTheme, font = appFont, skin = appSkin, classic = false) {
+                 UpdateSuccessGate()
+diff --git a/app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt b/app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt
+index aaca8bef..921af4f2 100644
+--- a/app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt
++++ b/app/src/main/java/com/music/bitchord/data/settings/AppSettings.kt
+@@ -526,8 +526,15 @@ object AppSettings {
+     val lyricsFontScale = MutableStateFlow(1.0f)
+     val lyricsLiquidGlass = MutableStateFlow(false)
+     val dynamicLyricsFullscreen = MutableStateFlow(false)
+-    /** Full screen background blur, 0 sharp cover to 1 the full soft blur the screen always had. */
+-    val fullscreenBlurDensity = MutableStateFlow(1f)
++
++    /**
++     * Immersive lyrics: the sideways full screen given over to one line at a
++     * time, fitted to the screen and arriving word by word — see
++     * [ImmersiveLyrics]. Off by default, and exclusive with
++     * [dynamicLyricsFullscreen]: both answer what the full screen should draw,
++     * so turning this on stands the other one down.
++     */
++    val immersiveLyrics = MutableStateFlow(false)
+ 
+     /** App-wide animation speed: 1x (as shipped) to 5x, higher is faster. */
+     val animationScale = MutableStateFlow(1.0f)
+@@ -789,12 +796,13 @@ object AppSettings {
+     val lyricsSourceOrder = MutableStateFlow<List<LyricsSource>>(LyricsSource.offered)
+ 
+     /**
+-     * Off, the highest-priority source to answer at all is taken as the
+-     * lyrics, word-synced or not. On, a merely line-synced answer is held as
+-     * a fallback while the rest of [lyricsSourceOrder] is still checked for a
+-     * word-synced one — worth the extra network calls to some, not to others,
+-     * which is why it defaults off rather than being how [LyricsRepository]
+-     * always behaved.
++     * Kept for the saved state and the lyrics cache keys that include it.
++     *
++     * It used to decide whether a line-synced answer was good enough to stop
++     * on. Word-synced wins now whatever this says: a line-synced answer is
++     * held as a fallback while the rest of [lyricsSourceOrder] is still
++     * checked for one with real word timings, because those timings are what
++     * make the words land on the beat. See [LyricsRepository.pick].
+      */
+     val prioritizeSyllableSync = MutableStateFlow(false)
+ 
+@@ -1233,7 +1241,7 @@ object AppSettings {
+         lyricsFontScale.value = prefs.getFloat(KEY_LYRICS_FONT_SCALE, 1.0f).coerceIn(0.8f, 1.6f)
+         lyricsLiquidGlass.value = prefs.getBoolean(KEY_LYRICS_LIQUID_GLASS, false) && !isTvBuild
+         dynamicLyricsFullscreen.value = prefs.getBoolean(KEY_DYNAMIC_LYRICS_FULLSCREEN, false)
+-        fullscreenBlurDensity.value = prefs.getFloat(KEY_FULLSCREEN_BLUR_LEVEL, 1f).coerceIn(0f, 1f)
++        immersiveLyrics.value = prefs.getBoolean(KEY_IMMERSIVE_LYRICS, false)
+         lyricsFont.value = prefs.getString(KEY_LYRICS_FONT, null)
+             ?.let { name -> runCatching { AppFont.valueOf(name) }.getOrNull() }
+         animationScale.value = prefs.getFloat(KEY_ANIMATION_SCALE, 1.0f).coerceIn(1.0f, 5.0f)
+@@ -1729,10 +1737,12 @@ object AppSettings {
+         prefs.edit().putString(KEY_LYRICS_FONT, value?.name).apply()
+     }
+ 
+-    fun setFullscreenBlurDensity(value: Float) {
+-        val clamped = Math.round(value.coerceIn(0f, 1f) * 20f) / 20f
+-        fullscreenBlurDensity.value = clamped
+-        prefs.edit().putFloat(KEY_FULLSCREEN_BLUR_LEVEL, clamped).apply()
++    fun setImmersiveLyrics(enabled: Boolean) {
++        immersiveLyrics.value = enabled
++        prefs.edit().putBoolean(KEY_IMMERSIVE_LYRICS, enabled).apply()
++        // Both answer the same question — what the sideways full screen draws —
++        // so leaving both on would leave one of them a switch that does nothing.
++        if (enabled) setDynamicLyricsFullscreen(false)
+     }
+ 
+     fun setDynamicLyricsFullscreen(enabled: Boolean) {
+@@ -2659,8 +2669,7 @@ object AppSettings {
+     private const val KEY_LYRICS_FONT_SCALE = "lyrics_font_scale"
+     private const val KEY_LYRICS_LIQUID_GLASS = "lyrics_liquid_glass"
+     private const val KEY_DYNAMIC_LYRICS_FULLSCREEN = "dynamic_lyrics_fullscreen"
+-    private const val KEY_FULLSCREEN_BLUR_DENSITY = "fullscreen_blur_density"
+-    private const val KEY_FULLSCREEN_BLUR_LEVEL = "fullscreen_blur_level"
++    private const val KEY_IMMERSIVE_LYRICS = "immersive_lyrics"
+     private const val KEY_ANIMATION_SCALE = "animation_scale"
+     private const val KEY_PLAYBACK_VERSION = "playback_version"
+     private const val KEY_AUTOPLAY = "autoplay"
+diff --git a/app/src/main/java/com/music/bitchord/ui/components/LyricsSourcesDialog.kt b/app/src/main/java/com/music/bitchord/ui/components/LyricsSourcesDialog.kt
+index 77395bda..f57cda5c 100644
+--- a/app/src/main/java/com/music/bitchord/ui/components/LyricsSourcesDialog.kt
++++ b/app/src/main/java/com/music/bitchord/ui/components/LyricsSourcesDialog.kt
+@@ -87,7 +87,6 @@ fun LyricsSourcesDialog(
+     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+     val selected by AppSettings.lyricsSources.collectAsStateWithLifecycle()
+     val savedOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
+-    val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
+     val shape = RoundedCornerShape(ALERT_CORNER)
+ 
+     Box(
+@@ -177,12 +176,6 @@ fun LyricsSourcesDialog(
+                 },
+             )
+ 
+-            AlertRule()
+-            SyllableSyncToggle(
+-                checked = prioritizeSyllableSync,
+-                onToggle = { AppSettings.setPrioritizeSyllableSync(!prioritizeSyllableSync) },
+-            )
+-
+             AlertRule()
+             AlertAction(
+                 label = stringResource(R.string.reset_to_default),
+@@ -195,56 +188,6 @@ fun LyricsSourcesDialog(
+     }
+ }
+ 
+-/**
+- * Whether a merely line-synced answer is good enough on its own, or worth
+- * holding out on for a word-synced one further down the priority order —
+- * see the note on [AppSettings.prioritizeSyllableSync]. A single row rather
+- * than one more entry in the checkable list above: this isn't a source to
+- * ask or not, it's a rule about what to do once one has answered.
+- */
+-@Composable
+-private fun SyllableSyncToggle(checked: Boolean, onToggle: () -> Unit) {
+-    val interactionSource = remember { MutableInteractionSource() }
+-    val pressed by interactionSource.collectIsPressedAsState()
+-    Row(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .heightIn(min = ACTION_HEIGHT)
+-            .background(
+-                if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
+-            )
+-            .springPress().clickable(
+-                indication = null,
+-                interactionSource = interactionSource,
+-                onClick = onToggle,
+-            )
+-            .padding(horizontal = 16.dp, vertical = 9.dp),
+-        verticalAlignment = Alignment.CenterVertically,
+-    ) {
+-        Column(Modifier.weight(1f)) {
+-            Text(
+-                text = stringResource(R.string.prioritize_syllable_lyrics),
+-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+-                color = MaterialTheme.colorScheme.onSurface,
+-            )
+-            Text(
+-                text = stringResource(R.string.prioritize_syllable_lyrics_subtitle),
+-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
+-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+-            )
+-        }
+-        Spacer(Modifier.width(10.dp))
+-        if (checked) {
+-            Icon(
+-                imageVector = Icons.Rounded.Check,
+-                contentDescription = stringResource(R.string.enabled),
+-                tint = MaterialTheme.colorScheme.primary,
+-                modifier = Modifier.size(19.dp),
+-            )
+-        }
+-    }
+-}
+-
+ /**
+  * The checkable, drag-reorderable list of sources.
+  *
+diff --git a/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt b/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt
+index 02a259a1..4e298703 100644
+--- a/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt
++++ b/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt
+@@ -296,7 +296,7 @@ fun SettingsScreen(
+     val dynamicLyricsFullscreen by AppSettings.dynamicLyricsFullscreen.collectAsStateWithLifecycle()
+     val lyricsOffsetMs by AppSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+     val lyricsCardLogo by AppSettings.lyricsCardLogo.collectAsStateWithLifecycle()
+-    val fullscreenBlurDensity by AppSettings.fullscreenBlurDensity.collectAsStateWithLifecycle()
++    val immersiveLyrics by AppSettings.immersiveLyrics.collectAsStateWithLifecycle()
+     val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
+     val playbackVersion by AppSettings.playbackVersion.collectAsStateWithLifecycle()
+     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
+@@ -1489,6 +1489,21 @@ fun SettingsScreen(
+                         onClick = { AppSettings.setDynamicLyricsFullscreen(!dynamicLyricsFullscreen) },
+                     )
+                 }
++                val immersiveLyricsTitle = stringResource(R.string.immersive_lyrics)
++                row(immersiveLyricsTitle, "lyrics", "immersive", "landscape", "full screen", "word") {
++                    SettingsRow(
++                        icon = SfIcons.Fullscreen,
++                        title = immersiveLyricsTitle,
++                        subtitle = stringResource(R.string.immersive_lyrics_subtitle),
++                        trailing = {
++                            IosSwitch(
++                                checked = immersiveLyrics,
++                                onCheckedChange = { AppSettings.setImmersiveLyrics(it) },
++                            )
++                        },
++                        onClick = { AppSettings.setImmersiveLyrics(!immersiveLyrics) },
++                    )
++                }
+                 val lyricsOffsetTitle = stringResource(R.string.lyrics_offset)
+                 row(lyricsOffsetTitle, "lyrics", "offset", "sync", "delay", "timing") {
+                     Column(Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp)) {
+@@ -1714,25 +1729,6 @@ fun SettingsScreen(
+                     SettingsRow(icon = SfIcons.BlurOn, title = progressiveBlurTitle, subtitle = "Fade content softly under the status bar", trailing = { IosSwitch(checked = progressiveBlur, onCheckedChange = AppSettings::setProgressiveBlur) }, onClick = { AppSettings.setProgressiveBlur(!progressiveBlur) })
+                 }
+             }
+-            val fullscreenBlurTitle = stringResource(R.string.fullscreen_blur_density)
+-            row(fullscreenBlurTitle, "blur", "density", "full screen", "music", "background") {
+-                Column(Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp)) {
+-                    Row(verticalAlignment = Alignment.CenterVertically) {
+-                        Icon(SfIcons.BlurOn, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onBackground)
+-                        Spacer(Modifier.width(12.dp))
+-                        Text(fullscreenBlurTitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+-                        Text(if (fullscreenBlurDensity >= 0.98f) "Full blur" else if (fullscreenBlurDensity <= 0.02f) "Sharp" else Math.round(fullscreenBlurDensity * 100).toString() + "%", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+-                    }
+-                    Spacer(Modifier.height(6.dp))
+-                    WakeSlider(
+-                        value = fullscreenBlurDensity,
+-                        onValueChange = { AppSettings.setFullscreenBlurDensity(it) },
+-                        restHeight = 16.dp,
+-                        activeColor = MaterialTheme.colorScheme.onBackground,
+-                        inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+-                    )
+-                }
+-            }
+             // Left out where the player won't honour it: a window too wide for
+             // the player to fill and too narrow to stand a page beside it keeps
+             // the sleeve either way. A docked pane is a phone's width, so it does
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 0c3bd6ff..112765d6 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -405,9 +405,10 @@
+     <string name="lyrics_group">Lyrics customization</string>
+     <string name="lyrics_card_logo_setting">Logo on lyrics share cards</string>
+     <string name="lyrics_font_size">Lyrics font size</string>
+-    <string name="fullscreen_blur_density">Full screen background blur</string>
+     <string name="dynamic_lyrics_fullscreen">Dynamic Lyrics for full screen</string>
+     <string name="dynamic_lyrics_fullscreen_subtitle">Full screen shows only the word being sung, huge, in time with the music</string>
++    <string name="immersive_lyrics">Immersive Lyrics</string>
++    <string name="immersive_lyrics_subtitle">Full screen in landscape: one line at a time, sized to the screen and lit word by word over the artwork\'s own colours</string>
+     <string name="lyrics_liquid_glass">Liquid glass</string>
+     <string name="lyrics_liquid_glass_subtitle">Lyrics drawn as translucent, lit glass</string>
+     <string name="lyrics_font">Lyrics font</string>
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 71d06e9a..8b2d66ee 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -41,8 +41,8 @@ buildscript {
+  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
+  * release tag's alone.
+  */
+-extra["bitchordVersionCode"] = 94
+-extra["bitchordVersionName"] = "1.48.14"
++extra["bitchordVersionCode"] = 95
++extra["bitchordVersionName"] = "1.48.15"
+ 
+ /*
+  * Bump this by hand before cutting each sideloaded test build ("beta2",
+diff --git a/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsRepository.kt b/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsRepository.kt
+index a8ce94f5..e74b93ba 100644
+--- a/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsRepository.kt
++++ b/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsRepository.kt
+@@ -76,13 +76,10 @@ object LyricsRepository {
+      * missing from it (an upgrade that added one after the order was last
+      * saved) falls in after everything named, in [LyricsSource]'s own order.
+      *
+-     * [prioritizeSyllableSync] decides what happens once *something* has come
+-     * back: off, the highest-priority source's own answer is taken as-is,
+-     * word-synced or not — priority is priority, and second-guessing it with
+-     * more network calls after it has already answered is not what "first"
+-     * was supposed to mean. On, a merely line-synced answer is kept only as a
+-     * fallback, and the search keeps going through the rest of [order] for a
+-     * word-synced one, taking the top-priority source that has one.
++     * [prioritizeSyllableSync] is no longer consulted — see [pick]. A
++     * word-synced answer wins wherever it comes from, and a merely line-synced
++     * one is held only as a fallback while the rest of [order] is checked. The
++     * parameter stays because the settings and cached lyrics are keyed on it.
+      */
+     suspend fun lyrics(
+         videoId: String,
+@@ -168,8 +165,13 @@ object LyricsRepository {
+ 
+     /**
+      * The first word-synced result in [racing] order; failing that, the first
+-     * line-synced one; failing that, the first plain one. Without
+-     * [prioritizeSyllableSync], the first timed result wins outright.
++     * line-synced one; failing that, the first plain one.
++     *
++     * A line-synced answer never ends the search. Every source is already
++     * running by then, so waiting for the rest costs only the wait, and the
++     * word timings a later source might carry are the difference between the
++     * words landing on the beat and the whole line lighting up at once.
++     * [prioritizeSyllableSync] used to make that a choice; it no longer does.
+      *
+      * Plain and line-synced are kept apart: a plain result that happened to
+      * arrive first must not shadow a line-synced one further down the order.
+@@ -187,7 +189,6 @@ object LyricsRepository {
+             val found = runCatching { await() }.getOrNull() ?: continue
+             if (found.lines.any { it.isWordSynced }) return found
+             if (found.lines.any { it.timeMs > 0 }) {
+-                if (!prioritizeSyllableSync) return found
+                 if (lineSynced == null) lineSynced = found
+             } else if (plain == null) {
+                 plain = found
+diff --git a/shared/src/jvmTest/kotlin/com/music/bitchord/data/lyrics/LyricsPickTest.kt b/shared/src/jvmTest/kotlin/com/music/bitchord/data/lyrics/LyricsPickTest.kt
+index 1bd305d3..30ae40a0 100644
+--- a/shared/src/jvmTest/kotlin/com/music/bitchord/data/lyrics/LyricsPickTest.kt
++++ b/shared/src/jvmTest/kotlin/com/music/bitchord/data/lyrics/LyricsPickTest.kt
+@@ -22,6 +22,29 @@ class LyricsPickTest {
+         assertEquals(LyricsSource.LRCLIB, picked?.source)
+     }
+ 
++    @Test
++    fun `word-synced lyrics win over a line-synced match that answered first`() = runBlocking {
++        val wordSynced = LyricsRepository.Result(
++            LyricsSource.BETTER_LYRICS,
++            listOf(
++                LyricLine(
++                    timeMs = 1_000L,
++                    text = "line",
++                    words = listOf(LyricWord(startMs = 1_000L, endMs = 1_400L, text = "line")),
++                ),
++            ),
++        )
++        val picked = LyricsRepository.pick(
++            listOf(
++                LyricsSource.LRCLIB to suspend { result(LyricsSource.LRCLIB, 1_000L) },
++                LyricsSource.BETTER_LYRICS to suspend { wordSynced },
++            ),
++            prioritizeSyllableSync = false,
++        )
++
++        assertEquals(LyricsSource.BETTER_LYRICS, picked?.source)
++    }
++
+     @Test
+     fun `plain lyrics are still the answer when nothing is timed`() = runBlocking {
+         val picked = LyricsRepository.pick(
+diff --git a/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/MusicVideoLayout.kt b/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/MusicVideoLayout.kt
+index a915e351..19516172 100644
+--- a/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/MusicVideoLayout.kt
++++ b/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/MusicVideoLayout.kt
+@@ -409,10 +409,11 @@ private fun QualityRow(name: String, detail: String?, active: Boolean, onSelect:
+ 
+ 
+ /**
+- * Music playback held sideways, full screen: the cover blurred over the whole
+- * screen, with larger lyrics — word by word, as in the lyrics panel — over it.
+- * A tap brings the title, the transport and the scrubber up over it, and they
+- * stand down again a few seconds after the last touch while it plays.
++ * Music playback held sideways, full screen: the cover sharp over the whole
++ * screen, with larger lyrics — word by word, as in the lyrics panel — over it,
++ * or the immersive line instead when that mode is on. A tap brings the title,
++ * the transport and the scrubber up over it, and they stand down again a few
++ * seconds after the last touch while it plays.
+  */
+ @Composable
+ internal fun FullscreenMusicPlayer(
+@@ -424,6 +425,8 @@ internal fun FullscreenMusicPlayer(
+     transport: @Composable () -> Unit,
+     lyrics: (@Composable () -> Unit)?,
+     modifier: Modifier = Modifier,
++    /** Immersive lyrics own the whole screen: no wash over the backdrop and no panel density over them. */
++    immersive: Boolean = false,
+ ) {
+     HideSystemBars(true)
+     // Over the blurred cover under a dark wash the lyrics' ink is white in
+@@ -449,20 +452,29 @@ internal fun FullscreenMusicPlayer(
+             ) { controlsShown = !controlsShown },
+     ) {
+         background(Modifier.fillMaxSize())
+-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)))
++        if (!immersive) {
++            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)))
++        }
+         if (lyrics != null) {
+-            // The same panel at 1.35x: every size inside it grows together.
+-            val density = LocalDensity.current
+-            CompositionLocalProvider(
+-                LocalDensity provides Density(density.density * 1.35f, density.fontScale),
+-            ) {
+-                Box(
+-                    Modifier
+-                        .fillMaxSize()
+-                        .windowInsetsPadding(WindowInsets.displayCutout)
+-                        .padding(horizontal = 28.dp),
++            if (immersive) {
++                // Immersive lyrics read off the artwork's own colours and fit
++                // their own type, so neither the dark wash above nor the
++                // panel's 1.35x density belongs over them.
++                Box(Modifier.fillMaxSize()) { lyrics() }
++            } else {
++                // The same panel at 1.35x: every size inside it grows together.
++                val density = LocalDensity.current
++                CompositionLocalProvider(
++                    LocalDensity provides Density(density.density * 1.35f, density.fontScale),
+                 ) {
+-                    lyrics()
++                    Box(
++                        Modifier
++                            .fillMaxSize()
++                            .windowInsetsPadding(WindowInsets.displayCutout)
++                            .padding(horizontal = 28.dp),
++                    ) {
++                        lyrics()
++                    }
+                 }
+             }
+         }
+diff --git a/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingScreen.kt b/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingScreen.kt
+index 4ec27e00..7f1fad1a 100644
+--- a/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingScreen.kt
++++ b/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingScreen.kt
+@@ -2046,6 +2046,9 @@ fun NowPlayingScreen(
+     // queue in turn, and in landscape none of them has anything to do — the
+     // sleeve never has to get out of anything's way.
+     val landscape = sideways
++    // Immersive lyrics take the sideways player's lyric slot and its backdrop
++    // while they are on — see [ImmersiveLyrics].
++    val immersiveLyrics = LyricsFontStyle.immersive
+     // Tablet-sized players use the full-cover blur in all three states, and so
+     // does the phone under the simple theme — see the backdrop.
+     val tabletArtworkBackdrop = tabletSizedPlayer(windowWidth)
+@@ -2397,30 +2400,49 @@ fun NowPlayingScreen(
+                 FullscreenMusicPlayer(
+                     song = song,
+                     isPlaying = isPlaying,
++                    immersive = immersiveLyrics,
+                     background = { backgroundModifier ->
+-                        // 1 is the soft blurred cover the screen always had. Below it the
+-                        // cover itself comes up over that, less and less blurred, to a
+-                        // sharp picture at 0 (the baked blur is already so diffuse that
+-                        // blurring it further changes nothing you can see).
+-                        val level = FullscreenBackdropStyle.density
+-                        Box(backgroundModifier) {
+-                            fullArtworkBlurContent(Modifier.fillMaxSize())
+-                            if (level < 0.98f && ambientBlurUrl != null) {
+-                                coil3.compose.AsyncImage(
+-                                    model = ambientBlurUrl,
+-                                    contentDescription = null,
+-                                    contentScale = ContentScale.Crop,
+-                                    modifier = Modifier
++                        if (immersiveLyrics) {
++                            // Immersive lyrics stand on the sleeve's own
++                            // colours, sharp: a wash down the screen from the
++                            // artwork's palette, its foot darkened enough to
++                            // keep white type legible.
++                            val colors = rememberArtworkColors(ambientBlurUrl).colors
++                            val top = colors.getOrNull(0) ?: Color.Black
++                            val middle = colors.getOrNull(1) ?: top
++                            Box(
++                                backgroundModifier.background(
++                                    Brush.verticalGradient(listOf(top, middle)),
++                                ),
++                            ) {
++                                Box(
++                                    Modifier
+                                         .fillMaxSize()
+-                                        .then(
+-                                            if (level > 0.02f) Modifier.blur(
+-                                                (level * FULLSCREEN_EXTRA_BLUR_DP).dp,
+-                                                androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded,
+-                                            ) else Modifier,
+-                                        )
+-                                        .graphicsLayer { alpha = (1f - level).coerceIn(0f, 1f) },
++                                        .background(
++                                            Brush.verticalGradient(
++                                                0f to Color.Transparent,
++                                                1f to Color.Black.copy(alpha = 0.45f),
++                                            ),
++                                        ),
+                                 )
+-                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f * (1f - level))))
++                            }
++                        } else {
++                            // The sharp cover, always. This used to be the baked
++                            // blur with a slider to soften it further; both are
++                            // gone, so nothing here is blurred and nothing is
++                            // spent computing a blur.
++                            Box(backgroundModifier) {
++                                if (ambientBlurUrl != null) {
++                                    coil3.compose.AsyncImage(
++                                        model = ambientBlurUrl,
++                                        contentDescription = null,
++                                        contentScale = ContentScale.Crop,
++                                        modifier = Modifier.fillMaxSize(),
++                                    )
++                                } else {
++                                    fullArtworkBlurContent(Modifier.fillMaxSize())
++                                }
++                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+                             }
+                         }
+                     },
+@@ -2460,7 +2482,15 @@ fun NowPlayingScreen(
+                     },
+                     lyrics = if (!lyrics.isNullOrEmpty()) {
+                         {
+-                            if (LyricsFontStyle.dynamicFullscreen && lyrics.orEmpty().any { it.timeMs > 0L }) {
++                            if (immersiveLyrics) {
++                                ImmersiveLyrics(
++                                    lines = lyrics.orEmpty(),
++                                    trackKey = song.videoId,
++                                    playhead = lyricsPlayhead,
++                                    isPlaying = isPlaying && position.advancing,
++                                    modifier = Modifier.fillMaxSize(),
++                                )
++                            } else if (LyricsFontStyle.dynamicFullscreen && lyrics.orEmpty().any { it.timeMs > 0L }) {
+                                 DynamicWordLyrics(
+                                     lines = lyrics.orEmpty(),
+                                     trackKey = song.videoId,
+@@ -5051,13 +5081,3 @@ private fun MadeWithLoveFooter() {
+ }
+ 
+ 
+-/**
+- * Extra blur laid over the music full screen's blurred cover, 0 to 1. 0 is the
+- * look the screen has always had; 1 adds [FULLSCREEN_EXTRA_BLUR_DP] more.
+- * Set from the app process, same pattern as the lyrics font.
+- */
+-object FullscreenBackdropStyle {
+-    var density by androidx.compose.runtime.mutableStateOf(1f)
+-}
+-
+-private const val FULLSCREEN_EXTRA_BLUR_DP = 48f
+diff --git a/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerLyrics.kt b/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerLyrics.kt
+index 48ce6810..36accd99 100644
+--- a/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerLyrics.kt
++++ b/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerLyrics.kt
+@@ -34,6 +34,14 @@ import androidx.compose.foundation.layout.Box
+ import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.ui.AbsoluteAlignment
+ import androidx.compose.foundation.layout.BoxWithConstraints
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.windowInsetsPadding
++import androidx.compose.foundation.layout.displayCutout
++import androidx.compose.ui.text.SpanStyle
++import androidx.compose.ui.text.buildAnnotatedString
++import androidx.compose.ui.text.rememberTextMeasurer
++import androidx.compose.ui.text.withStyle
+ import androidx.compose.foundation.layout.wrapContentWidth
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+@@ -2822,6 +2830,13 @@ object LyricsFontStyle {
+ 
+     /** Dynamic lyrics in full screen: one huge word at a time, in time with the vocal. Off by default. */
+     var dynamicFullscreen by mutableStateOf(false)
++
++    /**
++     * Immersive lyrics: the sideways full screen draws one whole line at a time,
++     * sized to fit and lit word by word. Off by default; the dynamic full screen
++     * above answers the same question and stands down when this one is on.
++     */
++    var immersive by mutableStateOf(false)
+ }
+ 
+ /**
+@@ -3479,10 +3494,14 @@ private class DynamicWord(val startMs: Long, val endMs: Long, val text: String)
+ 
+ /**
+  * Every word of [lines] in time order. A word-synced line gives its own words
+- * and timings. A line with only a line stamp has its words timed by an
+- * estimate: the line's span (to its sung-until stamp, else the next line's
+- * stamp, else three seconds, never more than eight) shared out by how many
+- * letters each word has.
++ * and timings. A line with only a line stamp is one entry: the whole line, on
++ * the line's own stamp, held until the next line starts.
++ *
++ * That last part used to be an estimate — the line's span shared out across its
++ * words by letter count — which lit words before they were sung on every line
++ * whose singing is not paced by its spelling, which is every line. Where there
++ * are no word timings there is no sweep to draw, so the line simply stays lit
++ * until the next one.
+  */
+ private fun dynamicWords(lines: List<LyricLine>): List<DynamicWord> {
+     val out = ArrayList<DynamicWord>()
+@@ -3494,17 +3513,11 @@ private fun dynamicWords(lines: List<LyricLine>): List<DynamicWord> {
+                 if (t.isNotEmpty()) out.add(DynamicWord(w.startMs, w.endMs.coerceAtLeast(w.startMs + 1), t))
+             }
+         } else {
+-            val parts = line.text.replace("(", "").replace(")", "").split(Regex("\\s+")).filter { it.isNotEmpty() }
+-            if (parts.isEmpty()) return@forEachIndexed
++            val text = line.text.replace("(", "").replace(")", "").trim()
++            if (text.isEmpty()) return@forEachIndexed
+             val next = lines.drop(i + 1).firstOrNull { !it.isGap && it.timeMs > line.timeMs }?.timeMs
+-            val end = (line.sungUntilMs ?: next ?: (line.timeMs + 3000L)).coerceIn(line.timeMs + 400L, line.timeMs + 8000L)
+-            val total = parts.sumOf { it.length.coerceAtLeast(1) }.toFloat()
+-            var at = line.timeMs.toFloat()
+-            parts.forEach { p ->
+-                val span = (end - line.timeMs) * (p.length.coerceAtLeast(1) / total)
+-                out.add(DynamicWord(at.toLong(), (at + span).toLong().coerceAtLeast(at.toLong() + 1), p))
+-                at += span
+-            }
++            val end = (line.sungUntilMs ?: next ?: (line.timeMs + 4000L)).coerceAtLeast(line.timeMs + 400L)
++            out.add(DynamicWord(line.timeMs, end, text))
+         }
+     }
+     out.sortBy { it.startMs }
+@@ -3603,3 +3616,187 @@ internal fun DynamicWordLyrics(
+         }
+     }
+ }
++
++
++/** One word of [ImmersiveLyrics]: the text it draws, and when it is sung. */
++private class ImmersiveWord(val startMs: Long, val text: String)
++
++/**
++ * The words [ImmersiveLyrics] draws for [line], in order. A word-synced line
++ * gives its own words and their stamps; a line with nothing finer than its own
++ * stamp is drawn as one piece, which is what having no word timings has to look
++ * like — the line arrives whole, on time, and no word of it is lit before it is
++ * sung.
++ */
++private fun immersiveWords(line: LyricLine): List<ImmersiveWord> {
++    if (line.isWordSynced) {
++        val words = line.words.mapNotNull { word ->
++            val text = word.text.trim().replace("(", "").replace(")", "")
++            if (text.isEmpty()) null else ImmersiveWord(word.startMs, text)
++        }
++        if (words.isNotEmpty()) return words
++    }
++    val text = line.text.replace("(", "").replace(")", "").trim().replace(Regex("\\s+"), " ")
++    return if (text.isEmpty()) emptyList() else listOf(ImmersiveWord(line.timeMs, text))
++}
++
++/**
++ * Immersive lyrics: the sideways full screen given over to the song.
++ *
++ * One line at a time, in the upper half, hard left, all caps and as heavy as
++ * the type goes. Every word comes up on its own stamp and stays lit, so the
++ * line starts empty and grows word by word; a line with no word stamps arrives
++ * whole on its line's stamp. The line is fitted to the screen before the first
++ * word lands — a short line comes out enormous and a long one smaller — so the
++ * words appear where they will stay instead of pushing the line around as they
++ * arrive. The clock is the lyrics panel's own, so seeks, pauses and the lyrics
++ * offset all land here the same way.
++ */
++@Composable
++internal fun ImmersiveLyrics(
++    lines: List<LyricLine>,
++    trackKey: Any,
++    playhead: LyricPlayhead,
++    isPlaying: Boolean,
++    modifier: Modifier = Modifier,
++) {
++    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
++    val sung = remember(lines) { lines.filter { !it.isGap && it.text.isNotBlank() } }
++    // The line being sung: the last one whose stamp has passed. Derived, so a
++    // frame that stays inside one line reads the clock without recomposing.
++    val current by remember(sung) {
++        derivedStateOf {
++            val t = clock.longValue
++            var lo = 0
++            var hi = sung.size - 1
++            var found = -1
++            while (lo <= hi) {
++                val mid = (lo + hi) ushr 1
++                if (sung[mid].timeMs <= t) {
++                    found = mid
++                    lo = mid + 1
++                } else {
++                    hi = mid - 1
++                }
++            }
++            found
++        }
++    }
++    AnimatedContent(
++        targetState = current,
++        transitionSpec = {
++            fadeIn(tween(IMMERSIVE_LINE_IN_MS)) togetherWith fadeOut(tween(IMMERSIVE_LINE_OUT_MS))
++        },
++        modifier = modifier,
++    ) { index ->
++        val line = sung.getOrNull(index)
++        if (line == null) Box(Modifier.fillMaxSize()) else ImmersiveLine(line, clock)
++    }
++}
++
++/** One line of [ImmersiveLyrics]: fitted to the screen, lit word by word. */
++@Composable
++private fun ImmersiveLine(line: LyricLine, clock: MutableLongState) {
++    val words = remember(line) { immersiveWords(line) }
++    val pieces = remember(words) { words.map { it.text.uppercase() } }
++    val joined = remember(pieces) { pieces.joinToString(" ") }
++    // How far each word has come up: 0 before its stamp, 1 once its fade has
++    // run. Stepped rather than continuous, so a line at rest is read once
++    // instead of on every frame, and only the frames a word is arriving in
++    // redraw the text.
++    val revealed by remember(words) {
++        derivedStateOf {
++            val t = clock.longValue
++            words.map { word ->
++                val steps = ((t - word.startMs) / IMMERSIVE_WORD_FADE_STEP_MS).toInt()
++                steps.coerceIn(0, IMMERSIVE_WORD_FADE_STEPS) / IMMERSIVE_WORD_FADE_STEPS.toFloat()
++            }
++        }
++    }
++    if (words.isEmpty()) return
++    BoxWithConstraints(
++        Modifier
++            .fillMaxSize()
++            .windowInsetsPadding(WindowInsets.displayCutout),
++    ) {
++        val density = LocalDensity.current
++        val measurer = rememberTextMeasurer()
++        val face = LyricsFontStyle.family ?: FontFamily.Default
++        val widthPx = constraints.maxWidth
++        val heightPx = constraints.maxHeight
++        val sidePx = with(density) { IMMERSIVE_SIDE.toPx() }
++        // A size in pixels, as the type unit that renders to it: TextMeasurer
++        // and the Text below both convert back through the same density and
++        // font scale, so what is measured is what is drawn.
++        val pxToSp = 1f / (density.density * density.fontScale)
++        val roomW = (widthPx - 2 * sidePx).toInt().coerceAtLeast(1)
++        val roomH = (heightPx * IMMERSIVE_BLOCK_FRACTION).toInt().coerceAtLeast(1)
++        val topPad = with(density) { (heightPx * IMMERSIVE_TOP_FRACTION).toDp() }
++        // The largest size at which the whole line still fits the room it has:
++        // the width, or the upper half's height once it wraps.
++        val fitPx = remember(joined, roomW, roomH, face, pxToSp) {
++            var lo = 1f
++            var hi = roomH.toFloat().coerceAtLeast(2f)
++            var best = lo
++            repeat(12) {
++                val mid = (lo + hi) / 2f
++                val measured = measurer.measure(
++                    text = joined,
++                    style = TextStyle(
++                        fontWeight = FontWeight.Black,
++                        fontFamily = face,
++                        fontSize = (mid * pxToSp).sp,
++                    ),
++                    maxLines = IMMERSIVE_MAX_LINES,
++                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = roomW),
++                ).size
++                if (measured.width <= roomW && measured.height <= roomH) {
++                    best = mid
++                    lo = mid
++                } else {
++                    hi = mid
++                }
++            }
++            best
++        }
++        val text = remember(joined, revealed, face, fitPx) {
++            buildAnnotatedString {
++                pieces.forEachIndexed { index, piece ->
++                    if (index > 0) append(' ')
++                    val alpha = revealed.getOrElse(index) { 0f }
++                    withStyle(SpanStyle(color = Color.White.copy(alpha = alpha))) { append(piece) }
++                }
++            }
++        }
++        Text(
++            text = text,
++            style = TextStyle(
++                fontWeight = FontWeight.Black,
++                fontFamily = face,
++                fontSize = (fitPx * pxToSp).sp,
++                color = Color.White,
++            ),
++            maxLines = IMMERSIVE_MAX_LINES,
++            softWrap = true,
++            textAlign = TextAlign.Start,
++            modifier = Modifier
++                .align(Alignment.TopStart)
++                .padding(start = IMMERSIVE_SIDE, end = IMMERSIVE_SIDE, top = topPad)
++                .fillMaxWidth(),
++        )
++    }
++}
++
++/** Immersive lyrics' geometry and pacing. */
++private val IMMERSIVE_SIDE = 28.dp
++
++/** How far down the screen the line starts, and how much of its height the line may fill. */
++private const val IMMERSIVE_TOP_FRACTION = 0.07f
++private const val IMMERSIVE_BLOCK_FRACTION = 0.52f
++private const val IMMERSIVE_MAX_LINES = 6
++
++/** A word's fade, in steps of [IMMERSIVE_WORD_FADE_STEP_MS] up to [IMMERSIVE_WORD_FADE_STEPS]. */
++private const val IMMERSIVE_WORD_FADE_STEP_MS = 24L
++private const val IMMERSIVE_WORD_FADE_STEPS = 8
++private const val IMMERSIVE_LINE_IN_MS = 260
++private const val IMMERSIVE_LINE_OUT_MS = 200
+diff --git a/tv/src/main/java/com/music/bitchord/ui/tv/dialogs/TvDialogs.kt b/tv/src/main/java/com/music/bitchord/ui/tv/dialogs/TvDialogs.kt
+index 885f7fa9..138a30c4 100644
+--- a/tv/src/main/java/com/music/bitchord/ui/tv/dialogs/TvDialogs.kt
++++ b/tv/src/main/java/com/music/bitchord/ui/tv/dialogs/TvDialogs.kt
+@@ -1327,7 +1327,6 @@ fun TvThemeDialog(onDismiss: () -> Unit) {
+ fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
+     val selected by AppSettings.lyricsSources.collectAsState()
+     val savedOrder by AppSettings.lyricsSourceOrder.collectAsState()
+-    val wordFirst by AppSettings.prioritizeSyllableSync.collectAsState()
+     val order = remember(savedOrder) { LyricsSource.ordered(savedOrder) }
+ 
+     TvDialog(
+@@ -1369,14 +1368,6 @@ fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
+                     },
+                 )
+             }
+-            item(key = "wordFirst") {
+-                TvListRow(
+-                    title = "Prefer Word-Synced",
+-                    subtitle = "Hold out for word-by-word lyrics before settling for line-by-line.",
+-                    value = if (wordFirst) "On" else "Off",
+-                    onClick = { AppSettings.setPrioritizeSyllableSync(!wordFirst) },
+-                )
+-            }
+         }
+         Spacer(modifier = Modifier.height(14.dp))
+         TvDialogButton(text = "Reset to Default", onClick = AppSettings::resetLyricsSourceSettings)
