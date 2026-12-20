@@ -1,0 +1,36 @@
+name: cleanup2
+
+# One-shot: removes the last two scaffolding files — the renamed patch upload at
+# the root and the stray workflow — then lists the tree so the removal is visible.
+on:
+  push:
+    branches: [corrections-batch]
+    paths:
+      - '.github/workflows/cleanup2.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: corrections-batch
+          fetch-depth: 0
+      - name: Remove the rest
+        run: |
+          set -euo pipefail
+          git rm -f --ignore-unmatch 'changes (2).patch' .github/workflows/release-now.yml .github/workflows/cleanup2.yml
+          echo '--- scaffolding left (should be empty) ---'
+          git ls-files | grep -iE '\.patch$|release-now|apply[0-9]?\.yml|ci-log\.yml|constellation-render|apply-patch' || echo 'none'
+      - name: Commit
+        run: |
+          set -euo pipefail
+          git config user.name 'unitymayank'
+          git config user.email 'unitymayank@users.noreply.github.com'
+          git add -A
+          git commit -m 'Remove the last scaffolding files'
+          git push origin HEAD:corrections-batch
+          git show --stat --oneline HEAD
