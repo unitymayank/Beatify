@@ -147,6 +147,7 @@ import com.music.bitchord.data.lyrics.GrowingWord
 import com.music.bitchord.data.lyrics.LyricAlignment
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsSource
+import com.music.bitchord.data.settings.FullscreenLyrics
 import com.music.bitchord.data.lyrics.translationLanguageName
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.Haptics
@@ -2828,15 +2829,8 @@ object LyricsFontStyle {
     /** Liquid glass lyrics: the words are drawn as translucent, lit glass. Off by default. */
     var glass by mutableStateOf(false)
 
-    /** Dynamic lyrics in full screen: one huge word at a time, in time with the vocal. Off by default. */
-    var dynamicFullscreen by mutableStateOf(false)
-
-    /**
-     * Immersive lyrics: the sideways full screen draws one whole line at a time,
-     * sized to fit and lit word by word. Off by default; the dynamic full screen
-     * above answers the same question and stands down when this one is on.
-     */
-    var immersive by mutableStateOf(false)
+    /** What the sideways full screen draws over the player — see [FullscreenLyrics]. */
+    var fullscreen by mutableStateOf(FullscreenLyrics.NORMAL)
 }
 
 /**

@@ -39,6 +39,24 @@ enum class PlayerTheme {
     SIMPLE,
 }
 
+/**
+ * What the sideways full screen draws over the player. One answer rather than
+ * a switch per effect: they are alternatives, and the player picks exactly one.
+ */
+enum class FullscreenLyrics {
+    /** Plain lines over the artwork, no word animation. */
+    NORMAL,
+
+    /** One line at a time, fitted to the screen, the words landing on the beat. */
+    IMMERSIVE,
+
+    /** One huge word at a time, in time with the vocal. */
+    DYNAMIC,
+
+    /** The artwork as a night sky, every word a star and the sung one in gold. */
+    CONSTELLATION,
+}
+
 /** The surface that was last open inside the expanded player. */
 enum class LastPlayerScreen {
     MAIN,

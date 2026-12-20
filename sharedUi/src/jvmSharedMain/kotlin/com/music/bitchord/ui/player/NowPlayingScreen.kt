@@ -170,6 +170,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasSource
 import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.data.settings.FullscreenLyrics
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.LastPlayerScreen
 import com.music.bitchord.data.settings.PlayerTheme
@@ -2046,9 +2047,9 @@ fun NowPlayingScreen(
     // queue in turn, and in landscape none of them has anything to do — the
     // sleeve never has to get out of anything's way.
     val landscape = sideways
-    // Immersive lyrics take the sideways player's lyric slot and its backdrop
-    // while they are on — see [ImmersiveLyrics].
-    val immersiveLyrics = LyricsFontStyle.immersive
+    // What the sideways full screen draws: plain lines, Immersive, Dynamic or
+    // the Constellation — see [FullscreenLyrics].
+    val fullscreenLyrics = LyricsFontStyle.fullscreen
     // Tablet-sized players use the full-cover blur in all three states, and so
     // does the phone under the simple theme — see the backdrop.
     val tabletArtworkBackdrop = tabletSizedPlayer(windowWidth)
@@ -2361,7 +2362,7 @@ fun NowPlayingScreen(
                             compact = true,
                         )
                     },
-                    dynamicLyrics = if (LyricsFontStyle.dynamicFullscreen && syncedLyricsEnabled && !hideLyricsPreview &&
+                    dynamicLyrics = if (fullscreenLyrics == FullscreenLyrics.DYNAMIC && syncedLyricsEnabled && !hideLyricsPreview &&
                         lyricsTranslation.displayedLyrics.any { it.timeMs > 0L }
                     ) {
                         {
@@ -2377,7 +2378,7 @@ fun NowPlayingScreen(
                         null
                     },
                     lyricLine = if (syncedLyricsEnabled && !hideLyricsPreview &&
-                        !(LyricsFontStyle.dynamicFullscreen && lyricsTranslation.displayedLyrics.any { it.timeMs > 0L })
+                        !(fullscreenLyrics == FullscreenLyrics.DYNAMIC && lyricsTranslation.displayedLyrics.any { it.timeMs > 0L })
                     ) {
                         {
                             FullscreenLyricLine(
@@ -2400,9 +2401,48 @@ fun NowPlayingScreen(
                 FullscreenMusicPlayer(
                     song = song,
                     isPlaying = isPlaying,
-                    immersive = immersiveLyrics,
+                    ownStage = fullscreenLyrics == FullscreenLyrics.IMMERSIVE ||
+                        fullscreenLyrics == FullscreenLyrics.CONSTELLATION,
                     background = { backgroundModifier ->
-                        if (immersiveLyrics) {
+                        if (fullscreenLyrics == FullscreenLyrics.CONSTELLATION) {
+                            // The sleeve itself, sharp and whole, under a dark
+                            // teal vignette: the stars and the words are drawn
+                            // over it, and the artwork stays the artwork.
+                            Box(backgroundModifier) {
+                                if (ambientBlurUrl != null) {
+                                    coil3.compose.AsyncImage(
+                                        model = ambientBlurUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    fullArtworkBlurContent(Modifier.fillMaxSize())
+                                }
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.radialGradient(
+                                                0f to Color.Transparent,
+                                                0.55f to Color(0x66021412),
+                                                1f to Color(0xD9020C0AL),
+                                            ),
+                                        ),
+                                )
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                0f to Color(0x59071612),
+                                                0.45f to Color.Transparent,
+                                                1f to Color(0x8C020C0AL),
+                                            ),
+                                        ),
+                                )
+                            }
+                        } else if (fullscreenLyrics == FullscreenLyrics.IMMERSIVE) {
                             // Immersive lyrics stand on the sleeve's own
                             // colours, sharp: a wash down the screen from the
                             // artwork's palette, its foot darkened enough to
@@ -2482,7 +2522,7 @@ fun NowPlayingScreen(
                     },
                     lyrics = if (!lyrics.isNullOrEmpty()) {
                         {
-                            if (immersiveLyrics) {
+                            if (fullscreenLyrics == FullscreenLyrics.IMMERSIVE) {
                                 ImmersiveLyrics(
                                     lines = lyrics.orEmpty(),
                                     trackKey = song.videoId,
@@ -2490,7 +2530,15 @@ fun NowPlayingScreen(
                                     isPlaying = isPlaying && position.advancing,
                                     modifier = Modifier.fillMaxSize(),
                                 )
-                            } else if (LyricsFontStyle.dynamicFullscreen && lyrics.orEmpty().any { it.timeMs > 0L }) {
+                            } else if (fullscreenLyrics == FullscreenLyrics.CONSTELLATION) {
+                                ConstellationLyrics(
+                                    lines = lyrics.orEmpty(),
+                                    trackKey = song.videoId,
+                                    playhead = lyricsPlayhead,
+                                    isPlaying = isPlaying && position.advancing,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else if (fullscreenLyrics == FullscreenLyrics.DYNAMIC && lyrics.orEmpty().any { it.timeMs > 0L }) {
                                 DynamicWordLyrics(
                                     lines = lyrics.orEmpty(),
                                     trackKey = song.videoId,

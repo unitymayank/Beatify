@@ -525,16 +525,11 @@ object AppSettings {
     /** Lyrics font size, 0.8x to 1.6x of the shipped size. */
     val lyricsFontScale = MutableStateFlow(1.0f)
     val lyricsLiquidGlass = MutableStateFlow(false)
-    val dynamicLyricsFullscreen = MutableStateFlow(false)
-
     /**
-     * Immersive lyrics: the sideways full screen given over to one line at a
-     * time, fitted to the screen and arriving word by word — see
-     * [ImmersiveLyrics]. Off by default, and exclusive with
-     * [dynamicLyricsFullscreen]: both answer what the full screen should draw,
-     * so turning this on stands the other one down.
+     * What the sideways full screen draws over the player — see
+     * [FullscreenLyrics]. Plain lines until the user picks otherwise.
      */
-    val immersiveLyrics = MutableStateFlow(false)
+    val fullscreenLyrics = MutableStateFlow(FullscreenLyrics.NORMAL)
 
     /** App-wide animation speed: 1x (as shipped) to 5x, higher is faster. */
     val animationScale = MutableStateFlow(1.0f)
@@ -1240,8 +1235,7 @@ object AppSettings {
         }.getOrDefault(AppFont.DEFAULT)
         lyricsFontScale.value = prefs.getFloat(KEY_LYRICS_FONT_SCALE, 1.0f).coerceIn(0.8f, 1.6f)
         lyricsLiquidGlass.value = prefs.getBoolean(KEY_LYRICS_LIQUID_GLASS, false) && !isTvBuild
-        dynamicLyricsFullscreen.value = prefs.getBoolean(KEY_DYNAMIC_LYRICS_FULLSCREEN, false)
-        immersiveLyrics.value = prefs.getBoolean(KEY_IMMERSIVE_LYRICS, false)
+        fullscreenLyrics.value = readFullscreenLyrics()
         lyricsFont.value = prefs.getString(KEY_LYRICS_FONT, null)
             ?.let { name -> runCatching { AppFont.valueOf(name) }.getOrNull() }
         animationScale.value = prefs.getFloat(KEY_ANIMATION_SCALE, 1.0f).coerceIn(1.0f, 5.0f)
@@ -1737,17 +1731,26 @@ object AppSettings {
         prefs.edit().putString(KEY_LYRICS_FONT, value?.name).apply()
     }
 
-    fun setImmersiveLyrics(enabled: Boolean) {
-        immersiveLyrics.value = enabled
-        prefs.edit().putBoolean(KEY_IMMERSIVE_LYRICS, enabled).apply()
-        // Both answer the same question — what the sideways full screen draws —
-        // so leaving both on would leave one of them a switch that does nothing.
-        if (enabled) setDynamicLyricsFullscreen(false)
+    fun setFullscreenLyrics(value: FullscreenLyrics) {
+        fullscreenLyrics.value = value
+        prefs.edit().putString(KEY_FULLSCREEN_LYRICS, value.name).apply()
     }
 
-    fun setDynamicLyricsFullscreen(enabled: Boolean) {
-        dynamicLyricsFullscreen.value = enabled
-        prefs.edit().putBoolean(KEY_DYNAMIC_LYRICS_FULLSCREEN, enabled).apply()
+    /**
+     * The fullscreen lyric mode, migrated from the two switches it replaced:
+     * whoever had Dynamic on lands on Dynamic, whoever had Immersive on lands
+     * on Immersive, and everyone else gets plain lines. The old keys stay on
+     * disk, unread once the new one has been written.
+     */
+    private fun readFullscreenLyrics(): FullscreenLyrics {
+        prefs.getString(KEY_FULLSCREEN_LYRICS, null)
+            ?.let { name -> runCatching { FullscreenLyrics.valueOf(name) }.getOrNull() }
+            ?.let { return it }
+        return when {
+            prefs.getBoolean(KEY_DYNAMIC_LYRICS_FULLSCREEN, false) -> FullscreenLyrics.DYNAMIC
+            prefs.getBoolean(KEY_IMMERSIVE_LYRICS, false) -> FullscreenLyrics.IMMERSIVE
+            else -> FullscreenLyrics.NORMAL
+        }
     }
 
     fun setLyricsLiquidGlass(enabled: Boolean) {
@@ -2668,6 +2671,9 @@ object AppSettings {
     private const val KEY_LYRICS_FONT = "lyrics_font"
     private const val KEY_LYRICS_FONT_SCALE = "lyrics_font_scale"
     private const val KEY_LYRICS_LIQUID_GLASS = "lyrics_liquid_glass"
+    private const val KEY_FULLSCREEN_LYRICS = "fullscreen_lyrics"
+
+    /** The two switches [KEY_FULLSCREEN_LYRICS] replaced; read once, to migrate. */
     private const val KEY_DYNAMIC_LYRICS_FULLSCREEN = "dynamic_lyrics_fullscreen"
     private const val KEY_IMMERSIVE_LYRICS = "immersive_lyrics"
     private const val KEY_ANIMATION_SCALE = "animation_scale"

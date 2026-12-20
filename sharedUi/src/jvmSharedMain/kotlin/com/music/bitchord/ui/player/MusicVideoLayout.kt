@@ -425,8 +425,11 @@ internal fun FullscreenMusicPlayer(
     transport: @Composable () -> Unit,
     lyrics: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
-    /** Immersive lyrics own the whole screen: no wash over the backdrop and no panel density over them. */
-    immersive: Boolean = false,
+    /**
+     * The lyrics own the whole screen — Immersive or Constellation: no wash
+     * over the backdrop and no panel density over them.
+     */
+    ownStage: Boolean = false,
 ) {
     HideSystemBars(true)
     // Over the blurred cover under a dark wash the lyrics' ink is white in
@@ -452,11 +455,11 @@ internal fun FullscreenMusicPlayer(
             ) { controlsShown = !controlsShown },
     ) {
         background(Modifier.fillMaxSize())
-        if (!immersive) {
+        if (!ownStage) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)))
         }
         if (lyrics != null) {
-            if (immersive) {
+            if (ownStage) {
                 // Immersive lyrics read off the artwork's own colours and fit
                 // their own type, so neither the dark wash above nor the
                 // panel's 1.35x density belongs over them.

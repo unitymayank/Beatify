@@ -187,6 +187,7 @@ import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.settings.AppSkin
 import com.music.bitchord.data.settings.AppFont
+import com.music.bitchord.data.settings.FullscreenLyrics
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
@@ -293,10 +294,9 @@ fun SettingsScreen(
     val lyricsFont by AppSettings.lyricsFont.collectAsStateWithLifecycle()
     val lyricsFontScale by AppSettings.lyricsFontScale.collectAsStateWithLifecycle()
     val lyricsLiquidGlass by AppSettings.lyricsLiquidGlass.collectAsStateWithLifecycle()
-    val dynamicLyricsFullscreen by AppSettings.dynamicLyricsFullscreen.collectAsStateWithLifecycle()
     val lyricsOffsetMs by AppSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val lyricsCardLogo by AppSettings.lyricsCardLogo.collectAsStateWithLifecycle()
-    val immersiveLyrics by AppSettings.immersiveLyrics.collectAsStateWithLifecycle()
+    val fullscreenLyrics by AppSettings.fullscreenLyrics.collectAsStateWithLifecycle()
     val animationScale by AppSettings.animationScale.collectAsStateWithLifecycle()
     val playbackVersion by AppSettings.playbackVersion.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
@@ -1474,34 +1474,21 @@ fun SettingsScreen(
                         onClick = { AppSettings.setLyricsLiquidGlass(!lyricsLiquidGlass) },
                     )
                 }
-                val dynamicLyricsTitle = stringResource(R.string.dynamic_lyrics_fullscreen)
-                row(dynamicLyricsTitle, "lyrics", "dynamic", "full screen", "word", "huge") {
-                    SettingsRow(
-                        icon = SfIcons.Font,
-                        title = dynamicLyricsTitle,
-                        subtitle = stringResource(R.string.dynamic_lyrics_fullscreen_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = dynamicLyricsFullscreen,
-                                onCheckedChange = { AppSettings.setDynamicLyricsFullscreen(it) },
-                            )
-                        },
-                        onClick = { AppSettings.setDynamicLyricsFullscreen(!dynamicLyricsFullscreen) },
-                    )
-                }
-                val immersiveLyricsTitle = stringResource(R.string.immersive_lyrics)
-                row(immersiveLyricsTitle, "lyrics", "immersive", "landscape", "full screen", "word") {
+                val fullscreenLyricsTitle = stringResource(R.string.fullscreen_lyrics)
+                row(
+                    fullscreenLyricsTitle,
+                    "lyrics", "full screen", "landscape", "immersive", "dynamic", "constellation",
+                ) {
                     SettingsRow(
                         icon = SfIcons.Fullscreen,
-                        title = immersiveLyricsTitle,
-                        subtitle = stringResource(R.string.immersive_lyrics_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = immersiveLyrics,
-                                onCheckedChange = { AppSettings.setImmersiveLyrics(it) },
-                            )
-                        },
-                        onClick = { AppSettings.setImmersiveLyrics(!immersiveLyrics) },
+                        title = fullscreenLyricsTitle,
+                        subtitle = fullscreenLyrics.subtitle(),
+                    )
+                    SegmentedControl(
+                        options = FullscreenLyrics.entries.map { it.localizedLabel() },
+                        selectedIndex = FullscreenLyrics.entries.indexOf(fullscreenLyrics),
+                        onSelect = { AppSettings.setFullscreenLyrics(FullscreenLyrics.entries[it]) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }
                 val lyricsOffsetTitle = stringResource(R.string.lyrics_offset)
@@ -2681,6 +2668,24 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
 )
 
 @Composable
+private fun FullscreenLyrics.localizedLabel(): String = stringResource(
+    when (this) {
+        FullscreenLyrics.NORMAL -> R.string.fullscreen_lyrics_normal
+        FullscreenLyrics.IMMERSIVE -> R.string.fullscreen_lyrics_immersive
+        FullscreenLyrics.DYNAMIC -> R.string.fullscreen_lyrics_dynamic
+        FullscreenLyrics.CONSTELLATION -> R.string.fullscreen_lyrics_constellation
+    },
+)
+
+private fun FullscreenLyrics.subtitle(): String = stringResource(
+    when (this) {
+        FullscreenLyrics.NORMAL -> R.string.fullscreen_lyrics_normal_subtitle
+        FullscreenLyrics.IMMERSIVE -> R.string.fullscreen_lyrics_immersive_subtitle
+        FullscreenLyrics.DYNAMIC -> R.string.fullscreen_lyrics_dynamic_subtitle
+        FullscreenLyrics.CONSTELLATION -> R.string.fullscreen_lyrics_constellation_subtitle
+    },
+)
+
 private fun PlayerTheme.localizedLabel(): String = stringResource(
     when (this) {
         PlayerTheme.DEFAULT -> R.string.player_theme_default
