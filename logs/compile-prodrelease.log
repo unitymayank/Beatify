@@ -1,0 +1,268 @@
+Downloading https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
+
+Welcome to Gradle 8.11.1!
+
+Here are the highlights of this release:
+ - Parallel load and store for Configuration Cache
+ - Java compilation errors at the end of the build output
+ - Consolidated report for warnings and deprecations
+
+For more details see https://docs.gradle.org/8.11.1/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+> Configure project :app
+Checking the license for package NDK (Side by side) 27.0.12077973 in /usr/local/lib/android/sdk/licenses
+License for package NDK (Side by side) 27.0.12077973 accepted.
+Preparing "Install NDK (Side by side) 27.0.12077973 v.27.0.12077973".
+"Install NDK (Side by side) 27.0.12077973 v.27.0.12077973" ready.
+Installing NDK (Side by side) 27.0.12077973 in /usr/local/lib/android/sdk/ndk/27.0.12077973
+"Install NDK (Side by side) 27.0.12077973 v.27.0.12077973" complete.
+"Install NDK (Side by side) 27.0.12077973 v.27.0.12077973" finished.
+Configuration 'newPipeExtractorRaw' was resolved during configuration time.
+This is a build performance and scalability issue.
+See https://github.com/gradle/gradle/issues/2298
+Run with --info for a stacktrace.
+
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preProdReleaseBuild UP-TO-DATE
+> Task :app:generateProdReleaseBuildConfig
+> Task :app:stripNewPipeExtractorUtils
+> Task :shared:preBuild UP-TO-DATE
+> Task :shared:preReleaseBuild UP-TO-DATE
+> Task :shared:writeReleaseAarMetadata
+> Task :sharedUi:preBuild UP-TO-DATE
+> Task :sharedUi:preReleaseBuild UP-TO-DATE
+> Task :sharedUi:writeReleaseAarMetadata
+> Task :app:checkProdReleaseAarMetadata SKIPPED
+> Task :app:generateProdReleaseResValues
+> Task :shared:generateReleaseResValues
+> Task :shared:generateReleaseResources
+> Task :shared:packageReleaseResources
+> Task :sharedUi:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :sharedUi:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :sharedUi:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :sharedUi:convertXmlValueResourcesForAndroidRelease NO-SOURCE
+> Task :sharedUi:copyNonXmlValueResourcesForAndroidRelease NO-SOURCE
+> Task :sharedUi:prepareComposeResourcesTaskForAndroidRelease NO-SOURCE
+> Task :sharedUi:convertXmlValueResourcesForCommonMain
+> Task :sharedUi:copyNonXmlValueResourcesForCommonMain
+> Task :sharedUi:prepareComposeResourcesTaskForCommonMain
+> Task :sharedUi:convertXmlValueResourcesForJvmSharedMain NO-SOURCE
+> Task :sharedUi:copyNonXmlValueResourcesForJvmSharedMain NO-SOURCE
+> Task :sharedUi:prepareComposeResourcesTaskForJvmSharedMain NO-SOURCE
+> Task :sharedUi:copyReleaseComposeResourcesToAndroidAssets
+> Task :sharedUi:generateReleaseResValues
+> Task :sharedUi:generateReleaseResources
+> Task :sharedUi:packageReleaseResources
+> Task :app:mapProdReleaseSourceSetPaths
+> Task :app:generateProdReleaseResources
+> Task :app:mergeProdReleaseResources
+> Task :app:packageProdReleaseResources
+> Task :app:parseProdReleaseLocalResources
+> Task :app:createProdReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksProdRelease
+> Task :shared:extractDeepLinksRelease
+> Task :shared:processReleaseManifest
+> Task :sharedUi:extractDeepLinksRelease
+> Task :sharedUi:processReleaseManifest
+
+> Task :app:processProdReleaseMainManifest
+/home/runner/work/Beatify/Beatify/app/src/main/AndroidManifest.xml:67:5-69:31 Warning:
+	uses-permission#android.permission.READ_PHONE_STATE was tagged at AndroidManifest.xml:67 to remove other declarations but no other declaration present
+
+> Task :app:processProdReleaseManifest
+> Task :app:processProdReleaseManifestForPackage
+> Task :shared:compileReleaseLibraryResources
+> Task :shared:parseReleaseLocalResources
+> Task :shared:generateReleaseRFile
+> Task :sharedUi:compileReleaseLibraryResources
+> Task :sharedUi:parseReleaseLocalResources
+> Task :sharedUi:generateReleaseRFile
+> Task :app:processProdReleaseResources
+> Task :shared:kmpPartiallyResolvedDependenciesChecker
+> Task :shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :shared:compileReleaseKotlinAndroid
+w: file:///home/runner/work/Beatify/Beatify/shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/LoopMix.kt:460:27 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Long'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/AppleArtistPhotos.kt:120:58 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/AppleArtistPhotos.kt:145:39 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/AppleCatalogue.kt:63:48 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/Http.kt:95:13 Condition is always 'false'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/TopPicks.kt:476:67 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/innertube/StreamResolver.kt:187:30 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/innertube/StreamResolver.kt:893:34 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/Genius.kt:335:53 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LrcLib.kt:80:33 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsHttp.kt:39:49 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsTranslation.kt:501:48 The corresponding parameter in the supertype 'Callback' is named 'e'. This may cause problems when calling this function with named arguments.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsTranslation.kt:507:60 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/YouTubeLyrics.kt:50:23 Unnecessary safe call on a non-null receiver of type 'JsonObject'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/presence/Presence.kt:111:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/spotify/SpotifyImporter.kt:89:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/spotify/SpotifyImporter.kt:211:30 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/spotify/SpotifyLibrary.kt:207:40 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/shared/src/jvmSharedMain/kotlin/com/my/kizzy/rpc/KizzyRPC.kt:178:24 Redundant creation of Json format. Creating instances for each usage can be slow.
+
+> Task :shared:javaPreCompileRelease
+> Task :shared:compileReleaseJavaWithJavac NO-SOURCE
+> Task :shared:bundleLibCompileToJarRelease
+> Task :sharedUi:kmpPartiallyResolvedDependenciesChecker
+> Task :sharedUi:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :sharedUi:generateResourceAccessorsForAndroidMain NO-SOURCE
+> Task :sharedUi:generateResourceAccessorsForCommonMain
+> Task :sharedUi:generateResourceAccessorsForJvmSharedMain NO-SOURCE
+> Task :sharedUi:generateActualResourceCollectorsForAndroidMain
+> Task :sharedUi:generateComposeResClass
+> Task :sharedUi:generateExpectResourceCollectorsForCommonMain
+> Task :sharedUi:generateResourceAccessorsForAndroidRelease NO-SOURCE
+
+> Task :sharedUi:compileReleaseKotlinAndroid
+w: file:///home/runner/work/Beatify/Beatify/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/Common.kt:387:60 Condition is always 'true'.
+w: file:///home/runner/work/Beatify/Beatify/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/Common.kt:392:42 Unnecessary safe call on a non-null receiver of type '() -> Unit'.
+w: file:///home/runner/work/Beatify/Beatify/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/Common.kt:467:41 'val Icons.Rounded.PlaylistPlay: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistPlay.
+w: file:///home/runner/work/Beatify/Beatify/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/Common.kt:467:73 'val Icons.Rounded.PlaylistAdd: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistAdd.
+w: file:///home/runner/work/Beatify/Beatify/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/ThinSlider.kt:423:42 Condition is always 'true'.
+w: file:///home/runner/work/Beatify/Beatify/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/screens/SearchScreen.kt:330:29 'when' is exhaustive so 'else' is redundant here.
+
+> Task :sharedUi:javaPreCompileRelease
+> Task :sharedUi:compileReleaseJavaWithJavac NO-SOURCE
+> Task :sharedUi:bundleLibCompileToJarRelease
+> Task :app:compileProdReleaseKotlin
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/MainActivity.kt:599:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/MainActivity.kt:1893:51 Elvis operator (?:) always returns the left operand of non-nullable type 'MediaController'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/MainActivity.kt:3885:60 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/MainActivity.kt:4189:93 Unnecessary safe call on a non-null receiver of type 'HomeShelf'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/MainActivity.kt:4355:59 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/MainActivity.kt:4409:55 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/MainActivity.kt:4777:25 Condition is always 'false'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/MainActivity.kt:4992:35 Unnecessary safe call on a non-null receiver of type 'MediaController'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt:83:68 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt:199:42 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt:296:27 'static field ACTION_INSTALL_PACKAGE: String' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/canvas/AppleArtistArt.kt:232:33 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/canvas/AppleMusicCanvas.kt:414:59 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/canvas/ArtistSignatures.kt:233:33 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/canvas/CanvasHttp.kt:20:53 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/canvas/CanvasHttp.kt:36:70 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/canvas/SpotifyCanvas.kt:357:74 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/canvas/SpotifyCanvas.kt:394:57 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/canvas/SpotifyToken.kt:181:34 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/canvas/SpotifyToken.kt:339:57 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/canvas/SpotifyToken.kt:388:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/innertube/potoken/PoTokenWebView.kt:83:43 The corresponding parameter in the supertype 'QuietWebChromeClient' is named 'consoleMessage'. This may cause problems when calling this function with named arguments.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/innertube/potoken/PoTokenWebView.kt:388:77 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:226:31 Redundant call of conversion method.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:230:31 Redundant call of conversion method.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:236:48 Redundant call of conversion method.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:237:34 Redundant call of conversion method.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:404:31 Redundant call of conversion method.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:408:31 Redundant call of conversion method.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:413:65 Redundant call of conversion method.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/remote/RemoteArtReader.kt:41:42 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/scrobbling/ListenBrainzManager.kt:145:55 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/sources/SourceResolver.kt:239:29 No cast needed.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/sources/addon/AddonAuth.kt:323:37 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/sources/addon/AddonClient.kt:411:61 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/sources/addon/SourceFormats.kt:240:38 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/sources/module/ModuleManager.kt:145:45 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/sources/module/ModuleManager.kt:238:38 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/sources/module/QuickJsExecutor.kt:594:42 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/spotify/LocalPlaylistStore.kt:51:71 Java type mismatch: inferred type is 'Nothing?', but 'String' was expected.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/spotify/LocalPlaylistStore.kt:52:71 Java type mismatch: inferred type is 'Nothing?', but 'String' was expected.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/spotify/LocalPlaylistStore.kt:53:63 Java type mismatch: inferred type is 'Nothing?', but 'String' was expected.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/spotify/LocalPlaylistStore.kt:54:61 Java type mismatch: inferred type is 'Nothing?', but 'String' was expected.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/spotify/LocalPlaylistStore.kt:55:65 Java type mismatch: inferred type is 'Nothing?', but 'String' was expected.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/stats/ArtistFacts.kt:239:26 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/data/webdav/WebDavClient.kt:226:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/download/Downloader.kt:120:36 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/download/Downloader.kt:184:38 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/download/Downloader.kt:288:43 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/download/ManifestFile.kt:65:30 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/download/MediaTagger.kt:454:40 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/download/OfflineDash.kt:89:30 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/download/OfflineDash.kt:103:45 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/download/OfflineHls.kt:40:30 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/download/OfflineHls.kt:61:34 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/EqualizerProcessor.kt:202:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:2573:38 Condition is always 'false'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:7577:43 Unnecessary safe call on a non-null receiver of type 'ExoPlayer'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:7774:18 'fun setEnableAudioTrackPlaybackParams(p0: Boolean): DefaultAudioSink.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9055:24 'static field COMMAND_SET_DEVICE_VOLUME: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9057:24 'static field COMMAND_ADJUST_DEVICE_VOLUME: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9186:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9203:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9220:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9233:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9662:50 'constructor(p0: MediaSession): MediaSession.ConnectionResult.AcceptedResultBuilder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9802:26 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9802:54 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9830:125 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9831:117 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9832:116 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9833:113 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9834:106 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9837:116 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9838:120 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10033:30 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10033:58 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10036:133 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10037:145 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10038:134 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10039:119 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10040:127 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10059:92 'static field FOLDER_TYPE_ALBUMS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10059:130 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10074:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10438:41 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10448:18 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10503:76 'static field FOLDER_TYPE_ALBUMS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10503:114 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10510:41 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10523:22 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10523:78 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10523:111 'static field FOLDER_TYPE_ALBUMS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10551:22 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10551:50 'static field FOLDER_TYPE_ALBUMS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10581:26 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10581:54 'static field FOLDER_TYPE_ALBUMS: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/SpatialAudioProcessor.kt:154:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/StableSessionPlayer.kt:177:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/TransitionFilterProcessor.kt:256:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/audio/PrecisionAudioSink.kt:203:22 'fun setPreferredBufferSizeOverride(p0: Int): AudioSink.AudioSinkConfig.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/audio/PrecisionAudioSink.kt:203:69 'field preferredBufferSizeOverride: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/audio/PrecisionAudioSink.kt:231:34 'fun setPreferredBufferSizeOverride(p0: Int): AudioSink.AudioSinkConfig.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/audio/PrecisionAudioSink.kt:231:81 'field preferredBufferSizeOverride: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/audio/bitperfect/usb/UsbDirectTransport.kt:90:37 The resolution result depends on the declaration order. This can lead to false-positive errors in the IDE. Specify the return type of 'val control: UsbControl' defined in 'com.music.bitchord.playback.audio.bitperfect.usb.UsbDirectTransport' explicitly.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/audio/bluetooth/BluetoothAudioTracker.kt:171:44 'static fun getDefaultAdapter(): BluetoothAdapter!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/audio/bluetooth/BluetoothAudioTracker.kt:196:34 'static fun getDefaultAdapter(): BluetoothAdapter!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/audio/bluetooth/BluetoothAudioTracker.kt:307:29 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/audio/bluetooth/BluetoothAudioTracker.kt:340:37 'val codecType: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/cast/CastPlayback.kt:513:52 Unnecessary safe call on a non-null receiver of type 'MediaItem'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/smart/AudioDecoder.kt:258:36 'static field INFO_OUTPUT_BUFFERS_CHANGED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/playback/smart/AutomixModels.kt:223:38 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/MainViewModel.kt:1637:18 This declaration is in a preview state and can be changed in a backwards-incompatible manner with a best-effort migration. Its usage should be marked with '@kotlinx.coroutines.FlowPreview' or '@OptIn(kotlinx.coroutines.FlowPreview::class)' if you accept the drawback of relying on preview API
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/components/MiniPlayer.kt:262:33 Elvis operator (?:) always returns the left operand of non-nullable type 'PointerInputChange'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/player/CanvasArtworkPlayer.kt:138:8 Annotation 'androidx.media3.common.util.UnstableApi' is not annotated with '@RequiresOptIn'. '@OptIn' has no effect.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/player/LyricsShareCard.kt:359:15 Unnecessary non-null assertion (!!) on a non-null receiver of type 'LyricLine'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/player/LyricsShareCard.kt:589:61 Redundant call of conversion method.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/player/LyricsShareVideo.kt:185:63 'constructor(vararg p0: EditedMediaItem): EditedMediaItemSequence.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/player/LyricsShareVideo.kt:194:41 'constructor(vararg p0: EditedMediaItem): EditedMediaItemSequence.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/player/LyricsShareVideo.kt:198:41 'constructor(p0: (Mutable)List<EditedMediaItem>): EditedMediaItemSequence.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/player/LyricsShareVideo.kt:387:46 'constructor(p0: (Mutable)List<EditedMediaItem>): EditedMediaItemSequence.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/player/LyricsShareVideo.kt:407:25 'constructor(p0: Context): DataSourceBitmapLoader' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/player/MusicVideoPlayer.kt:76:8 Annotation 'androidx.media3.common.util.UnstableApi' is not annotated with '@RequiresOptIn'. '@OptIn' has no effect.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/player/MusicVideoPlayer.kt:669:8 Annotation 'androidx.media3.common.util.UnstableApi' is not annotated with '@RequiresOptIn'. '@OptIn' has no effect.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/screens/DetailScreen.kt:1385:56 Unnecessary safe call on a non-null receiver of type 'AppleArtistArt'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/screens/DetailScreen.kt:1432:48 No cast needed.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/screens/LibraryPhoneParts.kt:250:53 'val Icons.Rounded.ArrowForward: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowForward.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/ui/screens/ListenTogetherScreen.kt:147:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/wear/WearBridge.kt:613:31 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/wear/WearBridge.kt:616:29 Unnecessary safe call on a non-null receiver of type 'ByteArray'.
+w: file:///home/runner/work/Beatify/Beatify/app/src/main/java/com/music/bitchord/wear/WearBridge.kt:632:37 Unnecessary safe call on a non-null receiver of type 'ByteArray'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1797789733263.json
+
+BUILD SUCCESSFUL in 4m 9s
+49 actionable tasks: 49 executed
+exit=0
