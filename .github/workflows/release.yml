@@ -139,3 +139,5 @@ jobs:
 
           NOTES
           gh release create v1.48.16 --latest --target "$GITHUB_SHA" --title 'Beatify 1.48.16' --notes-file notes.md out/Beatify-1.48.16.apk out/BeatifyTV-1.48.16.apk out/SHA256SUMS.txt
+
+# release 1.48.16: Constellation and the single fullscreen-lyrics setting
