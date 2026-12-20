@@ -2677,6 +2677,7 @@ private fun FullscreenLyrics.localizedLabel(): String = stringResource(
     },
 )
 
+@Composable
 private fun FullscreenLyrics.subtitle(): String = stringResource(
     when (this) {
         FullscreenLyrics.NORMAL -> R.string.fullscreen_lyrics_normal_subtitle
@@ -2686,6 +2687,7 @@ private fun FullscreenLyrics.subtitle(): String = stringResource(
     },
 )
 
+@Composable
 private fun PlayerTheme.localizedLabel(): String = stringResource(
     when (this) {
         PlayerTheme.DEFAULT -> R.string.player_theme_default
