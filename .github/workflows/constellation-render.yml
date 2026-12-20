@@ -1,6 +1,6 @@
 name: constellation-render
 
-# One-shot: applies changes.patch, renders the Constellation stills off-device,
+# One-shot: applies constellation.patch, renders the Constellation stills off-device,
 # pushes them to the constellation-previews branch, then commits the code.
 on:
   push:
@@ -27,8 +27,8 @@ jobs:
       - name: Apply the patch
         run: |
           set -euo pipefail
-          git apply --verbose changes.patch
-          rm changes.patch
+          git apply --verbose constellation.patch
+          rm constellation.patch
           git status --short
       - name: Render the Constellation stills
         env:
