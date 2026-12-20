@@ -127,3 +127,12 @@ internal actual fun DrawScope.clipShiftedDown(
     canvas.restore()
     paint.close()
 }
+
+// A desktop build is what a developer is looking at; there is no release
+// variant of it to keep quiet.
+@Composable
+internal actual fun isDebugBuild(): Boolean = true
+
+internal actual fun playerLog(tag: String, message: String) {
+    println("$tag: $message")
+}

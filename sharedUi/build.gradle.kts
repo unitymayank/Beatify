@@ -91,6 +91,11 @@ kotlin {
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation("junit:junit:4.13.2")
+            // The render tests build a Compose scene on the JVM, and Skia's
+            // native library is not on the test classpath otherwise: without it
+            // the test dies loading org.jetbrains.skia.Image. Matches the skiko
+            // the desktop resolves at runtime.
+            runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-linux-x64:0.150.1")
         }
         androidMain.dependencies {
             // The phone's own versions, so nothing here moves them.

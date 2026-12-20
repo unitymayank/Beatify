@@ -6,6 +6,19 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 /** Milliseconds on the clock `SystemClock.uptimeMillis` reads on the phone. */
 internal expect fun uptimeMillis(): Long
 
+/**
+ * Whether this build may put engineering furniture on screen: a debug build,
+ * where a diagnostic readout helps and no one else has to see it.
+ */
+@Composable
+internal expect fun isDebugBuild(): Boolean
+
+/**
+ * One line of player diagnostics under a fixed [tag], so a session on a real
+ * phone can be read back from the log without any on-screen readout.
+ */
+internal expect fun playerLog(tag: String, message: String)
+
 /** Whether `Modifier.blur` actually blurs here, rather than being a no-op. */
 internal expect val renderEffectBlurSupported: Boolean
 

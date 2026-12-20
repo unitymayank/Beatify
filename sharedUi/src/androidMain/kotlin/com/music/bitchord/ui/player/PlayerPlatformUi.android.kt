@@ -1,7 +1,9 @@
 package com.music.bitchord.ui.player
 
+import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import android.view.View
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
@@ -17,6 +19,16 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.platform.LocalContext
 
 internal actual fun uptimeMillis(): Long = SystemClock.uptimeMillis()
+
+@Composable
+internal actual fun isDebugBuild(): Boolean {
+    val context = LocalContext.current
+    return (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+}
+
+internal actual fun playerLog(tag: String, message: String) {
+    Log.d(tag, message)
+}
 
 // RenderEffect, API 31+; `Modifier.blur` is a no-op below it.
 internal actual val renderEffectBlurSupported: Boolean

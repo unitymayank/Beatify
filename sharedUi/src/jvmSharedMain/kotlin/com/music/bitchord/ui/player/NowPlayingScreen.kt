@@ -2405,13 +2405,13 @@ fun NowPlayingScreen(
                         fullscreenLyrics == FullscreenLyrics.CONSTELLATION,
                     background = { backgroundModifier ->
                         if (fullscreenLyrics == FullscreenLyrics.CONSTELLATION) {
-                            // The sleeve itself, sharp and whole, under a dark
-                            // teal vignette: the stars and the words are drawn
-                            // over it, and the artwork stays the artwork.
+                            // The sleeve itself, sharp and whole, under a
+                            // light teal vignette: the stars and the words are
+                            // drawn over it, and the artwork stays the artwork.
                             Box(backgroundModifier) {
-                                if (ambientBlurUrl != null) {
+                                if (remoteArt != null) {
                                     coil3.compose.AsyncImage(
-                                        model = ambientBlurUrl,
+                                        model = remoteArt,
                                         contentDescription = null,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize(),
@@ -2425,8 +2425,8 @@ fun NowPlayingScreen(
                                         .background(
                                             Brush.radialGradient(
                                                 0f to Color.Transparent,
-                                                0.55f to Color(0x66021412),
-                                                1f to Color(0xD9020C0AL),
+                                                0.55f to Color(0x2E021412),
+                                                1f to Color(0x9E020C0AL),
                                             ),
                                         ),
                                 )
@@ -2435,9 +2435,9 @@ fun NowPlayingScreen(
                                         .fillMaxSize()
                                         .background(
                                             Brush.verticalGradient(
-                                                0f to Color(0x59071612),
+                                                0f to Color(0x33071612),
                                                 0.45f to Color.Transparent,
-                                                1f to Color(0x8C020C0AL),
+                                                1f to Color(0x59020C0AL),
                                             ),
                                         ),
                                 )
