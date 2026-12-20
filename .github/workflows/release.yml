@@ -145,3 +145,5 @@ jobs:
 # release 1.48.16: Constellation, single fullscreen-lyrics setting, scaffolding removed
 
 # trigger 2: build 1.48.16 from corrections-batch head
+
+# build 1.48.16 from the branch head, single run
