@@ -1,0 +1,39 @@
+name: apply-patch
+
+# One-shot: applies changes.patch to corrections-batch and pushes the result as
+# one commit, deleting the patch in the same commit. Runs when this file is
+# pushed; removed from the branch once it has run.
+on:
+  push:
+    branches: [corrections-batch]
+    paths:
+      - '.github/workflows/apply-patch.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: corrections-batch
+          fetch-depth: 0
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          git apply --verbose changes.patch
+          rm changes.patch
+          echo '--- working tree after the patch ---'
+          git status --short
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name 'unitymayank'
+          git config user.email 'unitymayank@users.noreply.github.com'
+          git add -A
+          git commit -m 'Fullscreen lyrics: one setting with four modes, and the Constellation'
+          git push origin HEAD:corrections-batch
+          echo '--- pushed commit ---'
+          git show --stat --oneline HEAD
