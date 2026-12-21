@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
@@ -36,10 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.data.lyrics.LyricLine
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
@@ -70,9 +75,9 @@ internal fun ConstellationLyrics(
         derivedStateOf { activeWordAt(words, clock.longValue) }
     }
 
-    // One float for the drift, advanced on the frame callback, and a smoothed
-    // frame time that decides how much of the sky the device can afford.
-    val drift = remember(trackKey) { mutableFloatStateOf(0f) }
+    // The drift of the whole map is the playback clock, not the wall clock: a
+    // seek lands the sky and the words in the same place, and a pause holds them
+    // still. The frame callback below only measures frames.
     val frameMs = remember(trackKey) { mutableFloatStateOf(16f) }
     LaunchedEffect(trackKey, isPlaying) {
         if (!isPlaying) return@LaunchedEffect
@@ -81,7 +86,6 @@ internal fun ConstellationLyrics(
             withFrameNanos { now ->
                 if (last != 0L) {
                     val ms = (now - last) / 1_000_000f
-                    drift.floatValue += ms / 1000f
                     frameMs.floatValue += (ms - frameMs.floatValue) * 0.05f
                     ConstellationStats.frameMs = frameMs.floatValue
                     ConstellationStats.record(ms)
@@ -128,7 +132,7 @@ internal fun ConstellationLyrics(
             words = words,
             active = active,
             position = { clock.longValue },
-            drift = { drift.floatValue },
+            drift = { clock.longValue / 1000f },
             seed = trackKey.hashCode(),
             tier = tier,
             modifier = Modifier.fillMaxSize(),
@@ -208,199 +212,288 @@ internal fun ConstellationStage(
         val h = constraints.maxHeight.toFloat()
         val pxToSp = 1f / (density.density * density.fontScale)
 
-        val activePx = h * 0.115f
-        val quietPx = h * 0.036f
-        val activeStyle = remember(face, activePx, pxToSp) {
+        // The reference animation's numbers are its own 864x506 stage pixels;
+        // everything below is those numbers times [unit]. [unit] is bound by both
+        // axes, so on a wide frame the height sets the scale and on a portrait
+        // frame the width does, and the constellation stays the same relative
+        // size either way instead of overflowing a narrow screen.
+        val unit = min(h / 506f, w / 864f)
+        val stage = 506f * unit
+        val basePx = 42f * unit
+        val boldStyle = remember(face, basePx, pxToSp) {
             TextStyle(
                 fontFamily = face,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = (activePx * pxToSp).sp,
-                color = ConstellationGold,
+                fontWeight = FontWeight.Bold,
+                fontSize = (basePx * pxToSp).sp,
+                color = ConstellationInkGold,
             )
         }
-        val quietStyle = remember(face, quietPx, pxToSp) {
+        val lightStyle = remember(face, basePx, pxToSp) {
             TextStyle(
                 fontFamily = face,
                 fontWeight = FontWeight.Medium,
-                fontSize = (quietPx * pxToSp).sp,
-                color = ConstellationQuiet,
+                fontSize = (basePx * pxToSp).sp,
+                color = ConstellationInkGold,
             )
         }
-        // Measured once per line, not per frame: drawText takes the result.
-        val activeLayout: TextLayoutResult? = remember(current, activeStyle) {
-            current?.let { measurer.measure(it.text, activeStyle, maxLines = 1) }
+        // Measured once per line: the size ramp is a scale about the word's own
+        // centre, not a fresh measurement on every frame.
+        val boldLayouts: List<TextLayoutResult> = remember(line, boldStyle) {
+            line.orEmpty().map { measurer.measure(it.text, boldStyle, maxLines = 1) }
         }
-        val quietLayouts: List<TextLayoutResult> = remember(line, quietStyle) {
-            line.orEmpty().map { measurer.measure(it.text, quietStyle, maxLines = 1) }
+        val lightLayouts: List<TextLayoutResult> = remember(line, lightStyle) {
+            line.orEmpty().map { measurer.measure(it.text, lightStyle, maxLines = 1) }
         }
-        // Where each word of the line sits, relative to the sung word, as flat
-        // pairs in one array: no allocation while drawing.
-        val anchors = remember(line, activeInLine, sky) {
-            FloatArray(line.orEmpty().size * 2).also { out ->
-                line.orEmpty().forEachIndexed { index, word ->
-                    val anchor = sky.anchorFor(word, index, activeInLine)
-                    out[index * 2] = anchor.first
-                    out[index * 2 + 1] = anchor.second
+        val count = line?.size ?: 0
+        val lineKey = line?.firstOrNull()?.startMs ?: 0L
+        // Each word's star: a fixed point of its own, laid out once per line and
+        // never moved as a group. The line meanders over the frame in the order
+        // it is sung, so the light jumps from point to point.
+        // Which side of its star a label hangs on, alternating down the line, and
+        // a small nudge along it, so neighbouring labels do not land on each
+        // other. Both are fixed per line, like the points.
+        val sides = remember(count, seed) {
+            FloatArray(count) { index -> if (((index + (seed and 1)) and 1) == 0) 1f else -1f }
+        }
+        // The box each label occupies, in stage units, at both sizes it is ever
+        // drawn at: full size while the word is the one being sung, and the
+        // receded size after. Points are placed so no two boxes that can be on
+        // screen together ever overlap.
+        val labelBoxes = remember(boldLayouts, lightLayouts, stage) {
+            FloatArray(line.orEmpty().size * 4).also { out ->
+                line.orEmpty().forEachIndexed { index, _ ->
+                    val full = boldLayouts[index]
+                    val small = lightLayouts[index]
+                    out[index * 4] = full.size.width / stage
+                    out[index * 4 + 1] = small.size.width * (19f / 42f) / stage
+                    out[index * 4 + 2] = full.size.height / stage
+                    out[index * 4 + 3] = small.size.height * (19f / 42f) / stage
                 }
             }
         }
-        val glow = remember(activePx) {
-            // A bloom, not a disc: the falloff has to reach zero well before the
-            // edge or the halo reads as a circle laid over the sleeve.
-            Brush.radialGradient(
-                0f to ConstellationGold.copy(alpha = 0.15f),
-                0.3f to ConstellationGold.copy(alpha = 0.055f),
-                0.65f to ConstellationGold.copy(alpha = 0.015f),
-                1f to Color.Transparent,
+        // How far a star may sit from the middle before its label would run off
+        // the frame. The band grows to the frame rather than the walk being
+        // clamped to the reference's small one, so a long line spreads out
+        // instead of piling up.
+        val xLimit = (w * 0.5f) / stage - 0.14f
+        val yLimit = (h * 0.5f) / stage - 0.16f
+        // A line crosses most of the frame from its first word to its last.
+        val travel = min(0.80f * (w / stage), 2f * xLimit.coerceAtLeast(0.2f))
+        val stars = remember(line, seed, labelBoxes, sides, xLimit, yLimit, travel) {
+            starPointsFor(
+                line,
+                seed xor lineKey.toInt() xor (lineKey ushr 32).toInt(),
+                labelBoxes,
+                sides,
+                xLimit.coerceAtLeast(0.2f),
+                yLimit.coerceAtLeast(0.2f),
+                travel,
             )
         }
-        // The wider warmth the sung word throws into the scene, so the light
-        // reads as coming from the word rather than from a disc behind it. It
-        // is the only local wash: a second, darker elliptical dim behind the
-        // word drew a visible rectangle of its own, so it is gone.
-        val bloom = remember(activePx) {
-            Brush.radialGradient(
-                0f to ConstellationGold.copy(alpha = 0.14f),
-                0.35f to ConstellationGold.copy(alpha = 0.06f),
-                0.7f to ConstellationGold.copy(alpha = 0.018f),
-                1f to Color.Transparent,
-            )
+        val nudges = remember(count, seed, unit) {
+            val random = Random(seed xor 0x5F356495)
+            FloatArray(count) { (random.nextFloat() * 2f - 1f) * 22f * unit }
         }
-        val edge = w * 0.025f
-        // Where the scattered words end up, kept between frames: the separation
-        // pass needs every position before anything is drawn, and this keeps the
-        // draw itself free of allocation.
-        val quietCount = line?.size ?: 0
-        val quietX = remember(quietCount) { FloatArray(quietCount) }
-        val quietY = remember(quietCount) { FloatArray(quietCount) }
-        val quietHalfW = remember(quietCount) { FloatArray(quietCount) }
-        val quietHalfH = remember(quietCount) { FloatArray(quietCount) }
 
         Canvas(Modifier.fillMaxSize()) {
             // Read here, in the draw phase: the frame redraws without the
             // screen recomposing, and the word timing is never behind.
             val t = drift()
             val now = position()
-            // The sung word stands at its own star, in the same scatter the rest
-            // of the line uses, clamped so it is always fully on screen. That is
-            // what makes the highlight travel across the map as the line moves
-            // instead of sitting in one place.
-            val focus = if (current != null && activeLayout != null) {
-                val home = sky.homeFor(current, activeInLine)
-                val halfW = activeLayout.size.width / 2f
-                val halfH = activeLayout.size.height / 2f
-                Offset(
-                    (w * (0.5f + home.first)).coerceIn(halfW + edge, w - halfW - edge),
-                    (h * (0.5f + home.second)).coerceIn(halfH + edge, h - halfH - edge),
-                )
-            } else {
-                Offset(w * 0.5f, h * 0.44f)
-            }
+            if (ConstellationProbe.enabled) ConstellationProbe.begin()
             sky.draw(this, t, tier)
+            if (line.isNullOrEmpty()) return@Canvas
 
-            // The sung word's landing: it arrives at 1.06 and settles to 1.
-            val progress = current?.let { word ->
-                val span = (word.endMs - word.startMs).coerceAtLeast(1L)
-                ((now - word.startMs).toFloat() / span).coerceIn(0f, 1f)
-            } ?: 0f
+            // The line's own fade, so a line arrives and leaves without a cut.
+            val lineIn = line.first().startMs
+            val lineOut = line.last().endMs
+            val fadeIn = ((now - lineIn).toFloat() / ConstellationFadeMs).coerceIn(0f, 1f)
+            val fadeOut = ((lineOut - now).toFloat() / ConstellationFadeMs).coerceIn(0f, 1f)
+            val out = min(fadeIn, fadeOut)
+            if (out <= 0f) return@Canvas
 
-            // No wash of any kind behind the word: every gradient tried there
-            // left a visible edge on the photograph.
+            for (index in line.indices) {
+                val word = line[index]
+                if (now < word.startMs) continue
+                // The word it gives way to: the next word of the line, or the end
+                // of the line for the last one.
+                val nextStart = if (index + 1 < line.size) line[index + 1].startMs else lineOut
+                val age = (now - word.startMs).toFloat()
+                val grow = easeOutCubic(age / 250f)
+                val m = easeOutCubic((now - nextStart).toFloat() / 350f)
+                val starX = w * 0.5f + stars[index * 2] * stage
+                val starY = h * 0.5f + stars[index * 2 + 1] * stage
+                val tone = wordTone(m)
 
-            // The rest of the line: small, muted, scattered around the word
-            // being sung, and drifting with the sky.
-            if (line != null && activeInLine >= 0) {
-                var placed = 0
-                for (index in line.indices) {
-                    if (index == activeInLine) continue
-                    val layout = quietLayouts.getOrNull(index) ?: continue
-                    if (index * 2 + 1 >= anchors.size) continue
-                    val halfW = layout.size.width / 2f
-                    val halfH = layout.size.height / 2f
-                    // Keep a scattered word on the screen: the outer ones sit
-                    // far enough out to run off the edge otherwise. Then a
-                    // stagger by position in the line, so words that land close
-                    // in x start apart rather than on top of each other.
-                    val stagger = ((index % 3) - 1) * 0.115f
-                    quietX[placed] = (focus.x + anchors[index * 2] * w)
-                        .coerceIn(halfW + edge, w - halfW - edge)
-                    quietY[placed] = (focus.y + (anchors[index * 2 + 1] + stagger) * h)
-                        .coerceIn(halfH + edge, h - halfH - edge)
-                    quietHalfW[placed] = halfW
-                    quietHalfH[placed] = halfH
-                    placed++
-                }
-                // The clamp can still push two words onto each other at an
-                // edge, so separate them: three passes is plenty for a line of
-                // six, and it holds wherever the clamp put them. Float maths on
-                // reused arrays, so it costs nothing per frame.
-                repeat(3) {
-                    for (a in 0 until placed) {
-                        for (b in a + 1 until placed) {
-                            val needX = quietHalfW[a] + quietHalfW[b] + 16f
-                            val needY = quietHalfH[a] + quietHalfH[b] + 8f
-                            val dx = quietX[b] - quietX[a]
-                            val dy = quietY[b] - quietY[a]
-                            if (abs(dx) < needX && abs(dy) < needY) {
-                                val dir = if (dy >= 0f) 1f else -1f
-                                quietY[b] = (quietY[b] + dir * (needY - abs(dy)))
-                                    .coerceIn(quietHalfH[b] + edge, h - quietHalfH[b] - edge)
-                            }
-                        }
-                    }
-                }
-                var at = 0
-                for (index in line.indices) {
-                    if (index == activeInLine) continue
-                    val layout = quietLayouts.getOrNull(index) ?: continue
-                    if (index * 2 + 1 >= anchors.size) continue
-                    // Muted, not muddy: a clean grey-gold that holds up as a
-                    // word, thinning only as it gets further from the one being
-                    // sung. Words already sung stay a little stronger than the
-                    // ones still to come.
-                    val steps = abs(index - activeInLine)
-                    val ink = if (index <= activeInLine) {
-                        (0.70f - 0.08f * steps).coerceAtLeast(0.34f)
-                    } else {
-                        0.34f
-                    }
-                    drawText(
-                        textLayoutResult = layout,
-                        color = ConstellationQuiet.copy(alpha = ink),
-                        topLeft = Offset(
-                            quietX[at] - layout.size.width / 2f,
-                            quietY[at] - layout.size.height / 2f,
+                // The link: the constellation line drawing out from the previous
+                // star to this one, over a fifth of a second.
+                if (index > 0) {
+                    val k = easeOutCubic(age / 220f)
+                    drawLine(
+                        color = tone.copy(alpha = out * mixF(0.85f, 0.2f, m)),
+                        start = Offset(
+                            w * 0.5f + stars[(index - 1) * 2] * stage,
+                            h * 0.5f + stars[(index - 1) * 2 + 1] * stage,
                         ),
+                        end = Offset(
+                            mixF(w * 0.5f + stars[(index - 1) * 2] * stage, starX, k),
+                            mixF(h * 0.5f + stars[(index - 1) * 2 + 1] * stage, starY, k),
+                        ),
+                        strokeWidth = mixF(2.2f, 1f, m) * unit,
                     )
-                    at++
                 }
-            }
-
-            if (activeLayout != null) {
-                val settle = 1f + 0.06f * (1f - progress) * (1f - progress)
-                val cw = activeLayout.size.width * settle
-                val ch = activeLayout.size.height * settle
-                drawCircle(brush = bloom, radius = max(cw, ch) * 1.5f, center = focus)
-                drawCircle(brush = glow, radius = max(cw, ch) * 0.8f, center = focus)
-                val topLeft = Offset(focus.x - cw / 2f, focus.y - ch / 2f)
-                scale(settle, settle, focus) {
-                    // A shadow under the glyphs: a dark copy of the word itself,
-                    // a touch lower. It follows the letter shapes, so there is no
-                    // boundary anywhere for a photograph to show.
-                    drawText(
-                        textLayoutResult = activeLayout,
-                        color = Color.Black.copy(alpha = 0.38f),
-                        topLeft = topLeft + Offset(0f, ch * 0.05f),
+                // The ring of the arrival, while the word is still the current
+                // one: it expands and goes.
+                if (m < 1f) {
+                    drawCircle(
+                        color = wordTone(0f).copy(alpha = out * (1f - m) * 0.3f),
+                        radius = (8f + 18f * grow) * unit,
+                        center = Offset(starX, starY),
+                        style = Stroke(width = 1.5f * unit),
                     )
-                    drawText(textLayoutResult = activeLayout, topLeft = topLeft)
+                }
+                // The star itself: a four point spark with a soft halo, shrinking
+                // as the word recedes.
+                drawSpark(
+                    centre = Offset(starX, starY),
+                    radius = mixF(15f * grow, 7f, m) * unit,
+                    glow = mixF(16f, 4f, m) * unit,
+                    colour = tone.copy(alpha = out * mixF(1f, 0.6f, m)),
+                )
+                // The word: gold and bold while it is the one being sung, then
+                // smaller, paler, lighter and further from its star, until it
+                // fades out in place.
+                val fadeAfterNext = 1f - ((now - nextStart - 1300f) / 700f).coerceIn(0f, 1f)
+                val ink = out * grow * mixF(1f, 0.85f, m) * fadeAfterNext
+                if (ink > 0.01f) {
+                    val layout = if (m < 0.5f) boldLayouts[index] else lightLayouts[index]
+                    val sizePx = mixF(42f, 19f, m) * mixF(0.75f, 1f, grow) * unit
+                    val scaleF = sizePx / basePx
+                    val centre = Offset(
+                        starX + nudges[index],
+                        starY + sides[index] * mixF(57f, 35f, m) * unit,
+                    )
+                    val topLeft = Offset(
+                        centre.x - layout.size.width / 2f,
+                        centre.y - layout.size.height / 2f,
+                    )
+                    if (ConstellationProbe.enabled && ink > 0.05f) {
+                        ConstellationProbe.add(
+                            centre.x,
+                            centre.y,
+                            layout.size.width * scaleF / 2f,
+                            layout.size.height * scaleF / 2f,
+                        )
+                    }
+                    scale(scaleF, scaleF, centre) {
+                        drawText(
+                            textLayoutResult = layout,
+                            color = Color.Black.copy(alpha = 0.45f * ink),
+                            topLeft = topLeft + Offset(1.5f * unit, 1.5f * unit),
+                        )
+                        drawText(
+                            textLayoutResult = layout,
+                            color = tone.copy(alpha = ink),
+                            topLeft = topLeft,
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+/** A four point spark with a soft halo, drawn as the file's spark() does. */
+private fun DrawScope.drawSpark(centre: Offset, radius: Float, glow: Float, colour: Color) {
+    if (radius <= 0.1f) return
+    val halo = max(radius * 2.4f, glow * 1.8f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to colour.copy(alpha = colour.alpha * 0.55f),
+            0.45f to colour.copy(alpha = colour.alpha * 0.16f),
+            1f to Color.Transparent,
+            center = centre,
+            radius = halo,
+        ),
+        radius = halo,
+        center = centre,
+    )
+    val k = radius * 0.14f
+    val star = Path().apply {
+        moveTo(centre.x, centre.y - radius)
+        lineTo(centre.x + k, centre.y - k)
+        lineTo(centre.x + radius, centre.y)
+        lineTo(centre.x + k, centre.y + k)
+        lineTo(centre.x, centre.y + radius)
+        lineTo(centre.x - k, centre.y + k)
+        lineTo(centre.x - radius, centre.y)
+        lineTo(centre.x - k, centre.y - k)
+        close()
+    }
+    drawPath(star, colour)
+}
+
+/** The file's ease: out cubic, clamped to the unit interval. */
+private fun easeOutCubic(v: Float): Float {
+    val c = v.coerceIn(0f, 1f)
+    val inv = 1f - c
+    return 1f - inv * inv * inv
+}
+
+private fun mixF(from: Float, to: Float, m: Float): Float = from + (to - from) * m
+
+/** The tone ramp: warm gold at the head of the line, pale at the tail. */
+private fun wordTone(m: Float): Color = Color(
+    red = mixF(222f, 226f, m) / 255f,
+    green = mixF(169f, 226f, m) / 255f,
+    blue = mixF(6f, 212f, m) / 255f,
+)
+
 /** The fixed log tag a session's diagnostics are written under. */
 private const val ConstellationTag = "BeatifyConstellation"
+
+/** How long the light takes to travel along the chain to the next word. */
+private const val ConstellationTravelMs = 220f
+
+/** How long the sung word takes to glide from the previous word's star. */
+private const val ConstellationGlideMs = 900f
+
+/** How long a line takes to fade up, and to fade away. */
+private const val ConstellationFadeMs = 320f
+
+/** The slow drift of the whole map: long periods, small amplitude. */
+private const val ConstellationDriftSpeedX = 0.055f
+private const val ConstellationDriftSpeedY = 0.041f
+private const val ConstellationDriftAmpX = 0.022f
+private const val ConstellationDriftAmpY = 0.016f
+
+/**
+ * Test hook: when enabled, the stage records the box of every label it actually
+ * drew, so a render test can count overlaps instead of trusting a still. Off in
+ * the app, so a frame costs nothing.
+ */
+internal object ConstellationProbe {
+    var enabled = false
+    var boxes: FloatArray = FloatArray(0)
+    var count: Int = 0
+
+    fun begin() {
+        count = 0
+    }
+
+    fun add(centreX: Float, centreY: Float, halfWidth: Float, halfHeight: Float) {
+        if (count * 4 + 4 > boxes.size) {
+            val next = FloatArray(maxOf(64, boxes.size * 2))
+            boxes.copyInto(next, 0, 0, count * 4)
+            boxes = next
+        }
+        boxes[count * 4] = centreX
+        boxes[count * 4 + 1] = centreY
+        boxes[count * 4 + 2] = halfWidth
+        boxes[count * 4 + 3] = halfHeight
+        count++
+    }
+}
 
 internal object ConstellationStats {
     /** Smoothed frame time in milliseconds, or 0 when the screen is not up. */
@@ -434,6 +527,9 @@ internal object ConstellationStats {
     }
 }
 
+/** The gold a word starts as and the pale it recedes to, as the file draws them. */
+private val ConstellationInkGold = Color(0xFFDEA906)
+
 /** The gold the sung word is drawn in, and the muted ink the others get. */
 private val ConstellationGold = Color(0xFFF2C56B)
 private val ConstellationQuiet = Color(0xFFE6DECC)
@@ -445,7 +541,7 @@ internal class ConstellationWord(val startMs: Long, val endMs: Long, val text: S
  * The word being sung at [positionMs], or -1 before the first one. A binary
  * search over stamps that are already in order.
  */
-private fun activeWordAt(words: List<ConstellationWord>, positionMs: Long): Int {
+internal fun activeWordAt(words: List<ConstellationWord>, positionMs: Long): Int {
     var lo = 0
     var hi = words.size - 1
     var found = -1
@@ -652,3 +748,117 @@ private class ConstellationSky(seed: Int) {
 /** A four-point sparkle: the little star the reference video puts beside the word. */
 private fun DrawScope.sparkleRemoved() = Unit
 
+
+/**
+ * Where each word's star sits, in stage units: one stage unit is the reference's
+ * 506 px stage height.
+ *
+ * The line travels: the first word starts on one side of the frame, each step
+ * carries the walk across by the same horizontal amount, and the last word ends
+ * on the other side, so a full line crosses most of the width. The randomness
+ * lives in the vertical wander and in the angle, so the chain meanders across
+ * the frame instead of walking off the top or bottom. The direction of travel is
+ * fixed within a line.
+ *
+ * A step is only taken where the two labels that could meet cannot intersect:
+ * clearing either axis is enough, and the boxes compared are the sizes those
+ * labels are actually drawn at, the word just before this one still full size
+ * and anything older already receded. Same seed per track and line.
+ */
+private fun starPointsFor(
+    line: List<ConstellationWord>?,
+    seed: Int,
+    labelBoxes: FloatArray,
+    sides: FloatArray,
+    xLimit: Float,
+    yLimit: Float,
+    travel: Float,
+): FloatArray {
+    val n = line?.size ?: 0
+    val out = FloatArray(n * 2)
+    if (n == 0) return out
+    val random = Random(seed)
+    // A word is gone 2 s after the next one starts, which at ordinary lyric pace
+    // is at most five words back.
+    val window = 5
+    val drift = if ((seed and 2) == 0) travel else -travel
+    val stepX = drift / (n - 1).coerceAtLeast(1)
+    var x = (-drift * 0.5f).coerceIn(-xLimit, xLimit)
+    var y = (random.nextFloat() * 2f - 1f) * 0.10f
+    out[0] = x
+    out[1] = y
+    for (i in 1 until n) {
+        val first = maxOf(0, i - window)
+        val nx = (x + stepX).coerceIn(-xLimit, xLimit)
+        var placed = false
+        var bestY = y
+        var bestRoom = -1e9f
+        // The wander: twenty-four heights across the band, starting from where the
+        // walk already is, so the chain drifts rather than jumping.
+        for (k in 0 until 24) {
+            val jitter = (k / 23f) * 2f - 1f
+            val ny = (y + jitter * 0.30f).coerceIn(-yLimit, yLimit)
+            var room = 1e9f
+            for (j in first until i) {
+                room = min(room, roomBetween(nx, ny, out, i, j, labelBoxes, sides))
+            }
+            if (room > 0f) {
+                out[i * 2] = nx
+                out[i * 2 + 1] = ny
+                x = nx
+                y = ny
+                placed = true
+                break
+            }
+            if (room > bestRoom) {
+                bestRoom = room
+                bestY = ny
+            }
+        }
+        if (!placed) {
+            // Nothing in the band cleared: take the roomiest and let the counted
+            // overlap check report it rather than passing quietly.
+            out[i * 2] = nx
+            out[i * 2 + 1] = bestY
+            x = nx
+            y = bestY
+        }
+    }
+    return out
+}
+
+/**
+ * How much room a candidate star leaves between its label and the label of the
+ * word at [j]: positive when either axis already separates the two boxes, which
+ * is enough for them not to intersect. The labels hang off their stars, so the
+ * offsets are part of the test, at both ends of the range a receding word passes
+ * through.
+ */
+private fun roomBetween(
+    nx: Float,
+    ny: Float,
+    placed: FloatArray,
+    i: Int,
+    j: Int,
+    boxes: FloatArray,
+    sides: FloatArray,
+): Float {
+    val stillFull = j == i - 1
+    val widthI = boxes.getOrElse(i * 4) { 0.1f }
+    val heightI = boxes.getOrElse(i * 4 + 2) { 0.07f }
+    val widthJ = boxes.getOrElse(j * 4 + (if (stillFull) 0 else 1)) { 0.1f }
+    val heightJ = boxes.getOrElse(j * 4 + (if (stillFull) 2 else 3)) { 0.07f }
+    val needX = (widthI + widthJ) / 2f + 0.02f
+    val needY = (heightI + heightJ) / 2f + 0.012f
+    val dx = abs(nx - placed[j * 2])
+    val sideI = sides.getOrElse(i) { 1f }
+    val sideJ = sides.getOrElse(j) { 1f }
+    val labelI = ny + sideI * (57f / 506f)
+    var worst = -1e9f
+    for (offsetJ in floatArrayOf(35f / 506f, 57f / 506f)) {
+        val labelJ = placed[j * 2 + 1] + sideJ * offsetJ
+        val room = max(needX - dx, needY - abs(labelI - labelJ))
+        if (room > worst) worst = room
+    }
+    return worst
+}
