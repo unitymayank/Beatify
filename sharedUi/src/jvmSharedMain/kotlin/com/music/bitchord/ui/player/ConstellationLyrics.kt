@@ -789,23 +789,29 @@ private fun starPointsFor(
     out[1] = y
     for (i in 1 until n) {
         val first = maxOf(0, i - window)
-        val nx = (x + stepX).coerceIn(-xLimit, xLimit)
+        // The plain step only: the horizontal budget is the line's, so spending
+        // more than a step here would leave the tail of the line with nowhere to
+        // go and pile the last words on the frame edge. Clearance is won
+        // vertically instead, where the band is free.
+        val plainX = (x + stepX).coerceIn(-xLimit, xLimit)
         var placed = false
         var bestY = y
         var bestRoom = -1e9f
-        // The wander: twenty-four heights across the band, starting from where the
-        // walk already is, so the chain drifts rather than jumping.
-        for (k in 0 until 24) {
-            val jitter = (k / 23f) * 2f - 1f
-            val ny = (y + jitter * 0.30f).coerceIn(-yLimit, yLimit)
+        // Every height in the band, nearest to where the walk already is first:
+        // a small wander keeps the alternating label sides doing their work, and
+        // the chain only reaches further up or down the frame when it has to.
+        for (k in 0 until 161) {
+            val reach = (k + 1) / 160f
+            val jitter = if ((k and 1) == 0) reach else -reach
+            val ny = (y + jitter * yLimit).coerceIn(-yLimit, yLimit)
             var room = 1e9f
             for (j in first until i) {
-                room = min(room, roomBetween(nx, ny, out, i, j, labelBoxes, sides))
+                room = min(room, roomBetween(plainX, ny, out, i, j, labelBoxes, sides))
             }
             if (room > 0f) {
-                out[i * 2] = nx
+                out[i * 2] = plainX
                 out[i * 2 + 1] = ny
-                x = nx
+                x = plainX
                 y = ny
                 placed = true
                 break
@@ -818,9 +824,9 @@ private fun starPointsFor(
         if (!placed) {
             // Nothing in the band cleared: take the roomiest and let the counted
             // overlap check report it rather than passing quietly.
-            out[i * 2] = nx
+            out[i * 2] = plainX
             out[i * 2 + 1] = bestY
-            x = nx
+            x = plainX
             y = bestY
         }
     }
@@ -848,17 +854,22 @@ private fun roomBetween(
     val heightI = boxes.getOrElse(i * 4 + 2) { 0.07f }
     val widthJ = boxes.getOrElse(j * 4 + (if (stillFull) 0 else 1)) { 0.1f }
     val heightJ = boxes.getOrElse(j * 4 + (if (stillFull) 2 else 3)) { 0.07f }
-    val needX = (widthI + widthJ) / 2f + 0.02f
-    val needY = (heightI + heightJ) / 2f + 0.012f
+    val needX = (widthI + widthJ) / 2f + 0.05f
+    val needY = (heightI + heightJ) / 2f + 0.04f
     val dx = abs(nx - placed[j * 2])
     val sideI = sides.getOrElse(i) { 1f }
     val sideJ = sides.getOrElse(j) { 1f }
-    val labelI = ny + sideI * (57f / 506f)
+    val labelI = ny
     var worst = -1e9f
-    for (offsetJ in floatArrayOf(35f / 506f, 57f / 506f)) {
-        val labelJ = placed[j * 2 + 1] + sideJ * offsetJ
-        val room = max(needX - dx, needY - abs(labelI - labelJ))
-        if (room > worst) worst = room
+    // Both ends of the glide for both words, not just this one: a pair that
+    // clears while one is full size can still meet when both have receded to the
+    // shorter offset, so all four combinations are tested.
+    for (offsetI in floatArrayOf(35f / 506f, 57f / 506f)) {
+        for (offsetJ in floatArrayOf(35f / 506f, 57f / 506f)) {
+            val labelJ = placed[j * 2 + 1] + sideJ * offsetJ
+            val room = max(needX - dx, needY - abs(labelI + sideI * offsetI - labelJ))
+            if (room > worst) worst = room
+        }
     }
     return worst
 }
