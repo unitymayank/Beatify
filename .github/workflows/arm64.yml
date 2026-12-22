@@ -1,0 +1,161 @@
+# Beatify 1.48.18, arm64 only.
+#
+# The universal phone APK is ~130 MB and one phone refused to install it
+# ("There was a problem parsing the package"). This builds the same prod
+# release narrowed to one ABI, so the APK carries a single set of native
+# libraries instead of three, and attaches the result to the release that
+# already exists.
+#
+# Committing this file is what starts the run: the push trigger watches this
+# path and nothing else. The tag v1.48.18 must already exist — this workflow
+# only uploads an asset to it, it never creates a release.
+#
+# The asset name carries an underscore, Beatify-1.48.18_arm64.apk, and that is
+# not cosmetic: AppUpdateChecker.selectUpdateApk reads these names. A name with
+# no underscore is a candidate for the "universal" fallback, so a hyphenated
+# Beatify-1.48.18-arm64.apk would be offered by the in-app updater to any device
+# the day the assets come back in a different order. With the underscore it
+# matches neither the _<abi> split rule nor the universal rule, so the updater
+# ignores it and keeps serving Beatify-1.48.18.apk; this file is for a manual
+# download only.
+name: Beatify 1.48.18 arm64 APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [corrections-batch]
+    paths: [.github/workflows/arm64.yml]
+permissions:
+  contents: write
+jobs:
+  signed-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Measure disk and remove unrelated toolchains
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc
+          df -h /
+          java -version
+      - name: Check the signing key before assembling anything
+        env:
+          STORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keyfile=$(mktemp "$RUNNER_TEMP/beatify-key.XXXXXX")
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$STORE_BASE64" | base64 -d > "$keyfile"
+          unset STORE_BASE64
+          fp=$(keytool -list -v -keystore "$keyfile" -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD 2>/dev/null \
+               | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Signing certificate SHA-256: $fp"
+          if [ "$fp" != "189859fd560746205da597f3f4525ea73ce89d6b4f860d440a82520a8486773e" ]; then
+            echo "Signing key does not match the Beatify certificate; stopping before assembly"
+            exit 1
+          fi
+      - name: Narrow the phone app to arm64-v8a and assemble it unsigned
+        run: |
+          set -euo pipefail
+          trap 'df -h /' EXIT
+          grep -Fx 'extra["bitchordVersionCode"] = 98' build.gradle.kts
+          grep -Fx 'extra["bitchordVersionName"] = "1.48.18"' build.gradle.kts
+          python3 - <<'PY'
+          from pathlib import Path
+          # The app module ships three ABIs plus a universal APK. Keep the ABI
+          # split machinery and narrow it to one ABI, and drop the universal
+          # APK, so assembleProdRelease leaves exactly one APK behind.
+          path = Path('app/build.gradle.kts')
+          source = path.read_text()
+          for old, new in (
+              ('include("armeabi-v7a", "arm64-v8a", "x86_64")', 'include("arm64-v8a")'),
+              ('isUniversalApk = true', 'isUniversalApk = false'),
+          ):
+              assert source.count(old) == 1, old
+              source = source.replace(old, new, 1)
+          path.write_text(source)
+          PY
+          sed -n '/^    splits {/,/^    }/p' app/build.gradle.kts
+          ./gradlew :app:assembleProdRelease --stacktrace --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' -Pkotlin.compiler.execution.strategy=in-process
+          ls -l app/build/outputs/apk/prod/release/
+      - name: Sign and verify the arm64 APK
+        env:
+          STORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keyfile=$(mktemp "$RUNNER_TEMP/beatify-key.XXXXXX")
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$STORE_BASE64" | base64 -d > "$keyfile"
+          unset STORE_BASE64
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          mapfile -t files < <(find app/build/outputs/apk/prod/release -maxdepth 1 -name '*.apk')
+          echo "Unsigned APK set: ${files[*]:-none}"
+          [[ ${#files[@]} == 1 ]]
+          mkdir -p out
+          target="out/Beatify-1.48.18_arm64.apk"
+          "$bt" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --v4-signing-enabled false --out "$target" "${files[0]}"
+
+          echo "Verifying $target"
+          set +e
+          cert=$("$bt" verify --print-certs --verbose "$target" 2>&1)
+          rc=$?
+          set -e
+          echo "apksigner verify exit code: $rc"
+          printf '%s\n' "$cert" | sed -n '1,60p'
+          [ "$rc" -eq 0 ]
+          if printf '%s\n' "$cert" | grep -q 'certificate SHA-256 digest: 189859fd560746205da597f3f4525ea73ce89d6b4f860d440a82520a8486773e' \
+             && [ "$(printf '%s\n' "$cert" | grep -c 'certificate SHA-256 digest:')" -eq 1 ]; then
+            echo "Signer certificate check passed: 189859fd560746205da597f3f4525ea73ce89d6b4f860d440a82520a8486773e"
+          else
+            echo "Signer certificate check failed"
+            exit 1
+          fi
+
+          badging=$("$(dirname "$bt")/aapt2" dump badging "$target")
+          printf '%s\n' "$badging" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:|^native-code:" | head -5
+          if ! printf '%s\n' "$badging" | grep -F "package: name='com.dev.beatify' versionCode='98' versionName='1.48.18'"; then
+            echo "Badging check failed: expected package com.dev.beatify, versionCode 98, versionName 1.48.18"
+            exit 1
+          fi
+
+          # The point of this build: one ABI's libraries, no others.
+          libs=$(unzip -l "$target" | awk '{print $4}' | grep -E '^lib/' || true)
+          printf '%s\n' "$libs" | awk -F/ '{print $2}' | sort -u
+          if printf '%s\n' "$libs" | grep -qE '^lib/(armeabi-v7a|x86|x86_64)/'; then
+            echo "APK carries native libraries for more than arm64-v8a"
+            exit 1
+          fi
+          arm64=$(printf '%s\n' "$libs" | grep -c '^lib/arm64-v8a/' || true)
+          echo "arm64-v8a native libraries: $arm64"
+          [ "$arm64" -gt 0 ]
+          echo "Size: $(stat -c %s "$target") bytes ($(du -h "$target" | cut -f1))"
+
+          cd out
+          sha256sum *.apk > SHA256SUMS-arm64.txt
+          cat SHA256SUMS-arm64.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-arm64-apk
+          path: out/
+          if-no-files-found: error
+      - name: Attach the arm64 APK to the existing v1.48.18 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v1.48.18 out/Beatify-1.48.18_arm64.apk --clobber
+          gh release view v1.48.18 --json assets --jq '.assets[] | "\(.name) \(.size)"'
