@@ -19,6 +19,12 @@
 # TokenProvider, TokenProviderCapabilities, PoTokenProviderKind, PoTokenResult,
 # InnerTube, ExtractedStream), so only the metadata gate stands in the way.
 #
+# Kotlin 2.5.0's metadata does not stop at the library: the stdlib is upgraded
+# to 2.5.0 with it, so every module in the tree compiles against a 2.5.0
+# kotlin-stdlib and every one of them needs the same flag. The first attempt
+# flagged only shared, app and tv and died in sharedUi on "kotlin.text.Regex was
+# compiled with an incompatible version of Kotlin".
+#
 # The phone build is narrowed to arm64-v8a and published as the plain
 # Beatify-1.48.19.apk asset: the 130 MB universal APK is the one this device
 # refused to parse. NewPipeExtractor is left alone; it is the failsafe, not the
@@ -96,6 +102,18 @@ jobs:
                '        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)\n',
                'kotlin {\n    compilerOptions {\n'
                '        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)\n'
+               '        freeCompilerArgs.add("-Xskip-metadata-version-check")\n'),
+          ])
+
+          edit('sharedUi/build.gradle.kts', [
+              ('        freeCompilerArgs.add("-Xexpect-actual-classes")\n',
+               '        freeCompilerArgs.add("-Xexpect-actual-classes")\n'
+               '        freeCompilerArgs.add("-Xskip-metadata-version-check")\n'),
+          ])
+
+          edit('wearos/build.gradle.kts', [
+              ('        optIn.add("androidx.media3.common.util.UnstableApi")\n',
+               '        optIn.add("androidx.media3.common.util.UnstableApi")\n'
                '        freeCompilerArgs.add("-Xskip-metadata-version-check")\n'),
           ])
 
@@ -191,7 +209,10 @@ jobs:
             echo
             echo '```'
             if [ -f /tmp/build.log ]; then
-              grep -nE '^e: |error:|FAILURE:|What went wrong|Could not resolve|Execution failed|Caused by|Unresolved reference|incompatible version' /tmp/build.log | tail -80 || tail -80 /tmp/build.log
+              echo '--- first errors ---'
+              grep -nE '^e: |error:|FAILURE:|What went wrong|Could not resolve|Execution failed|Caused by|Unresolved reference|incompatible version' /tmp/build.log | head -50 || true
+              echo '--- last errors ---'
+              grep -nE '^e: |error:|FAILURE:|What went wrong|Could not resolve|Execution failed|Caused by|Unresolved reference|incompatible version' /tmp/build.log | tail -30 || tail -30 /tmp/build.log
             else
               echo "No build log: the failure came before the assemble step."
             fi
