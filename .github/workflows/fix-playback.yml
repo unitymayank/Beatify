@@ -25,6 +25,19 @@
 # flagged only shared, app and tv and died in sharedUi on "kotlin.text.Regex was
 # compiled with an incompatible version of Kotlin".
 #
+# Flagging every module was not enough: the compiler itself then died loading
+# a stdlib inline class ("Couldn't load KotlinClass from
+# PlayerQueueKt$splitQueue$$inlined$groupingBy$1.class"). The flag gates the
+# version check, not the inliner. And pinning stdlib back is no fix either:
+# v0.14.0 also brings kotlinx-coroutines 1.11.0 and kotlinx-serialization
+# 1.13.0, which are built with the same newer Kotlin.
+#
+# So the toolchain moves instead: Kotlin 2.3.20 -> 2.4.21. A 2.3 compiler reads
+# metadata up to 2.4.0 (its own message says so), and 2.4 reads up to 2.5.0,
+# which covers stdlib 2.5.0 and every kotlinx artifact here. The flags stay as
+# belt and braces. Compose Multiplatform stays at 1.10.3: this is one Kotlin
+# minor, not a Compose upgrade.
+#
 # The phone build is narrowed to arm64-v8a and published as the plain
 # Beatify-1.48.19.apk asset: the 130 MB universal APK is the one this device
 # refused to parse. NewPipeExtractor is left alone; it is the failsafe, not the
@@ -116,6 +129,14 @@ jobs:
                '        optIn.add("androidx.media3.common.util.UnstableApi")\n'
                '        freeCompilerArgs.add("-Xskip-metadata-version-check")\n'),
           ])
+
+          p = Path('build.gradle.kts')
+          s = p.read_text()
+          n = s.count('version "2.3.20"')
+          if n < 5:
+              raise SystemExit("expected 5 Kotlin plugin versions, found %d" % n)
+          p.write_text(s.replace('version "2.3.20"', 'version "2.4.21"'))
+          print("kotlin bumped at %d plugin declarations" % n)
 
           print("patched")
           PY
