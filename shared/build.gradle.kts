@@ -23,6 +23,10 @@ kotlin {
     // common.
     applyDefaultHierarchyTemplate()
 
+    compilerOptions {
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
+    }
+
     sourceSets {
         val jvmSharedMain by creating {
             dependsOn(commonMain.get())
@@ -43,7 +47,7 @@ kotlin {
                 // YouTube stream resolution, as the phone does it: InnerTubeX's
                 // client catalog and cipher tiers, NewPipe as the fallback. NewPipe
                 // is compile-only because the phone ships a trimmed jar of it.
-                api("com.github.MetrolistGroup.innertubex:innertubex:v0.7.0")
+                api("com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
                 compileOnly("com.github.TeamNewPipe:NewPipeExtractor:v0.26.3")
             }
         }
