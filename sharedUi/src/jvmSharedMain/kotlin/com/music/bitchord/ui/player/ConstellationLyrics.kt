@@ -784,7 +784,14 @@ private fun starPointsFor(
     val drift = if ((seed and 2) == 0) travel else -travel
     val stepX = drift / (n - 1).coerceAtLeast(1)
     var x = (-drift * 0.5f).coerceIn(-xLimit, xLimit)
-    var y = (random.nextFloat() * 2f - 1f) * 0.10f
+    // The band the walk may wander in, up and down. It is shallow on purpose:
+    // the reference crosses the frame from one side to the other and only dips
+    // and rises a little on the way, which is what makes it read as travelling
+    // left to right. Searching the whole height instead let a step climb as far
+    // as it travelled, so a line could head off in any direction and the chain
+    // stopped reading as a crossing at all.
+    val yBand = minOf(yLimit, 0.22f)
+    var y = (random.nextFloat() * 2f - 1f) * yBand * 0.45f
     out[0] = x
     out[1] = y
     for (i in 1 until n) {
@@ -803,7 +810,7 @@ private fun starPointsFor(
         for (k in 0 until 161) {
             val reach = (k + 1) / 160f
             val jitter = if ((k and 1) == 0) reach else -reach
-            val ny = (y + jitter * yLimit).coerceIn(-yLimit, yLimit)
+            val ny = (y + jitter * yBand).coerceIn(-yBand, yBand)
             var room = 1e9f
             for (j in first until i) {
                 room = min(room, roomBetween(plainX, ny, out, i, j, labelBoxes, sides))
