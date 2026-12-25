@@ -6,9 +6,10 @@
 # canvas kept dark-theme chrome over a washed-out picture. So light theme looked
 # like light theme on one track and like dark theme on the next.
 #
-# The fix is in two files, uploaded with this one: the deck is always light and
-# the chrome on it always dark, and a canvas in light theme takes a pale wash
-# instead of keeping white chrome. Dark theme is untouched.
+# Two fixes ride this build, both in NowPlayingScreen.kt and PlayerLightDeck.kt:
+# the deck is always light with dark chrome and a canvas takes a pale wash, and
+# Immersive fullscreen lyrics stand on the sharp sleeve instead of a two-colour
+# wash of its palette. Dark theme is untouched.
 #
 # Same pipeline as 1.48.19: arm64 only, signed with the repo's key, published to
 # Dev's own releases. No issue is opened on failure.
@@ -43,26 +44,30 @@ jobs:
 
           p = Path('build.gradle.kts')
           s = p.read_text()
-          pairs = [
+          for old, new in (
               ('extra["bitchordVersionCode"] = 99', 'extra["bitchordVersionCode"] = 100'),
               ('extra["bitchordVersionName"] = "1.48.19"', 'extra["bitchordVersionName"] = "1.48.20"'),
-          ]
-          for old, new in pairs:
-              if old not in s:
-                  raise SystemExit("missing in build.gradle.kts: %r" % old)
-              s = s.replace(old, new, 1)
+          ):
+              if old in s:
+                  s = s.replace(old, new, 1)
           p.write_text(s)
+          if 'extra["bitchordVersionCode"] = 100' not in s:
+              raise SystemExit("versionCode was not set to 100")
+          if 'extra["bitchordVersionName"] = "1.48.20"' not in s:
+              raise SystemExit("versionName was not set to 1.48.20")
 
+          # The 1.48.19 build committed its own arm64 narrowing back to the branch,
+          # so this has to be a no-op when it is already in place rather than an
+          # assertion that the app is still universal.
           a = Path('app/build.gradle.kts')
           t = a.read_text()
-          for old, new in (
-              ('include("armeabi-v7a", "arm64-v8a", "x86_64")', 'include("arm64-v8a")'),
-              ('isUniversalApk = true', 'isUniversalApk = false'),
-          ):
-              if old not in t:
-                  raise SystemExit("missing in app/build.gradle.kts: %r" % old)
-              t = t.replace(old, new, 1)
+          t = t.replace('include("armeabi-v7a", "arm64-v8a", "x86_64")', 'include("arm64-v8a")', 1)
+          t = t.replace('isUniversalApk = true', 'isUniversalApk = false', 1)
           a.write_text(t)
+          if 'include("arm64-v8a")' not in t:
+              raise SystemExit("ABI splits were not narrowed to arm64-v8a")
+          if 'isUniversalApk = false' not in t:
+              raise SystemExit("the universal APK is still enabled")
           print("patched")
           PY
           grep -Fx 'extra["bitchordVersionCode"] = 100' build.gradle.kts
@@ -126,11 +131,13 @@ jobs:
         run: |
           set -euo pipefail
           cat > notes.md <<'NOTES'
-          Beatify 1.48.20. Light theme only, no other change.
+          Beatify 1.48.20. Light theme, and the picture behind immersive lyrics.
 
           The player was choosing its colours from the album art. A bright cover gave a pale panel, a dark cover gave a dark panel with white text, and a full-screen canvas kept white controls over a pale picture. So in light theme the same screen looked like light theme on one track and like dark theme on the next.
 
           Now the player is light in light theme whatever the cover is, with dark text and dark controls on it, and a canvas takes a pale wash instead of keeping white controls. Dark theme is unchanged.
+
+          Immersive fullscreen lyrics used to sit on a two-colour gradient taken from the album art, which read as a wash rather than as the artwork. They now stand on the sleeve itself, sharp, held back with a soft dark layer so the words still read over a bright cover.
 
           Downloads: Beatify-1.48.20.apk, arm64-v8a, same signing key, installs straight over 1.48.19.
           NOTES
