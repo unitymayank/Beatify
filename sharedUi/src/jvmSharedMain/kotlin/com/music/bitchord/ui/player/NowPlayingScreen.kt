@@ -3014,20 +3014,22 @@ fun NowPlayingScreen(
                     animationSpec = tween(durationMillis = BDT.speedMs(360), easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
                 )
-                // A full-screen Spotify Canvas is its own backdrop in every
-                // theme: washing it out to the page colour would fight the video.
-                val lightPlayer = lightSurface && fullArtworkBackdropAlpha < 0.5f && !spotifyCanvasPresentation
-                // Light theme paints the deck from the sleeve's palette instead of the
-                // page surface, and takes the ink from what that gradient came out as.
-                // Panels keep the older rule: they have a backdrop of their own.
-                val lightDeck = if (lightSurface && !spotifyCanvasPresentation && !lyricsOpen && !queueOpen) {
+                // Light theme is light in every presentation of the main player,
+                // whatever the sleeve. It used to follow the cover instead: a bright
+                // cover gave a pale panel and a dark one gave a dark panel with white
+                // ink, so the same screen in the same theme looked like two different
+                // themes from one track to the next. The deck is always the light one
+                // now and the chrome on it always dark. A full-screen canvas keeps its
+                // video but takes the same pale wash and the same dark ink, rather than
+                // keeping dark-theme chrome over a washed-out picture.
+                val lightMainPlayer = lightSurface && !lyricsOpen && !queueOpen
+                val lightDeck = if (lightMainPlayer && !spotifyCanvasPresentation) {
                     rememberLightDeck(blurPalette.colors, MaterialTheme.colorScheme.surface)
                 } else {
                     null
                 }
                 PlayerInk.c = when {
-                    lightDeck != null -> lightDeck.ink
-                    lightPlayer -> Color(0xFF111111)
+                    lightMainPlayer -> Color(0xFF111111)
                     else -> Color.White
                 }
                 HeartPulse.playing = isPlaying
@@ -3100,6 +3102,12 @@ fun NowPlayingScreen(
                             .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
                             .graphicsLayer { alpha = fullArtworkBackdropAlpha },
                     )
+                    // Light theme over a full-screen canvas: the video stays, under a
+                    // pale wash, because dark ink on an untouched video is unreadable and
+                    // white ink is exactly what made the light theme look like the dark one.
+                    if (lightMainPlayer && spotifyCanvasPresentation) {
+                        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.55f)))
+                    }
                     // Painted over the blurred cover rather than under it: in Light
                     // theme the deck is the backdrop, and the blur of a bright sleeve
                     // was what the white chrome disappeared into.
