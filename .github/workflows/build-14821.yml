@@ -1,0 +1,146 @@
+# Beatify 1.48.21 — the constellation walk.
+#
+# Dev: the reference crosses the frame from one side to the other, but the chain
+# in the app heads off in any direction. The walk searched the whole height of
+# the band for clearance, so a step could climb as far as it travelled and the
+# line stopped reading as a crossing. The band it may wander in is now shallow
+# (0.22 stage units, about what the reference HTML uses), so the chain sweeps
+# left to right and only dips and rises a little on the way. Direction is still
+# fixed within a line and alternates between lines.
+#
+# One file changes: ConstellationLyrics.kt. Same pipeline as 1.48.20: arm64
+# only, signed with the repo's key, published to Dev's own releases.
+name: Beatify 1.48.21 constellation walk
+on:
+  workflow_dispatch:
+  push:
+    branches: [corrections-batch]
+    paths: [.github/workflows/build-14821.yml]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Measure disk and remove unrelated toolchains
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc
+          df -h /
+      - name: Bump the version and narrow to arm64
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path('build.gradle.kts')
+          s = p.read_text()
+          for old, new in (
+              ('extra["bitchordVersionCode"] = 100', 'extra["bitchordVersionCode"] = 101'),
+              ('extra["bitchordVersionName"] = "1.48.20"', 'extra["bitchordVersionName"] = "1.48.21"'),
+          ):
+              if old in s:
+                  s = s.replace(old, new, 1)
+          p.write_text(s)
+          if 'extra["bitchordVersionCode"] = 101' not in s:
+              raise SystemExit("versionCode was not set to 101")
+          if 'extra["bitchordVersionName"] = "1.48.21"' not in s:
+              raise SystemExit("versionName was not set to 1.48.21")
+
+          # The 1.48.19 build committed its own arm64 narrowing back to the branch,
+          # so this has to be a no-op when it is already in place rather than an
+          # assertion that the app is still universal.
+          a = Path('app/build.gradle.kts')
+          t = a.read_text()
+          t = t.replace('include("armeabi-v7a", "arm64-v8a", "x86_64")', 'include("arm64-v8a")', 1)
+          t = t.replace('isUniversalApk = true', 'isUniversalApk = false', 1)
+          a.write_text(t)
+          if 'include("arm64-v8a")' not in t:
+              raise SystemExit("ABI splits were not narrowed to arm64-v8a")
+          if 'isUniversalApk = false' not in t:
+              raise SystemExit("the universal APK is still enabled")
+          print("patched")
+          PY
+          grep -Fx 'extra["bitchordVersionCode"] = 101' build.gradle.kts
+          grep -Fx 'extra["bitchordVersionName"] = "1.48.21"' build.gradle.kts
+      - name: Assemble the arm64 phone app
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleProdRelease --stacktrace --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' \
+            -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee /tmp/build.log
+          ls -l app/build/outputs/apk/prod/release/
+      - name: Sign and verify
+        env:
+          STORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keyfile=$(mktemp "$RUNNER_TEMP/beatify-key.XXXXXX")
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$STORE_BASE64" | base64 -d > "$keyfile"
+          unset STORE_BASE64
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          mapfile -t files < <(find app/build/outputs/apk/prod/release -maxdepth 1 -name '*.apk')
+          echo "Unsigned APK set: ${files[*]:-none}"
+          [[ ${#files[@]} == 1 ]]
+          mkdir -p out
+          target="out/Beatify-1.48.21.apk"
+          "$bt" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --v4-signing-enabled false --out "$target" "${files[0]}"
+          set +e
+          cert=$("$bt" verify --print-certs --verbose "$target" 2>&1)
+          rc=$?
+          set -e
+          echo "apksigner verify exit code: $rc"
+          [ "$rc" -eq 0 ]
+          if printf '%s\n' "$cert" | grep -q 'certificate SHA-256 digest: 189859fd560746205da597f3f4525ea73ce89d6b4f860d440a82520a8486773e' \
+             && [ "$(printf '%s\n' "$cert" | grep -c 'certificate SHA-256 digest:')" -eq 1 ]; then
+            echo "Signer certificate check passed"
+          else
+            echo "Signer certificate check failed"
+            exit 1
+          fi
+          badging=$("$(dirname "$bt")/aapt2" dump badging "$target")
+          printf '%s\n' "$badging" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:|^native-code:" | head -5
+          printf '%s\n' "$badging" | grep -F "package: name='com.dev.beatify' versionCode='101' versionName='1.48.21'"
+          libs=$(unzip -l "$target" | awk '{print $4}' | grep -E '^lib/' || true)
+          printf '%s\n' "$libs" | awk -F/ '{print $2}' | sort -u
+          if printf '%s\n' "$libs" | grep -qE '^lib/(armeabi-v7a|x86|x86_64)/'; then
+            echo "APK carries native libraries for more than arm64-v8a"
+            exit 1
+          fi
+          echo "Size: $(stat -c %s "$target") bytes"
+          cd out && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Publish v1.48.21
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Beatify 1.48.21. Fullscreen lyrics only.
+
+          In Constellation the line of words now travels across the frame instead of heading off in any direction. The walk used to search the whole height for room, so a step could climb as far as it travelled; it now stays in a shallow band, about the one the reference uses, and sweeps from one side of the frame to the other with only a small dip and rise on the way. Direction is fixed within a line and alternates between lines.
+
+          Downloads: Beatify-1.48.21.apk, arm64-v8a, same signing key, installs straight over 1.48.20.
+          NOTES
+          gh release create v1.48.21 --latest --target "$GITHUB_SHA" --title 'Beatify 1.48.21' --notes-file notes.md out/Beatify-1.48.21.apk out/SHA256SUMS.txt
+      - name: Commit the version bump back to the branch
+        if: success()
+        run: |
+          set -euo pipefail
+          git config user.name "Beatify build"
+          git config user.email "actions@users.noreply.github.com"
+          git add build.gradle.kts app/build.gradle.kts
+          git commit -m "1.48.21" || echo "nothing to commit"
+          git push || echo "push skipped"
