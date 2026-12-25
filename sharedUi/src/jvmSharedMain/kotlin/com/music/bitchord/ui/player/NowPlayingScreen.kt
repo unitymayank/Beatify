@@ -2443,25 +2443,32 @@ fun NowPlayingScreen(
                                 )
                             }
                         } else if (fullscreenLyrics == FullscreenLyrics.IMMERSIVE) {
-                            // Immersive lyrics stand on the sleeve's own
-                            // colours, sharp: a wash down the screen from the
-                            // artwork's palette, its foot darkened enough to
-                            // keep white type legible.
-                            val colors = rememberArtworkColors(ambientBlurUrl).colors
-                            val top = colors.getOrNull(0) ?: Color.Black
-                            val middle = colors.getOrNull(1) ?: top
-                            Box(
-                                backgroundModifier.background(
-                                    Brush.verticalGradient(listOf(top, middle)),
-                                ),
-                            ) {
+                            // Immersive lyrics stand on the sleeve itself, sharp.
+                            // This used to be a two-colour wash taken from the
+                            // sleeve's palette, which read as a gradient rather
+                            // than as the artwork, and the artwork is what the
+                            // mode should show. The cover is held back with a
+                            // soft dark layer, heavier at the top and foot, so
+                            // the white type still reads over a bright sleeve.
+                            Box(backgroundModifier) {
+                                if (ambientBlurUrl != null) {
+                                    coil3.compose.AsyncImage(
+                                        model = ambientBlurUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    fullArtworkBlurContent(Modifier.fillMaxSize())
+                                }
                                 Box(
                                     Modifier
                                         .fillMaxSize()
                                         .background(
                                             Brush.verticalGradient(
-                                                0f to Color.Transparent,
-                                                1f to Color.Black.copy(alpha = 0.45f),
+                                                0f to Color.Black.copy(alpha = 0.40f),
+                                                0.45f to Color.Black.copy(alpha = 0.26f),
+                                                1f to Color.Black.copy(alpha = 0.52f),
                                             ),
                                         ),
                                 )
