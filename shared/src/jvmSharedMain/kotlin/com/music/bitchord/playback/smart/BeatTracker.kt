@@ -48,14 +48,16 @@ import kotlin.math.roundToInt
  */
 class BeatTracker(
     /**
-     * Where the model lives, resolved lazily.
+     * Where the model lives, resolved lazily, best first.
      *
-     * A path rather than a [Context]: this is the only thing the tracker ever
+     * Paths rather than a [Context]: this is the only thing the tracker ever
      * wanted the platform for, and each application already knows how to put
      * its own copy of the weights somewhere readable — downloaded on first use on
-     * Android, from the jar's resources on the desktop.
+     * Android, from the jar's resources on the desktop. More than one path is
+     * the listener's selected precision followed by the other downloaded one:
+     * if the first will not open or infer, the next is tried before giving up.
      */
-    private val modelPath: () -> String,
+    private val modelPaths: () -> List<String>,
     /** How many threads inference may use; the beat and downbeat pass is the expensive one. */
     private val inferenceThreads: () -> Int,
 ) {
@@ -72,18 +74,28 @@ class BeatTracker(
 
     @Volatile private var session: OrtSession? = null
     @Volatile private var sessionThreads = 0
+    @Volatile private var sessionPath: String? = null
+
+    /** Paths that would not open or infer, until the candidate list changes. */
+    private val failedPaths = mutableSetOf<String>()
+    private var failedFor: List<String> = emptyList()
     private val lock = Any()
 
-    /** Parsing the graph is far too expensive to repeat per track, so one session is kept. */
-    private fun session(): OrtSession? {
+    /**
+     * Parsing the graph is far too expensive to repeat per track, so one
+     * session is kept — keyed by path as well as threads, so switching the
+     * selected model actually switches the weights in use.
+     */
+    private fun session(rawPath: String): OrtSession? {
+        val path = File(rawPath).absolutePath
         val threads = inferenceThreads()
-        session?.takeIf { sessionThreads == threads }?.let { return it }
+        session?.takeIf { sessionThreads == threads && sessionPath == path }?.let { return it }
         synchronized(lock) {
-            session?.takeIf { sessionThreads == threads }?.let { return it }
+            session?.takeIf { sessionThreads == threads && sessionPath == path }?.let { return it }
             runCatching { session?.close() }
             session = null
+            sessionPath = null
             return runCatching {
-                val path = File(modelPath()).absolutePath
                 // The Android runtime is built with only the operators this model needs (see
                 // native/onnxruntime). ALL_OPT fuses nodes into contrib operators that are listed
                 // there too; should one ever be missing, BASIC_OPT keeps the graph to the model's
@@ -97,6 +109,7 @@ class BeatTracker(
                     .also {
                         session = it
                         sessionThreads = threads
+                        sessionPath = path
                     }
             }.onFailure { AnalysisLog.warn("Beat model unavailable; falling back to no grid", it) }
                 .getOrNull()
@@ -128,12 +141,10 @@ class BeatTracker(
         val melStarted = System.currentTimeMillis()
         val spectrogram = MelSpectrogram.compute(pcm) ?: return null
         val melMs = System.currentTimeMillis() - melStarted
-        val active = session() ?: return null
-
         val beatLogits = FloatArray(spectrogram.frames)
         val downbeatLogits = FloatArray(spectrogram.frames)
         val inferStarted = System.currentTimeMillis()
-        if (!infer(active, spectrogram, beatLogits, downbeatLogits)) return null
+        if (!inferWithFallback(spectrogram, beatLogits, downbeatLogits)) return null
         AnalysisLog.warn("mel ${melMs}ms (${spectrogram.frames} frames) " +
                 "infer ${System.currentTimeMillis() - inferStarted}ms",
         )
@@ -167,6 +178,35 @@ class BeatTracker(
                 beatFrames.map { frame -> beatLogits.getOrElse(frame.roundToInt()) { 0f }.toDouble() },
             ),
         )
+    }
+
+    /**
+     * Tries each candidate model in order until one opens and infers. A model
+     * that fails is remembered against this candidate list, so a corrupt or
+     * incompatible download costs one attempt, not one per track; downloading
+     * or selecting another model changes the list and clears the memory.
+     */
+    private fun inferWithFallback(
+        spectrogram: MelSpectrogram.Spectrogram,
+        beatLogits: FloatArray,
+        downbeatLogits: FloatArray,
+    ): Boolean {
+        val candidates = runCatching { modelPaths() }.getOrDefault(emptyList())
+        synchronized(lock) {
+            if (candidates != failedFor) {
+                failedPaths.clear()
+                failedFor = candidates
+            }
+        }
+        for (path in candidates) {
+            synchronized(lock) { if (path in failedPaths) continue }
+            val active = session(path)
+            if (active != null && infer(active, spectrogram, beatLogits, downbeatLogits)) return true
+            AnalysisLog.warn("Beat model $path failed; trying the next downloaded model")
+            synchronized(lock) { failedPaths += path }
+            release()
+        }
+        return false
     }
 
     /**
@@ -224,6 +264,7 @@ class BeatTracker(
             runCatching { session?.close() }
             session = null
             sessionThreads = 0
+            sessionPath = null
         }
     }
 
@@ -238,6 +279,14 @@ class BeatTracker(
          * keeps a model under its file name and would keep serving the stale copy.
          */
         const val MODEL_ASSET = "beat_this_final0_q8.onnx"
+
+        /**
+         * The same final0 checkpoint at full float precision, for listeners who
+         * pick it in Settings. Identical input/output shapes to [MODEL_ASSET];
+         * it additionally needs the ConstantOfShape, Equal and Where operators
+         * in the trimmed Android runtime (see native/onnxruntime).
+         */
+        const val PRO_MODEL_ASSET = "beat_this_final0.onnx"
 
         /** The broken earlier export, whose unpacked copy is deleted on first use of the new one. */
         const val RETIRED_MODEL_ASSET = "beat_this_int8.onnx"
