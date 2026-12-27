@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -314,8 +315,17 @@ dotRow(activeColor.copy(alpha = alpha), filled.coerceAtMost(size.width))
                 ),
             exit = fadeOut(com.music.bitchord.ui.design.bdtTween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)),
         ) {
-            // Outside the dodge, so in plain white rather than its grey ink.
-            MixSheen(height = height, color = if (vibrant) Color.White.copy(alpha = 0.92f) else activeColor)
+            // Outside the dodge, so in plain white rather than its grey ink —
+            // except on the light deck, where white would vanish: there the
+            // sheen takes the bar's own dark ink.
+            MixSheen(
+                height = height,
+                color = if (vibrant && PlayerInk.c.luminance() > 0.5f) {
+                    Color.White.copy(alpha = 0.92f)
+                } else {
+                    activeColor
+                },
+            )
         }
     }
 }

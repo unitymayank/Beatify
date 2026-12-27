@@ -237,8 +237,13 @@ fun FullArtworkBlurBackdrop(
 internal fun FullArtworkBlurBackdrop(
     image: ImageBitmap?, modifier: Modifier, mix: AutoMixAmbientMix?, currentIsOutgoing: Boolean,
     immediate: Boolean = false,
+    // Light theme's main player: the same blurred cover, lightened instead of
+    // darkened, under dark ink. The wash itself is the caller's (see
+    // rememberLightBlurWash); here the dark scrim simply stands down, and the
+    // pre-artwork fallback is light so the player never flashes black.
+    lightened: Boolean = false,
 ) {
-    Box(modifier = modifier.fillMaxSize().background(FallbackBackdrop)) {
+    Box(modifier = modifier.fillMaxSize().background(if (lightened) LightFallbackBackdrop else FallbackBackdrop)) {
         val history = remember { BlurLayers() }
         val heldTarget = remember(mix) {
             if (mix == null) null else history.target ?: cachedFullArtworkBlur(mix.outgoingUrl)
@@ -261,8 +266,11 @@ internal fun FullArtworkBlurBackdrop(
 
         // Everything on this is white: the lyrics, the queue and the main
         // player's controls. Preserve the cover's colour and layout, but keep
-        // bright sleeves from lowering contrast.
-        Canvas(Modifier.fillMaxSize()) { drawRect(brush = FullArtworkScrim) }
+        // bright sleeves from lowering contrast. The lightened player carries
+        // dark ink and its own white wash, so no dark scrim there.
+        if (!lightened) {
+            Canvas(Modifier.fillMaxSize()) { drawRect(brush = FullArtworkScrim) }
+        }
     }
 }
 
@@ -571,6 +579,9 @@ private val FullArtworkScrim = Brush.verticalGradient(
 
 /** Drawn only until an artwork has been read — never a colour anyone chose. */
 private val FallbackBackdrop = Color(0xFF121212)
+
+/** The lightened player's pre-artwork fallback: pale, so it never flashes black. */
+private val LightFallbackBackdrop = Color(0xFFE8E2DC)
 
 /** A screen cannot recover detail discarded here; small is the performance feature. */
 private const val FULL_BLUR_SOURCE_PX = 128

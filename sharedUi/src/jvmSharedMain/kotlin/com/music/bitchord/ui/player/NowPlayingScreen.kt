@@ -2057,6 +2057,9 @@ fun NowPlayingScreen(
     // Opening lyrics/queue, and rotating into or out of landscape, therefore
     // reuse the same tiny pre-blurred bitmap instead of running a screen-sized
     // effect.
+    // The light theme's main player stands on the blurred cover too (lightened),
+    // so its blur is prepared like the simple theme's, not only for panels.
+    val lightPlayerSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val ambient = rememberAutoMixAmbient(coverEntry, remoteArt, artworkGate)
     val ambientBlurUrl = remoteArt ?: ambient.incoming?.resolvedUrl
     val blurSeed = ambient.incoming?.blur
@@ -2067,7 +2070,7 @@ fun NowPlayingScreen(
         seed = blurSeed,
         currentSelectionOnly = ambient.direct != null,
         prepare = playerTheme == PlayerTheme.SIMPLE || landscape || tabletArtworkBackdrop ||
-            lyricsOpen || queueOpen || playerPrewarmStage >= 1,
+            lightPlayerSurface || lyricsOpen || queueOpen || playerPrewarmStage >= 1,
     )
     val blurMix = ambient.mixFor(blurSeed != null)
     val heldBlurAvailable = remember(blurMix) {
@@ -2086,6 +2089,11 @@ fun NowPlayingScreen(
     val currentBlurSnapKey = rememberUpdatedState(blurSnapKey)
     val currentBlurIsOutgoing = rememberUpdatedState(coverEntry == blurMix?.outgoing)
     val directBlur = rememberUpdatedState(ambient.direct != null)
+    // Light main player only: panels over the blur keep the dark scrim and
+    // white ink in both themes, as they always have.
+    val currentLightBlur = rememberUpdatedState(
+        lightPlayerSurface && !landscape && !musicFullscreen && !lyricsOpen && !queueOpen,
+    )
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
             key(currentBlurSnapKey.value) {
@@ -2093,6 +2101,7 @@ fun NowPlayingScreen(
                     currentFullArtworkBlurImage.value, backdropModifier,
                     currentBlurMix.value, currentBlurIsOutgoing.value,
                     immediate = directBlur.value,
+                    lightened = currentLightBlur.value,
                 )
             }
         }
@@ -3002,40 +3011,39 @@ fun NowPlayingScreen(
                 val legacyMeshBackdrop = !tabletArtworkBackdrop && !spotifyCanvasPresentation &&
                     playerTheme == PlayerTheme.LEGACY
                 val artworkMeshBackdrop = !tabletArtworkBackdrop && playerTheme == PlayerTheme.DEFAULT && BeatifyFlags.fullArt
-                val lightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-                // Light theme over a bright sleeve: the blurred-cover backdrop
-                // goes light-on-light, scrim or not. Take the flat washed
-                // player there instead; dark sleeves keep the blur. Dark theme
-                // never takes this branch, so it ships unchanged.
+                val lightSurface = lightPlayerSurface
+                val lightMainPlayer = lightSurface && !lyricsOpen && !queueOpen
+                // Light theme over a bright sleeve: the panels' blurred-cover
+                // backdrop goes light-on-light under white ink, scrim or not.
+                // The main player is exempt — its blur is lightened under dark
+                // ink, where a bright sleeve only helps. Dark theme never
+                // takes this branch, so it ships unchanged.
                 val blurPalette = rememberArtworkColors(ambientBlurUrl)
-                // Hero art keeps its backdrop in light theme too (see
-                // lightMainPlayer below), bright sleeve or not — suppressing
-                // the blur there would leave black under the banner.
-                val brightBlurCover = lightSurface && !heroMode &&
+                val brightBlurCover = lightSurface && !lightMainPlayer &&
                     blurPalette.colors.map { it.luminance() }.average() > 0.5
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
-                        !legacyMeshBackdrop &&
-                        !brightBlurCover &&
-                        (tabletArtworkBackdrop || blurAvailable) &&
-                        (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
-                        (!artworkMeshBackdrop || lyricsOpen || queueOpen)
+                        // The light main player stands on its blurred cover in
+                        // every player style — no pale panel under the sleeve.
+                        (lightMainPlayer && blurAvailable && !spotifyCanvasPresentation) ||
+                        (!legacyMeshBackdrop &&
+                            !brightBlurCover &&
+                            (tabletArtworkBackdrop || blurAvailable) &&
+                            (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
+                            (!artworkMeshBackdrop || lyricsOpen || queueOpen))
                     ) 1f else 0f,
                     animationSpec = tween(durationMillis = BDT.speedMs(360), easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
                 )
-                // Light theme's deck is light only where the sleeve sits in a
-                // card. Full-bleed hero art is the artwork *as* the player —
-                // the same presentation a full-screen canvas gets — so it
-                // keeps the cover's own mesh/blur backdrop and white ink in
-                // both themes. Painting the pale deck over that backdrop left
-                // the bottom half washed near-white under a saturated cover,
-                // with the chrome dodging into it, while a canvas track in
-                // the same theme stayed full-cover and readable: two players
-                // in one theme, decided by whether the track had a clip.
-                val lightMainPlayer = lightSurface && !heroMode && !lyricsOpen && !queueOpen
-                val lightDeck = if (lightMainPlayer && !spotifyCanvasPresentation) {
-                    rememberLightDeck(blurPalette.colors, MaterialTheme.colorScheme.surface)
+                // Light theme, hero art included: the artwork fills the top
+                // clear and feathers into its own blurred continuation below,
+                // lightened by a white wash with dark ink on it — the cover's
+                // colours carry the whole screen, plainly lighter than the
+                // dark theme's darkened blur. Readability is the wash's alphas
+                // plus the chrome's guards (no colour-dodge on dark ink,
+                // floored alphas in PlayerChrome).
+                val lightBlurWash = if (lightMainPlayer && !spotifyCanvasPresentation) {
+                    rememberLightBlurWash()
                 } else {
                     null
                 }
@@ -3113,12 +3121,27 @@ fun NowPlayingScreen(
                             .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
                             .graphicsLayer { alpha = fullArtworkBackdropAlpha },
                     )
-                    // Painted over the blurred cover rather than under it: in Light
-                    // theme the deck is the backdrop, and the blur of a bright sleeve
-                    // was what the white chrome disappeared into.
-                    lightDeck?.let { deck ->
-                        Box(Modifier.fillMaxSize().background(deck.brush))
-                        Box(Modifier.fillMaxSize().background(deck.scrim))
+                    // Light theme over a full-screen canvas: the video stays,
+                    // lightened towards the controls the same way the blurred
+                    // cover is, because dark ink on an untouched video is
+                    // unreadable and white ink is exactly what made the light
+                    // theme look like the dark one.
+                    if (lightMainPlayer && spotifyCanvasPresentation) {
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.12f),
+                                        Color.White.copy(alpha = 0.78f),
+                                    ),
+                                ),
+                            ),
+                        )
+                    }
+                    // The wash over the blurred cover: this, not a pale panel,
+                    // is what makes the light player light.
+                    lightBlurWash?.let { wash ->
+                        Box(Modifier.fillMaxSize().background(wash))
                     }
                 }
 
