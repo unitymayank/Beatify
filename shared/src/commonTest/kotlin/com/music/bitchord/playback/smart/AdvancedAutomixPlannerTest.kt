@@ -215,6 +215,52 @@ class AdvancedAutomixPlannerTest {
     }
 
     @Test
+    fun relativeMajorMinorIsNotAKeyClash() {
+        // C major into A minor is the first move on the Camelot wheel (both
+        // 8), not a clash. Tempo is out of reach and neither side sings, so
+        // key was the only thing that could refuse the mix.
+        val current = track("a", 120.0, "C major", vocal = 0.1)
+        val next = track("b", 94.0, "A minor", vocal = 0.1)
+        val plan = plan(current, next, advanced = true)
+        assertEquals(TransitionStyle.DJ_FILTER, plan.transitionStyle)
+        assertFalse("unmixable-pair" in plan.policyReasons)
+    }
+
+    @Test
+    fun anEnergyJumpIsMixedShorterThanAFlatJoin() {
+        val flatOut = track("a", 120.0, "C major", vocal = 0.1)
+        val flatIn = track("b", 110.0, "C major", vocal = 0.1).copy(beatConfidence = 0.4)
+        val peakOut = flatOut.copy(
+            energyCurve = flatOut.energyCurve.map {
+                if (it.time > flatOut.contentEndTime - 6) it.copy(energy = 3.0) else it
+            },
+        )
+        val calmIn = flatIn.copy(
+            energyCurve = flatIn.energyCurve.map {
+                if (it.time < 12) it.copy(energy = 0.2) else it
+            },
+        )
+        val flat = plan(flatOut, flatIn, advanced = true)
+        val jump = plan(peakOut, calmIn, advanced = true)
+        assertTrue(
+            jump.fadeSeconds < flat.fadeSeconds,
+            "peak into calm should cut shorter: ${jump.fadeSeconds}s vs ${flat.fadeSeconds}s",
+        )
+    }
+
+    @Test
+    fun aHeavyStretchIsRiddenForFewerBeats() {
+        val current = track("a", 120.0, "C major", vocal = 0.1)
+        val gentle = plan(current, track("b", 114.0, "C major", vocal = 0.1).copy(beatConfidence = 0.4), advanced = true)
+        val heavy = plan(current, track("c", 102.0, "C major", vocal = 0.1).copy(beatConfidence = 0.4), advanced = true)
+        assertTrue(heavy.incomingPlaybackRate > 1.12, "fixture must actually stretch hard")
+        assertTrue(
+            heavy.fadeSeconds < gentle.fadeSeconds,
+            "a >12% stretch should not ride as long: ${heavy.fadeSeconds}s vs ${gentle.fadeSeconds}s",
+        )
+    }
+
+    @Test
     fun anAdvancedOverlapIsWholeBars() {
         val current = track("a", 120.0, "C major", vocal = 0.1)
         val next = track("b", 110.0, "G major", vocal = 0.1)
