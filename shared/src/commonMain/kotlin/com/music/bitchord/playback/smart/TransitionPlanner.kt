@@ -342,7 +342,40 @@ private fun splitKey(key: String): Pair<Int?, String?> {
     return KEY_INDEX[parts.firstOrNull()] to parts.getOrNull(1)
 }
 
+/**
+ * A key on the Camelot wheel: [number] 1..12 around the circle of fifths,
+ * [major] for the B ring, minor for the A ring. Null when the mode is unknown,
+ * because a bare pitch class sits on both rings at once.
+ */
+private data class CamelotKey(val number: Int, val major: Boolean)
+
+private fun camelotKey(key: String): CamelotKey? {
+    val (index, mode) = splitKey(key)
+    if (index == null) return null
+    val major = when (mode?.lowercase()) {
+        "major" -> true
+        "minor" -> false
+        else -> return null
+    }
+    // A minor key shares its number with its relative major, a minor third up:
+    // A minor and C major are both 8 on the wheel, which is the whole point of
+    // it — the pair every DJ mixes first. The old pitch-class distance called
+    // them three semitones apart and therefore a clash.
+    val relativeMajor = if (major) index else (index + 3) % 12
+    val fifths = (relativeMajor * 7) % 12
+    return CamelotKey(number = (fifths + 7) % 12 + 1, major = major)
+}
+
+/** Steps between two Camelot numbers, the short way round the wheel. */
+private fun camelotDistance(left: CamelotKey, right: CamelotKey): Int {
+    val raw = abs(left.number - right.number)
+    return min(raw, 12 - raw)
+}
+
 private fun keyDistance(left: String, right: String): Int? {
+    val leftCamelot = camelotKey(left)
+    val rightCamelot = camelotKey(right)
+    if (leftCamelot != null && rightCamelot != null) return camelotDistance(leftCamelot, rightCamelot)
     val (leftIndex, leftMode) = splitKey(left)
     val (rightIndex, rightMode) = splitKey(right)
     if (leftIndex == null || rightIndex == null) return null
@@ -350,13 +383,26 @@ private fun keyDistance(left: String, right: String): Int? {
     return pitchDistance + if (leftMode != null && rightMode != null && leftMode != rightMode) 1 else 0
 }
 
+/**
+ * Harmonic mixing as DJs practise it, on the Camelot wheel: the same number
+ * (relative major/minor), one step either way on the same ring (a fifth), or
+ * two steps up the same ring (the whole-tone energy boost). Anything else is
+ * a clash a long blend will make obvious.
+ */
 private fun harmonicallyCompatible(left: String, right: String): Boolean {
+    val leftCamelot = camelotKey(left)
+    val rightCamelot = camelotKey(right)
+    if (leftCamelot != null && rightCamelot != null) {
+        if (leftCamelot.number == rightCamelot.number) return true
+        if (leftCamelot.major != rightCamelot.major) return false
+        val steps = (rightCamelot.number - leftCamelot.number + 12) % 12
+        return steps == 1 || steps == 11 || steps == 2
+    }
     val (leftIndex, leftMode) = splitKey(left)
     val (rightIndex, rightMode) = splitKey(right)
     if (leftIndex == null || rightIndex == null) return false
     val distance = min((leftIndex - rightIndex + 12) % 12, (rightIndex - leftIndex + 12) % 12)
     if (leftMode != null && rightMode != null && leftMode != rightMode) return distance <= 1
-    // A fifth is as close as a second here: it is the move every DJ makes.
     return distance <= 2 || distance == 5
 }
 
@@ -1229,10 +1275,16 @@ private fun meanEnergy(curve: List<EnergySample>): Double {
     return if (count > 0) sum / count else 0.0
 }
 
+/** A window above this fraction of its own track's mean energy is a peak. */
+private const val PEAK_ENERGY = 1.3
+
 /**
  * How the energy either side of the join scales the overlap: 2 for a quiet
- * outro into a quiet intro, which wants a long blend, and 1 otherwise or
- * without evidence. Only ever lengthens: halving two peaks meeting made
+ * outro into a quiet intro, which wants a long blend; 0.5 for a peak meeting
+ * a calm passage either way round, where a long overlap only smears the
+ * arrival (quiet into loud) or drags the landing out (loud into quiet) — a
+ * DJ cuts those joins shorter and lets the energy step land; 1 otherwise or
+ * without evidence. Two peaks meeting are not shortened: halving those made
  * blends noticeably shorter than classic Automix, which read as a regression.
  */
 private fun energyScale(
@@ -1249,7 +1301,12 @@ private fun energyScale(
     val into = averageEnergy(nextAnalysis.energyCurve, entry, entry + window) ?: return 1.0
     val outLevel = out / traits.outgoingMeanEnergy
     val inLevel = into / traits.incomingMeanEnergy
-    return if (outLevel < CALM_ENERGY && inLevel < CALM_ENERGY) 2.0 else 1.0
+    return when {
+        outLevel < CALM_ENERGY && inLevel < CALM_ENERGY -> 2.0
+        outLevel > PEAK_ENERGY && inLevel < CALM_ENERGY -> 0.5
+        outLevel < CALM_ENERGY && inLevel > PEAK_ENERGY -> 0.5
+        else -> 1.0
+    }
 }
 
 /**
@@ -1301,13 +1358,19 @@ private fun adaptiveOverlap(
         // stops two unmatched grids flamming. Unmatched fallbacks deliberately
         // stay compact and vary by gesture; the old 10-12 second sweep made
         // every fallback sound like the same ordinary crossfade.
+        // A heavy stretch is audible the longer it rides: past about 12% the
+        // incoming vocal is plainly sped up or slowed down, so the blend is
+        // kept to two bars however well the pair otherwise agrees. The
+        // beatmatch itself is kept — dropping it would flam two kicks for
+        // the whole overlap instead.
+        val heavyStretch = !traits.tempoFar && abs(1.0 / ratio - 1.0) > 0.12
         val base = if (traits.tempoFar) {
             when (filterVariant) {
                 FilterTransitionVariant.SWEEP -> 12
                 FilterTransitionVariant.BASS_HANDOFF,
                 FilterTransitionVariant.ECHO_RIDE -> 8
             }
-        } else if (traits.keyClash || traits.vocalConflict) {
+        } else if (traits.keyClash || traits.vocalConflict || heavyStretch) {
             8
         } else {
             16
@@ -1829,6 +1892,20 @@ private fun mixPlan(
             (analysis.vocalActivityMask.isEmpty() || nextAnalysis.vocalActivityMask.isEmpty())
         ) VOCAL_MASK_MISSING_PROTECTION else 0.0,
     )
+    // The measured low-end handover point, as the phrase-bar plan already
+    // computes it. This plan used to leave the field at its 0.7 default, so
+    // the bass swap landed at the same fraction of every blend regardless of
+    // where either track's kick actually arrives or leaves.
+    val bassSwapFraction = bassSwapFractionFor(
+        analysis = analysis,
+        nextAnalysis = nextAnalysis,
+        transitionStart = transitionStart,
+        incomingCueTime = finalIncomingCueTime,
+        outgoingBeatSeconds = beatSeconds,
+        incomingBeatSeconds = if (alignedIncomingBpm > 0) 60 / alignedIncomingBpm else beatSeconds,
+        overlapSeconds = alignedOverlap,
+        overlapBeats = if (beatSeconds > 0) round(alignedOverlap / beatSeconds).toInt() else 0,
+    )
     val vocalSafeFallback = !sameBeatBlend && vocalOverlap >= VOCAL_SAFE_FALLBACK_THRESHOLD
     // No echo out: the only plans that ever asked for one were these unmatched
     // pairs, where repeats on the outgoing beat flam against the incoming grid
@@ -1849,6 +1926,7 @@ private fun mixPlan(
         pickupSeconds = pickupSeconds,
         transitionBeats = transitionBeats,
         bassSwap = sameBeatBlend || hasBassContent,
+        bassSwapFraction = bassSwapFraction,
         transitionStyle = if (sameBeatBlend) TransitionStyle.DJ_BLEND else TransitionStyle.DJ_FILTER,
         // The two styles are alternatives, not a scale: a matched pair hands the
         // low end over on a beat and otherwise stays open, while an unmatched
