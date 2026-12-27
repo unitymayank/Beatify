@@ -178,8 +178,10 @@ import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
+import com.music.bitchord.data.settings.AutomixBeatModel
 import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.playback.smart.AutomixModels
+import com.music.bitchord.playback.smart.ServerAutomix
 import com.music.bitchord.R
 import com.music.bitchord.data.sources.DeviceCodecs
 import com.music.bitchord.data.settings.AudioQuality
@@ -255,7 +257,10 @@ fun SettingsScreen(
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
     val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
-    val automixModels by AutomixModels.state.collectAsStateWithLifecycle()
+    val automixModelStates by AutomixModels.states.collectAsStateWithLifecycle()
+    val automixBeatModel by AppSettings.automixBeatModel.collectAsStateWithLifecycle()
+    val serverAutomix by AppSettings.serverAutomixEnabled.collectAsStateWithLifecycle()
+    val serverAutomixUrl by AppSettings.serverAutomixUrl.collectAsStateWithLifecycle()
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
     val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
@@ -382,7 +387,7 @@ fun SettingsScreen(
     var importStatus by remember { mutableStateOf<String?>(null) }
     var confirmImport by remember { mutableStateOf(false) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
-    var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
+    var confirmDeleteAutomixModel by remember { mutableStateOf<AutomixBeatModel?>(null) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
     val backupScope = rememberCoroutineScope()
@@ -443,6 +448,8 @@ fun SettingsScreen(
         }
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
+    var showServerAutomixUrlDialog by remember { mutableStateOf(false) }
+    var serverAutomixTest by remember { mutableStateOf<String?>(null) }
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
     val scrobbleScope = rememberCoroutineScope()
 
@@ -1123,57 +1130,76 @@ fun SettingsScreen(
             // and this row lets them be fetched ahead of time, retried after
             // a failure, or removed to free the space.
             val automixModelTitle = stringResource(R.string.automix_model)
-            row(automixModelTitle, "automix", "model", "download", "storage", "free space") {
-                val modelMb = (AutomixModels.totalBytes / 1_000_000).toInt()
-                when (val model = automixModels) {
-                    is AutomixModels.State.Downloading -> SettingsRow(
-                        icon = SfIcons.Download,
-                        title = automixModelTitle,
-                        subtitle = stringResource(
-                            R.string.automix_models_downloading,
-                            modelMb,
-                            (model.fraction * 100).toInt(),
-                        ),
-                    )
-                    // The action sits under the description rather than on the
-                    // right, where it squeezed the title and the text.
-                    AutomixModels.State.Failed -> SettingsRow(
-                        icon = SfIcons.Download,
-                        title = automixModelTitle,
-                        subtitleContent = {
-                            SubtitleWithAction(
-                                stringResource(R.string.automix_models_failed),
-                                stringResource(R.string.retry),
-                            )
-                        },
-                        onClick = AutomixModels::download,
-                        trailing = {},
-                    )
-                    AutomixModels.State.Ready -> SettingsRow(
-                        icon = SfIcons.Downloaded,
-                        title = automixModelTitle,
-                        subtitleContent = {
-                            SubtitleWithAction(
-                                stringResource(R.string.automix_model_ready, modelMb),
-                                stringResource(R.string.delete),
-                                actionColor = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        onClick = { confirmDeleteAutomixModel = true },
-                        trailing = {},
-                    )
-                    AutomixModels.State.Missing -> SettingsRow(
-                        icon = SfIcons.Download,
-                        title = automixModelTitle,
-                        subtitleContent = {
-                            SubtitleWithAction(
-                                stringResource(R.string.automix_model_missing),
-                                stringResource(R.string.automix_model_download, modelMb),
-                            )
-                        },
-                        onClick = AutomixModels::download,
-                        trailing = {},
-                    )
+            row(automixModelTitle, "automix", "model", "beat", "pro", "standard") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = automixModelTitle,
+                    subtitle = stringResource(R.string.automix_model_choice_footer),
+                    value = automixBeatModel.localizedLabel(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.AUTOMIX_BEAT_MODEL) },
+                )
+            }
+            // Each precision downloads, retries and deletes on its own; the
+            // selected one is used first and the other is the fallback. The
+            // shared vocal model rides along with whichever downloads first.
+            for (choice in AutomixBeatModel.entries) {
+                val choiceTitle = choice.localizedLabel()
+                row(choiceTitle, "automix", "model", "download", "storage", "free space") {
+                    val modelMb = (AutomixModels.totalBytes(choice) / 1_000_000).toInt()
+                    val selected = choice == automixBeatModel
+                    when (val model = automixModelStates[choice] ?: AutomixModels.State.Missing) {
+                        is AutomixModels.State.Downloading -> SettingsRow(
+                            icon = SfIcons.Download,
+                            title = choiceTitle,
+                            subtitle = stringResource(
+                                R.string.automix_models_downloading,
+                                modelMb,
+                                (model.fraction * 100).toInt(),
+                            ),
+                        )
+                        AutomixModels.State.Failed -> SettingsRow(
+                            icon = SfIcons.Download,
+                            title = choiceTitle,
+                            subtitleContent = {
+                                SubtitleWithAction(
+                                    stringResource(R.string.automix_models_failed),
+                                    stringResource(R.string.retry),
+                                )
+                            },
+                            onClick = { AutomixModels.download(choice) },
+                            trailing = {},
+                        )
+                        AutomixModels.State.Ready -> SettingsRow(
+                            icon = SfIcons.Downloaded,
+                            title = choiceTitle,
+                            subtitleContent = {
+                                SubtitleWithAction(
+                                    if (selected) {
+                                        stringResource(R.string.automix_model_selected) + " · " +
+                                            stringResource(R.string.automix_model_ready, modelMb)
+                                    } else {
+                                        stringResource(R.string.automix_model_ready, modelMb)
+                                    },
+                                    stringResource(R.string.delete),
+                                    actionColor = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            onClick = { confirmDeleteAutomixModel = choice },
+                            trailing = {},
+                        )
+                        AutomixModels.State.Missing -> SettingsRow(
+                            icon = SfIcons.Download,
+                            title = choiceTitle,
+                            subtitleContent = {
+                                SubtitleWithAction(
+                                    stringResource(R.string.automix_model_missing),
+                                    stringResource(R.string.automix_model_download, modelMb),
+                                )
+                            },
+                            onClick = { AutomixModels.download(choice) },
+                            trailing = {},
+                        )
+                    }
                 }
             }
             if (smartFade) {
@@ -1203,6 +1229,62 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.automix_performance_subtitle),
                         value = automixPerformance.localizedLabel(),
                         onClick = { onOpenChoice(SettingsChoiceKind.AUTOMIX_PERFORMANCE) },
+                    )
+                }
+            }
+            // Optional server analysis: off by default, listener's own server,
+            // audio only on unmetered networks. See ServerAutomix.
+            val serverAutomixTitle = stringResource(R.string.automix_server)
+            row(serverAutomixTitle, "automix", "server", "analysis") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = serverAutomixTitle,
+                    subtitle = stringResource(R.string.automix_server_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = serverAutomix,
+                            onCheckedChange = { on -> AppSettings.setServerAutomixEnabled(on); if (on) ServerAutomix.wake() },
+                        )
+                    },
+                    onClick = { val on = !serverAutomix; AppSettings.setServerAutomixEnabled(on); if (on) ServerAutomix.wake() },
+                )
+            }
+            if (serverAutomix) {
+                val serverUrlTitle = stringResource(R.string.automix_server_url)
+                row(serverUrlTitle, "automix", "server", "url") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = serverUrlTitle,
+                        subtitle = stringResource(R.string.automix_server_url_subtitle),
+                        value = serverAutomixUrl.ifBlank {
+                            stringResource(R.string.automix_server_url_missing)
+                        },
+                        onClick = { showServerAutomixUrlDialog = true },
+                    )
+                }
+            }
+            if (serverAutomix) {
+                val serverTestTitle = stringResource(R.string.automix_server_test)
+                val testingText = stringResource(R.string.automix_server_testing)
+                val okText = stringResource(R.string.automix_server_ok)
+                val failText = stringResource(R.string.automix_server_unreachable)
+                val noUrlText = stringResource(R.string.automix_server_url_missing)
+                row(serverTestTitle, "automix", "server", "test", "connection") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = serverTestTitle,
+                        subtitle = stringResource(R.string.automix_server_test_subtitle),
+                        value = serverAutomixTest ?: "",
+                        onClick = {
+                            serverAutomixTest = testingText
+                            ServerAutomix.testConnection { health ->
+                                serverAutomixTest = when (health) {
+                                    ServerAutomix.Health.OK -> okText
+                                    ServerAutomix.Health.UNREACHABLE -> failText
+                                    ServerAutomix.Health.NO_SERVER_URL -> noUrlText
+                                }
+                            }
+                        },
                     )
                 }
             }
@@ -2414,31 +2496,36 @@ if (wn) WhatsNewDialog { wn = false }
         )
     }
 
-    // Deleting also turns Automix off: left on, its next analysis pass would
-    // simply download the model again.
-    if (confirmDeleteAutomixModel) {
+    // Deleting the selected model with no fallback on disk also turns
+    // Automix off: left on, its next analysis pass would simply download it
+    // again. With the other model downloaded, Automix keeps working on it.
+    confirmDeleteAutomixModel?.let { choice ->
         AlertDialog(
-            onDismissRequest = { confirmDeleteAutomixModel = false },
+            onDismissRequest = { confirmDeleteAutomixModel = null },
             title = { Text(stringResource(R.string.automix_model_delete_title)) },
             text = {
                 Text(
                     stringResource(
                         R.string.automix_model_delete_warning,
-                        (AutomixModels.totalBytes / 1_000_000).toInt(),
+                        (AutomixModels.beatModel(choice).bytes / 1_000_000).toInt(),
                     ),
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    confirmDeleteAutomixModel = false
-                    AppSettings.setSmartFadeEnabled(false)
-                    AutomixModels.delete()
+                    confirmDeleteAutomixModel = null
+                    if (choice == AppSettings.automixBeatModel.value &&
+                        !AutomixModels.isDownloaded(choice.other)
+                    ) {
+                        AppSettings.setSmartFadeEnabled(false)
+                    }
+                    AutomixModels.delete(choice)
                 }) {
                     Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDeleteAutomixModel = false }) {
+                TextButton(onClick = { confirmDeleteAutomixModel = null }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -2518,6 +2605,37 @@ if (wn) WhatsNewDialog { wn = false }
             dismissButton = {
                 TextButton(onClick = { showPerformanceConfirmation = false }) {
                     Text(stringResource(R.string.not_yet))
+                }
+            },
+        )
+    }
+
+    if (showServerAutomixUrlDialog) {
+        var urlInput by remember { mutableStateOf(serverAutomixUrl) }
+        AlertDialog(
+            onDismissRequest = { showServerAutomixUrlDialog = false },
+            title = { Text(stringResource(R.string.automix_server_url)) },
+            text = {
+                OutlinedTextField(
+                    value = urlInput,
+                    onValueChange = { urlInput = it },
+                    label = { Text(stringResource(R.string.automix_server_url)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    AppSettings.setServerAutomixUrl(urlInput)
+                    ServerAutomix.wake()
+                    showServerAutomixUrlDialog = false
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showServerAutomixUrlDialog = false }) {
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )
@@ -2759,6 +2877,13 @@ private fun PlaybackVersion.subtitle(): String = stringResource(
 )
 
 @Composable
+private fun AutomixBeatModel.localizedLabel(): String = stringResource(
+    when (this) {
+        AutomixBeatModel.STANDARD -> R.string.automix_model_standard
+        AutomixBeatModel.PRO -> R.string.automix_model_pro
+    },
+)
+
 private fun AutomixPerformanceMode.localizedLabel(): String = stringResource(
     when (this) {
         AutomixPerformanceMode.EFFICIENT -> R.string.automix_mode_efficient
@@ -3572,6 +3697,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
     DOWNLOAD_QUALITY(R.string.download_quality),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
+    AUTOMIX_BEAT_MODEL(R.string.automix_model),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
     LYRICS_FONT(R.string.lyrics_font),
@@ -3674,6 +3800,27 @@ fun SettingsChoicePage(
                     footer = stringResource(R.string.automix_performance_warning),
                 ) { mode ->
                     AppSettings.setAutomixPerformanceMode(mode)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.AUTOMIX_BEAT_MODEL -> {
+                val selected by AppSettings.automixBeatModel.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = AutomixBeatModel.entries,
+                    selected = selected,
+                    label = { it.localizedLabel() },
+                    detail = {
+                        stringResource(
+                            when (it) {
+                                AutomixBeatModel.STANDARD -> R.string.automix_model_standard_detail
+                                AutomixBeatModel.PRO -> R.string.automix_model_pro_detail
+                            },
+                        )
+                    },
+                    footer = stringResource(R.string.automix_model_choice_footer),
+                ) { model ->
+                    AppSettings.setAutomixBeatModel(model)
                     onChosen()
                 }
             }
