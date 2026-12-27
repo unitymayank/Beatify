@@ -1209,9 +1209,16 @@ object AppSettings {
                 prefs.getString(KEY_AUTOMIX_BEAT_MODEL, null) ?: AutomixBeatModel.STANDARD.name,
             )
         }.getOrDefault(AutomixBeatModel.STANDARD)
-        serverAutomixEnabled.value = prefs.getBoolean(KEY_SERVER_AUTOMIX, false)
-        serverAutomixUrl.value = prefs.getString(KEY_SERVER_AUTOMIX_URL, DEFAULT_SERVER_AUTOMIX_URL)
-            ?: DEFAULT_SERVER_AUTOMIX_URL
+        // Guarded reads: an imported backup can carry these keys with the
+        // wrong type, and a ClassCastException here would take down every
+        // setting read after them. A blank URL means "not entered", which
+        // is the prefilled default, never an empty server.
+        serverAutomixEnabled.value = runCatching {
+            prefs.getBoolean(KEY_SERVER_AUTOMIX, false)
+        }.getOrDefault(false)
+        serverAutomixUrl.value = runCatching {
+            prefs.getString(KEY_SERVER_AUTOMIX_URL, null)
+        }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_SERVER_AUTOMIX_URL
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
@@ -1619,8 +1626,11 @@ object AppSettings {
     }
 
     fun setServerAutomixUrl(value: String) {
-        serverAutomixUrl.value = value.trim()
-        prefs.edit().putString(KEY_SERVER_AUTOMIX_URL, value.trim()).apply()
+        // Blank restores the prefilled default rather than storing an
+        // empty server the toggle would then silently do nothing with.
+        val url = value.trim().takeIf { it.isNotEmpty() } ?: DEFAULT_SERVER_AUTOMIX_URL
+        serverAutomixUrl.value = url
+        prefs.edit().putString(KEY_SERVER_AUTOMIX_URL, url).apply()
     }
 
     fun setSkipSilence(value: Boolean) {
@@ -2601,7 +2611,14 @@ object AppSettings {
         val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
         prefs.edit().apply {
             clear()
-            val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
+            // Server Automix is forced off on import, whatever the backup
+            // says: restoring a file must never silently start sending
+            // track ids (and, on Wi-Fi, audio) to a server — possibly one
+            // the backup's author chose. The URL may restore; enabling is
+            // a fresh, explicit choice on this device.
+            val incoming = values.filterKeys {
+                it !in SECRETS && it !in DEVICE_LOCAL && it != KEY_SERVER_AUTOMIX
+            } + (KEY_SERVER_AUTOMIX to false)
             (kept + incoming).forEach { (key, value) ->
                 when (value) {
                     is Boolean -> putBoolean(key, value)
