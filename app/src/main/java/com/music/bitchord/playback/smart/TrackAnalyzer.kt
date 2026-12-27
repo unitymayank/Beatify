@@ -84,6 +84,10 @@ class TrackAnalyzer(
             AutomixModels.beatPaths()
         },
         inferenceThreads = { AppSettings.automixPerformanceMode.value.inferenceThreads },
+        // Same-size corrupt copies are invisible to AutomixModels' size
+        // check; a tracker failure is where they surface, so that is where
+        // the hash verification and refetch are hooked.
+        onModelFailure = { path -> AutomixModels.onModelFailure(path) },
     )
     private val vocals = VocalTracker(
         modelPath = { AutomixModels.path(AutomixModels.VOCALS) },
@@ -168,6 +172,23 @@ class TrackAnalyzer(
 
     /** Tracks whose result came from [analyzeHead] and is waiting to be superseded. */
     private val provisional = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * The last server analysis merged for each track, kept so it can be
+     * re-merged over the on-phone whole-track result when that lands later
+     * (and vice versa). Without it, whichever of the server and the phone
+     * finished second overwrote the first one's evidence wholesale.
+     */
+    private val serverResults = ConcurrentHashMap<String, TrackAnalysis>()
+
+    /**
+     * Guards publishing into [results]/[provisional]/[serverResults]. The
+     * server callback, the analysis executor and head passes all publish
+     * from different threads; merging against a snapshot taken outside the
+     * lock and then writing unconditionally lost whichever result landed
+     * in between.
+     */
+    private val publishLock = Any()
 
     /**
      * Cached prefix size, in bytes, at the last head attempt on each
@@ -368,14 +389,39 @@ class TrackAnalyzer(
         // analysis and an upload is allowed (see ServerAutomix).
         ServerAutomix.maybeFetch(
             trackId = trackId,
+            expectedDurationSeconds = durationSeconds,
             audio = { serverAudioBytes(analysisUri, local, complete.firstOrNull()) },
             current = { results[trackId] },
             onAnalysis = { merged ->
-                results[trackId] = merged
-                provisional.remove(trackId)
-                store.save(trackId, merged)
+                // Merge against whatever is current *now*, under the lock:
+                // [merged] was built over the result current when the server
+                // answered, and a whole-track pass may have landed since.
+                // Re-merging over a finished local result keeps both sides'
+                // evidence instead of overwriting the phone's with a merge
+                // that never saw it.
+                val published = synchronized(publishLock) {
+                    val current = results[trackId]
+                    val wasProvisional = trackId in provisional
+                    val toPublish = if (current != null && current.isUsable && !wasProvisional) {
+                        ServerAutomix.merge(merged, current)
+                    } else {
+                        merged
+                    }
+                    serverResults[trackId] = merged
+                    results[trackId] = toPublish
+                    // A provisional head result stays provisional until the
+                    // whole-track pass lands, even with server evidence
+                    // merged over it: clearing the flag here made the
+                    // recorded result look finished and the whole-track
+                    // pass — the only source of the outro, mix-out anchor
+                    // and vocal windows — never ran. The whole pass
+                    // re-merges [serverResults] over itself when it lands.
+                    if (!wasProvisional) provisional.remove(trackId)
+                    toPublish
+                }
+                store.save(trackId, published)
                 restoreAttempted.add(trackId)
-                Log.d(TAG, "Server analysis for $trackId: bpm=${merged.bpm} conf=${merged.beatConfidence}")
+                Log.d(TAG, "Server analysis for $trackId: bpm=${published.bpm} conf=${published.beatConfidence}")
             },
         )
 
@@ -467,20 +513,29 @@ class TrackAnalyzer(
                     val outcome = analyze(trackId, analysisUri, durationSeconds)
                     val whole = outcome.analysis
                     if (whole != null) {
-                        results[trackId] = whole
+                        // Re-merge any server evidence that arrived while
+                        // this pass ran (or before it, over the provisional
+                        // head result): publishing [whole] alone would throw
+                        // the server's half away.
+                        val published = synchronized(publishLock) {
+                            val server = serverResults[trackId]
+                            val toPublish = server?.let { ServerAutomix.merge(it, whole) } ?: whole
+                            results[trackId] = toPublish
+                            toPublish
+                        }
                         AppSettings.automixEngine.value = if (whole.bpm > 0.0) {
                             "Models loaded. Last song analysed, tempo ${whole.bpm.toInt()} BPM"
                         } else {
                             "Last song analysed without a tempo (the beat model may not have loaded)"
                         }
-                        provisional.remove(trackId)
+                        synchronized(publishLock) { provisional.remove(trackId) }
                         shortDecodes.remove(trackId)
                         // Only the whole-track pass is persisted. A head result
                         // is missing everything past its window — the outro, the
                         // mix-out anchor, the energy curve — and storing one
                         // would freeze a deliberately partial answer in place of
                         // the complete one that supersedes it minutes later.
-                        store.save(trackId, whole)
+                        store.save(trackId, published)
                         restoreAttempted.add(trackId)
                     } else if (outcome.decodedShort &&
                         shortDecodes.merge(trackId, 1, Int::plus)!! >= MAX_SHORT_DECODE_ATTEMPTS
@@ -490,12 +545,16 @@ class TrackAnalyzer(
                         // session. Any provisional head result already published
                         // stays: a partial analysis beats an empty one.
                         Log.w(TAG, "Giving up on $trackId after $MAX_SHORT_DECODE_ATTEMPTS short decodes")
-                        if (trackId !in provisional) {
-                            results[trackId] = TrackAnalysis(
-                                status = TrackAnalysis.STATUS_READY,
-                                trackId = trackId,
-                                duration = durationSeconds,
-                            )
+                        synchronized(publishLock) {
+                            // Never overwrite a usable (e.g. server) result
+                            // that landed while this pass was failing.
+                            if (trackId !in provisional && results[trackId]?.isUsable != true) {
+                                results[trackId] = TrackAnalysis(
+                                    status = TrackAnalysis.STATUS_READY,
+                                    trackId = trackId,
+                                    duration = durationSeconds,
+                                )
+                            }
                         }
                     }
                 } else {
@@ -503,8 +562,19 @@ class TrackAnalyzer(
                     // thread can never see a provisional result that is not
                     // flagged as one.
                     analyzeHead(trackId, analysisUri, durationSeconds, headRendition!!)?.let { head ->
-                        provisional.add(trackId)
-                        results[trackId] = head
+                        synchronized(publishLock) {
+                            val current = results[trackId]
+                            // A finished result (whole-track or server) that
+                            // landed while the head decoded outranks the head;
+                            // server evidence merges over the head instead of
+                            // being overwritten by it.
+                            if (current == null || !current.isUsable || trackId in provisional) {
+                                provisional.add(trackId)
+                                val server = serverResults[trackId]
+                                results[trackId] =
+                                    server?.let { ServerAutomix.merge(it, head) } ?: head
+                            }
+                        }
                     }
                 }
             } catch (error: Throwable) {
@@ -521,13 +591,18 @@ class TrackAnalyzer(
                 if (usableComplete) {
                     // Recorded as ready-but-empty so a track that cannot be
                     // analysed is not retried on every tick for the rest of the
-                    // session.
-                    results[trackId] = TrackAnalysis(
-                        status = TrackAnalysis.STATUS_READY,
-                        trackId = trackId,
-                        duration = durationSeconds,
-                    )
-                    provisional.remove(trackId)
+                    // session — unless a usable result (server or an earlier
+                    // pass) already landed, which a failure must not erase.
+                    synchronized(publishLock) {
+                        if (results[trackId]?.isUsable != true) {
+                            results[trackId] = TrackAnalysis(
+                                status = TrackAnalysis.STATUS_READY,
+                                trackId = trackId,
+                                duration = durationSeconds,
+                            )
+                            provisional.remove(trackId)
+                        }
+                    }
                 }
             } finally {
                 running.remove(trackId)
@@ -555,17 +630,34 @@ class TrackAnalyzer(
         rendition: AudioCache.Rendition?,
     ): ByteArray? = runCatching {
         if (local) {
+            // Refuse an oversized file from its declared length before
+            // reading any of it, when the provider knows the length.
+            val declared = runCatching {
+                resolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+            }.getOrNull()
+            if (declared != null && declared > ServerAutomix.MAX_UPLOAD_BYTES) return@runCatching null
             resolver.openInputStream(uri)?.use { input ->
-                // Bounded: a huge local file must be refused, not read into
-                // memory first and measured afterwards.
-                val buffer = ByteArray(ServerAutomix.MAX_UPLOAD_BYTES + 1)
-                var offset = 0
-                while (offset < buffer.size) {
-                    val read = input.read(buffer, offset, buffer.size - offset)
-                    if (read <= 0) break
-                    offset += read
+                // Read in chunks into a growing buffer: allocating the full
+                // 25 MB cap up front for every small local file was pure
+                // heap churn, and a short/partial read must not silently
+                // become a truncated upload that poisons the server cache.
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                var total = 0
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    if (read == 0) continue
+                    total += read
+                    if (total > ServerAutomix.MAX_UPLOAD_BYTES) return@runCatching null
+                    output.write(buffer, 0, read)
                 }
-                buffer.copyOf(offset).takeIf { it.size in 1..ServerAutomix.MAX_UPLOAD_BYTES }
+                // Verify against the declared length when there is one: a
+                // stream that ends early is a partial track, not an upload.
+                if (declared != null && declared > 0 && total.toLong() != declared) {
+                    return@runCatching null
+                }
+                output.toByteArray().takeIf { it.size in 1..ServerAutomix.MAX_UPLOAD_BYTES }
             }
         } else if (rendition != null && rendition.contentLength in 1..ServerAutomix.MAX_UPLOAD_BYTES) {
             val size = rendition.contentLength.toInt()
@@ -574,6 +666,8 @@ class TrackAnalyzer(
                 var offset = 0
                 while (offset < size) {
                     val read = source.readAt(offset.toLong(), bytes, offset, size - offset)
+                    // A short or failed read is a partial track: refuse the
+                    // upload rather than sending a truncated copy.
                     if (read <= 0) return@runCatching null
                     offset += read
                 }
