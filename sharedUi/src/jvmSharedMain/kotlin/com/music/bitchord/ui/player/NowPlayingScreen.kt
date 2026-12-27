@@ -3008,7 +3008,10 @@ fun NowPlayingScreen(
                 // player there instead; dark sleeves keep the blur. Dark theme
                 // never takes this branch, so it ships unchanged.
                 val blurPalette = rememberArtworkColors(ambientBlurUrl)
-                val brightBlurCover = lightSurface &&
+                // Hero art keeps its backdrop in light theme too (see
+                // lightMainPlayer below), bright sleeve or not — suppressing
+                // the blur there would leave black under the banner.
+                val brightBlurCover = lightSurface && !heroMode &&
                     blurPalette.colors.map { it.luminance() }.average() > 0.5
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
@@ -3021,15 +3024,16 @@ fun NowPlayingScreen(
                     animationSpec = tween(durationMillis = BDT.speedMs(360), easing = FastOutSlowInEasing),
                     label = "fullArtworkBackdropCrossfade",
                 )
-                // Light theme is light in every presentation of the main player,
-                // whatever the sleeve. It used to follow the cover instead: a bright
-                // cover gave a pale panel and a dark one gave a dark panel with white
-                // ink, so the same screen in the same theme looked like two different
-                // themes from one track to the next. The deck is always the light one
-                // now and the chrome on it always dark. A full-screen canvas keeps its
-                // video but takes the same pale wash and the same dark ink, rather than
-                // keeping dark-theme chrome over a washed-out picture.
-                val lightMainPlayer = lightSurface && !lyricsOpen && !queueOpen
+                // Light theme's deck is light only where the sleeve sits in a
+                // card. Full-bleed hero art is the artwork *as* the player —
+                // the same presentation a full-screen canvas gets — so it
+                // keeps the cover's own mesh/blur backdrop and white ink in
+                // both themes. Painting the pale deck over that backdrop left
+                // the bottom half washed near-white under a saturated cover,
+                // with the chrome dodging into it, while a canvas track in
+                // the same theme stayed full-cover and readable: two players
+                // in one theme, decided by whether the track had a clip.
+                val lightMainPlayer = lightSurface && !heroMode && !lyricsOpen && !queueOpen
                 val lightDeck = if (lightMainPlayer && !spotifyCanvasPresentation) {
                     rememberLightDeck(blurPalette.colors, MaterialTheme.colorScheme.surface)
                 } else {
@@ -3109,12 +3113,6 @@ fun NowPlayingScreen(
                             .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
                             .graphicsLayer { alpha = fullArtworkBackdropAlpha },
                     )
-                    // Light theme over a full-screen canvas: the video stays, under a
-                    // pale wash, because dark ink on an untouched video is unreadable and
-                    // white ink is exactly what made the light theme look like the dark one.
-                    if (lightMainPlayer && spotifyCanvasPresentation) {
-                        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.55f)))
-                    }
                     // Painted over the blurred cover rather than under it: in Light
                     // theme the deck is the backdrop, and the blur of a bright sleeve
                     // was what the white chrome disappeared into.
@@ -5135,7 +5133,7 @@ private fun MadeWithLoveFooter() {
     ) {
         androidx.compose.material3.Text(
             text = "MADE WITH LOVE by UNITYMAYANK",
-            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f),
+            color = PlayerInk.c.copy(alpha = 0.65f),
             fontSize = 10.sp,
             letterSpacing = 1.6.sp,
             modifier = Modifier.clickable { uri.openUri("https://github.com/unitymayank") },

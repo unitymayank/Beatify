@@ -58,12 +58,15 @@ fun rememberLightDeck(palette: List<Color>, surface: Color): LightDeck =
         val dominant = colors.maxByOrNull { c ->
             maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue)
         } ?: surface
-        val top = lerp(lerp(dominant, Color.White, 0.88f), surface, 0.12f)
-        val bottom = lerp(top, Color.White, 0.55f)
+        // Kept clearly tinted rather than washed to near-white: at 0.88/0.55
+        // towards white plus a white scrim, the panel read as blank paper
+        // under the sleeve and the grey chrome vanished into it.
+        val top = lerp(lerp(dominant, Color.White, 0.78f), surface, 0.12f)
+        val bottom = lerp(top, Color.White, 0.30f)
         LightDeck(
             brush = Brush.verticalGradient(listOf(top, bottom)),
             scrim = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.34f)),
+                listOf(Color.White.copy(alpha = 0.02f), Color.White.copy(alpha = 0.14f)),
             ),
             ink = Color(0xFF111111),
         )

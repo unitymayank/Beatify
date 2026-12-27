@@ -43,10 +43,12 @@ internal fun chromeWhite(alpha: Float): Color {
     // dark backdrop: the drop it takes there would only thin the text further.
     val ink = PlayerInk.c
     return ink.copy(
-        alpha = if (LocalPlayerChrome.current && ink.luminance() > 0.5f) {
-            alpha - CHROME_ALPHA_DROP
-        } else {
-            alpha
+        alpha = when {
+            LocalPlayerChrome.current && ink.luminance() > 0.5f -> alpha - CHROME_ALPHA_DROP
+            // Secondary dark ink at the white-ink alphas (0.5-0.55) fell under
+            // readable contrast on the light deck; floor it there.
+            ink.luminance() <= 0.5f -> alpha.coerceAtLeast(0.72f)
+            else -> alpha
         },
     )
 }
@@ -93,7 +95,13 @@ fun Modifier.additiveChrome(enabled: Boolean): Modifier =
  * Where the platform has no dodge the ink is added instead, as [additiveChrome].
  */
 internal fun Modifier.vibrantChrome(enabled: Boolean): Modifier =
-    if (!enabled || !BlendMode.ColorDodge.isSupported()) {
+    // Dodge brightens towards white, so on the light deck it erased the grey
+    // chrome ink entirely — seek dots, timestamps, speakers and the bottom
+    // row all dodged to the panel's own near-white. Dark ink means a light
+    // panel: draw plainly there, as [additiveChrome] already does.
+    if (!enabled || PlayerInk.c.luminance() <= 0.5f) {
+        this
+    } else if (!BlendMode.ColorDodge.isSupported()) {
         additiveChrome(enabled)
     } else {
         drawWithCache {
