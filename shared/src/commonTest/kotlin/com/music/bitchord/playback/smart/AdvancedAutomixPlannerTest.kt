@@ -261,6 +261,92 @@ class AdvancedAutomixPlannerTest {
     }
 
     @Test
+    fun camelotReadingIsAdvancedOnly() {
+        // C major / A minor are Camelot neighbours (both 8) but three
+        // semitones apart on the classic pitch-class rule. Advanced gets
+        // the wheel; classic plans must not change under it.
+        assertTrue(harmonicallyCompatible("C major", "A minor", advanced = true))
+        assertFalse(harmonicallyCompatible("C major", "A minor", advanced = false))
+        assertEquals(0, keyDistance("C major", "A minor", advanced = true))
+        assertEquals(4, keyDistance("C major", "A minor", advanced = false))
+        // The classic plan for the pair is therefore still the old one.
+        val current = track("a", 120.0, "C major", vocal = 0.1)
+        val next = track("b", 94.0, "A minor", vocal = 0.1)
+        assertTrue("unmixable-pair" in plan(current, next, advanced = false).policyReasons)
+        assertFalse("unmixable-pair" in plan(current, next, advanced = true).policyReasons)
+    }
+
+    @Test
+    fun keySpellingsNormalize() {
+        // Every spelling of A minor / C major the analyzer or server may send.
+        for (minor in listOf("A minor", "Am", "a minor", "A  minor", "8A", "8a")) {
+            assertEquals(9 to "minor", splitKey(minor), minor)
+            assertTrue(harmonicallyCompatible("C major", minor, advanced = true), minor)
+        }
+        for (major in listOf("C major", "c major", "C Maj", "8B")) {
+            assertEquals(0 to "major", splitKey(major), major)
+        }
+        // Accidentals in every notation, enharmonic equivalents included.
+        assertEquals(splitKey("C# minor"), splitKey("Db minor"))
+        assertEquals(splitKey("F♯m"), splitKey("Gb minor"))
+        assertEquals(10 to "major", splitKey("Bb major"))
+        assertEquals(10 to null, splitKey("B♭"))
+        assertEquals(11 to "major", splitKey("B major"))
+        assertEquals(1 to "major", splitKey("C # major"))
+        // Camelot codes round-trip against note names.
+        assertEquals(splitKey("F# minor"), splitKey("11A"))
+        assertEquals(splitKey("A major"), splitKey("11B"))
+        // Junk is no evidence, not a guess.
+        assertEquals(null to null, splitKey("H major"))
+        assertEquals(null to null, splitKey(""))
+        assertEquals(null to null, splitKey("13A"))
+    }
+
+    @Test
+    fun classicBassSwapFractionStaysFixed() {
+        // Same-beat blend with a low-end curve: classic keeps the fixed 0.7
+        // fraction; only Advanced measures the handover point.
+        val current = track("a", 120.0, "C major", vocal = 0.1, bass = 1.0)
+        val next = track("b", 118.0, "F♯ major", vocal = 0.1, bass = 1.0)
+        val classic = plan(current, next, advanced = false)
+        assertTrue(classic.bassSwap)
+        assertEquals(0.7, classic.bassSwapFraction, 1e-9)
+    }
+
+    @Test
+    fun aHeavyStretchCapsThePhraseSwitchToo() {
+        // The phrase-switch path sized its fade from the intro alone, so a
+        // >12% stretch rode the full sixteen beats (8s at 120 BPM).
+        val current = track("a", 120.0, "C major", vocal = 0.1)
+        val next = track("b", 102.0, "C major", vocal = 0.1)
+        val advanced = plan(current, next, advanced = true)
+        assertEquals(TransitionStyle.DJ_BLEND, advanced.transitionStyle)
+        assertTrue(advanced.incomingPlaybackRate > 1.12, "fixture must stretch hard")
+        assertTrue(
+            advanced.fadeSeconds <= 4.01,
+            "heavy stretch should cap the phrase fade at 8 beats: ${advanced.fadeSeconds}s",
+        )
+        // Classic keeps its uncapped phrase fade.
+        assertTrue(plan(current, next, advanced = false).fadeSeconds > advanced.fadeSeconds)
+    }
+
+    @Test
+    fun aKeyClashCapsTheSameBeatBlendToo() {
+        // Same-beat blend (tempi within 5%) that the phrase switch refuses
+        // for the key clash: the adaptive path's 8-beat clash length must
+        // cap it instead of the intro sizing it to the maximum.
+        val current = track("a", 120.0, "C major", vocal = 0.1, bass = 1.0)
+        val next = track("b", 118.0, "F♯ major", vocal = 0.1, bass = 1.0)
+        val advanced = plan(current, next, advanced = true)
+        assertEquals(TransitionStyle.DJ_BLEND, advanced.transitionStyle)
+        assertTrue(
+            advanced.fadeSeconds <= 4.01,
+            "key clash should cap the same-beat fade at 8 beats: ${advanced.fadeSeconds}s",
+        )
+        assertTrue(plan(current, next, advanced = false).fadeSeconds > advanced.fadeSeconds)
+    }
+
+    @Test
     fun anAdvancedOverlapIsWholeBars() {
         val current = track("a", 120.0, "C major", vocal = 0.1)
         val next = track("b", 110.0, "G major", vocal = 0.1)
