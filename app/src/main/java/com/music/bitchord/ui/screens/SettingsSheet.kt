@@ -2514,10 +2514,16 @@ if (wn) WhatsNewDialog { wn = false }
             confirmButton = {
                 TextButton(onClick = {
                     confirmDeleteAutomixModel = null
-                    if (choice == AppSettings.automixBeatModel.value &&
-                        !AutomixModels.isDownloaded(choice.other)
-                    ) {
-                        AppSettings.setSmartFadeEnabled(false)
+                    if (choice == AppSettings.automixBeatModel.value) {
+                        if (AutomixModels.isDownloaded(choice.other)) {
+                            // Move the selection to the model that is still
+                            // on disk, so the selected model is never the
+                            // deleted one (which the next analysis would
+                            // otherwise try to download again).
+                            AppSettings.setAutomixBeatModel(choice.other)
+                        } else {
+                            AppSettings.setSmartFadeEnabled(false)
+                        }
                     }
                     AutomixModels.delete(choice)
                 }) {
