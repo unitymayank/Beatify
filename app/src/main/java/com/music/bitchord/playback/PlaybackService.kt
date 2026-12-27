@@ -4422,6 +4422,23 @@ class PlaybackService : MediaLibraryService() {
         mediaItem?.mediaId?.let { id ->
             resolveLocalBitrate(id, mediaItem)
         }
+        // Server automix prefetch: ask about this track and the next queued
+        // one as soon as playback moves, so a sleeping free server wakes and
+        // analyses during this song instead of at the transition. Cache-first
+        // GET, upload only on unmetered, deduped per track (ServerAutomix).
+        if (AppSettings.serverAutomixEnabled.value) {
+            val idx = exoPlayer.currentMediaItemIndex
+            for (i in idx..minOf(idx + 1, exoPlayer.mediaItemCount - 1)) {
+                if (i < 0) continue
+                val item = exoPlayer.getMediaItemAt(i)
+                item.localConfiguration?.uri?.let { uri ->
+                    val dur = if (i == idx && exoPlayer.duration > 0) {
+                        exoPlayer.duration / 1000.0
+                    } else 0.0
+                    trackAnalyzer.request(item.mediaId, uri, dur)
+                }
+            }
+        }
 
         // A crossfade handoff never fires [formatListener] for the entering
         // track — [CrossfadeController] starts its decoder during ARMING,
