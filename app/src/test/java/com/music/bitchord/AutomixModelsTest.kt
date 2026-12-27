@@ -73,6 +73,69 @@ class AutomixModelsTest {
     }
 
     @Test
+    fun `pro downloads try hugging face first, standard tries the repository first`() {
+        // The Pro weights are not in the repository, so repository-first
+        // meant two guaranteed 404s before every Pro download.
+        assertTrue(
+            AutomixModels.sources(AutomixModels.BEAT_PRO).first()
+                .startsWith("https://huggingface.co/"),
+        )
+        assertTrue(
+            AutomixModels.sources(AutomixModels.BEAT_STANDARD).first()
+                .startsWith("https://raw.githubusercontent.com/"),
+        )
+        assertTrue(AutomixModels.sources(AutomixModels.VOCALS).none { "huggingface" in it })
+    }
+
+    @Test
+    fun `a deleted or fallback-covered model is not auto-fetched back`() {
+        // Deleted selected model, no fallback: stays deleted.
+        assertFalse(
+            AutomixModels.shouldFetchBeat(
+                selectedPresent = false, fallbackPresent = false,
+                suppressed = true, explicit = false,
+            ),
+        )
+        // Selected missing but the other model is on disk: the fallback
+        // covers analysis; no surprise download.
+        assertFalse(
+            AutomixModels.shouldFetchBeat(
+                selectedPresent = false, fallbackPresent = true,
+                suppressed = false, explicit = false,
+            ),
+        )
+        // Nothing on disk and nothing deleted: auto-fetch so Automix works.
+        assertTrue(
+            AutomixModels.shouldFetchBeat(
+                selectedPresent = false, fallbackPresent = false,
+                suppressed = false, explicit = false,
+            ),
+        )
+        // An explicit download or re-selection always fetches.
+        assertTrue(
+            AutomixModels.shouldFetchBeat(
+                selectedPresent = false, fallbackPresent = true,
+                suppressed = true, explicit = true,
+            ),
+        )
+        // Already on disk: nothing to fetch.
+        assertFalse(
+            AutomixModels.shouldFetchBeat(
+                selectedPresent = true, fallbackPresent = false,
+                suppressed = false, explicit = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `pro runtime operators are named for the trimmed runtime rebuild`() {
+        assertEquals(
+            listOf("ConstantOfShape", "Equal", "Where"),
+            AutomixModels.PRO_RUNTIME_OPS,
+        )
+    }
+
+    @Test
     fun `download fraction is clamped for the settings row`() {
         assertEquals(0f, AutomixModels.downloadFraction(0, 100))
         assertEquals(0.5f, AutomixModels.downloadFraction(50, 100))
