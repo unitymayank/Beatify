@@ -2884,6 +2884,7 @@ private fun AutomixBeatModel.localizedLabel(): String = stringResource(
     },
 )
 
+@Composable
 private fun AutomixPerformanceMode.localizedLabel(): String = stringResource(
     when (this) {
         AutomixPerformanceMode.EFFICIENT -> R.string.automix_mode_efficient
