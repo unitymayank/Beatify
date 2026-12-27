@@ -60,6 +60,14 @@ class BeatTracker(
     private val modelPaths: () -> List<String>,
     /** How many threads inference may use; the beat and downbeat pass is the expensive one. */
     private val inferenceThreads: () -> Int,
+    /**
+     * Told the path of a model that would not open, would not infer, or
+     * produced no usable grid, so the owner of the files can verify the copy
+     * on disk (same-size corruption is invisible to a size check) and
+     * refetch it if it is bad. A good copy must be left alone: a track with
+     * no beats and a transient inference failure land here too.
+     */
+    private val onModelFailure: (String) -> Unit = {},
 ) {
 
     /** A tracked grid on the analysed audio's own timeline, in seconds. */
@@ -76,10 +84,42 @@ class BeatTracker(
     @Volatile private var sessionThreads = 0
     @Volatile private var sessionPath: String? = null
 
-    /** Paths that would not open or infer, until the candidate list changes. */
-    private val failedPaths = mutableSetOf<String>()
-    private var failedFor: List<String> = emptyList()
+    /**
+     * Models that would not open or infer, keyed by path, with the file
+     * identity (size and mtime) and time of the failure. Not a permanent
+     * blacklist: a transient failure (memory pressure, a half-written copy)
+     * expires after [FAILED_RETRY_MS], and a replaced file — a refetch after
+     * corruption, a fresh download — has a new identity and is tried again
+     * at once, even though its path is unchanged.
+     */
+    private data class Failure(val fileKey: String, val failedAtMs: Long)
+
+    private val failedPaths = mutableMapOf<String, Failure>()
     private val lock = Any()
+
+    private fun fileKey(path: String): String {
+        val file = File(path)
+        return "${file.length()}|${file.lastModified()}"
+    }
+
+    /** True while [path]'s current file is the one that failed, recently. */
+    private fun isBlacklisted(path: String): Boolean {
+        val failure = synchronized(lock) { failedPaths[path] } ?: return false
+        if (failure.fileKey != fileKey(path) ||
+            System.currentTimeMillis() - failure.failedAtMs >= FAILED_RETRY_MS
+        ) {
+            synchronized(lock) { failedPaths.remove(path) }
+            return false
+        }
+        return true
+    }
+
+    private fun recordFailure(path: String) {
+        synchronized(lock) {
+            failedPaths[path] = Failure(fileKey(path), System.currentTimeMillis())
+        }
+        runCatching { onModelFailure(path) }
+    }
 
     /**
      * Parsing the graph is far too expensive to repeat per track, so one
@@ -144,18 +184,77 @@ class BeatTracker(
         val beatLogits = FloatArray(spectrogram.frames)
         val downbeatLogits = FloatArray(spectrogram.frames)
         val inferStarted = System.currentTimeMillis()
-        if (!inferWithFallback(spectrogram, beatLogits, downbeatLogits)) return null
+        val grid = gridWithFallback(spectrogram, beatLogits, downbeatLogits, offsetSeconds)
+            ?: return null
         AnalysisLog.warn("mel ${melMs}ms (${spectrogram.frames} frames) " +
                 "infer ${System.currentTimeMillis() - inferStarted}ms",
         )
+        return grid
+    }
 
+    /**
+     * Tries each candidate model in order until one opens, infers, and
+     * produces a usable grid. Falling back only on an exception was not
+     * enough: a corrupt or incompatible copy can infer "successfully" into
+     * NaN logits or a handful of beats, and that empty grid then stood for
+     * every track while a good fallback model sat unused on disk.
+     *
+     * A model that will not open or infer is remembered against its file
+     * identity for [FAILED_RETRY_MS] (see [failedPaths]), so it costs one
+     * attempt per window, not one per track, and a replaced copy is retried
+     * immediately. A model that infers but finds no usable grid is *not*
+     * blacklisted — the track may simply have no beats — but the next
+     * candidate is still tried for this track, and [onModelFailure] lets the
+     * file's owner hash-verify the copy in case it is corrupt.
+     *
+     * Logits are cleared between candidates: a failed inference can leave
+     * partial values behind, and the next model's peaks must not be read
+     * through the previous model's leftovers.
+     */
+    private fun gridWithFallback(
+        spectrogram: MelSpectrogram.Spectrogram,
+        beatLogits: FloatArray,
+        downbeatLogits: FloatArray,
+        offsetSeconds: Double,
+    ): Grid? {
+        val candidates = runCatching { modelPaths() }.getOrDefault(emptyList())
+        for (path in candidates) {
+            if (isBlacklisted(path)) continue
+            beatLogits.fill(0f)
+            downbeatLogits.fill(0f)
+            val active = session(path)
+            if (active == null || !infer(active, spectrogram, beatLogits, downbeatLogits)) {
+                AnalysisLog.warn("Beat model $path failed; trying the next downloaded model")
+                recordFailure(path)
+                release()
+                continue
+            }
+            val grid = gridFromLogits(beatLogits, downbeatLogits, offsetSeconds)
+            if (grid != null) return grid
+            AnalysisLog.warn("Beat model $path produced no usable grid; trying the next downloaded model")
+            runCatching { onModelFailure(path) }
+            release()
+        }
+        return null
+    }
+
+    /** A grid from one model's logits, or null when they carry no usable tempo. */
+    private fun gridFromLogits(
+        beatLogits: FloatArray,
+        downbeatLogits: FloatArray,
+        offsetSeconds: Double,
+    ): Grid? {
+        // NaN/Inf logits are a broken model, not a quiet track: peak picking
+        // comparisons against NaN are all false, which would otherwise let
+        // NaN frames through as beats.
+        if (beatLogits.any { !it.isFinite() } || downbeatLogits.any { !it.isFinite() }) return null
         val fps = MelSpectrogram.frameRate
         val beatFrames = pickPeaks(beatLogits)
         val beats = beatFrames.map { it / fps + offsetSeconds }
-        if (beats.size < MIN_BEATS) return null
+        if (beats.size < MIN_BEATS || beats.any { !it.isFinite() }) return null
 
         val bpm = tempoFromBeats(beats)
-        if (bpm <= 0) return null
+        if (!bpm.isFinite() || bpm <= 0) return null
 
         // Every downbeat is a beat. The two heads are predicted independently, so their peaks can
         // land a frame apart; snapping each downbeat onto the nearest beat keeps the bar grid a
@@ -178,35 +277,6 @@ class BeatTracker(
                 beatFrames.map { frame -> beatLogits.getOrElse(frame.roundToInt()) { 0f }.toDouble() },
             ),
         )
-    }
-
-    /**
-     * Tries each candidate model in order until one opens and infers. A model
-     * that fails is remembered against this candidate list, so a corrupt or
-     * incompatible download costs one attempt, not one per track; downloading
-     * or selecting another model changes the list and clears the memory.
-     */
-    private fun inferWithFallback(
-        spectrogram: MelSpectrogram.Spectrogram,
-        beatLogits: FloatArray,
-        downbeatLogits: FloatArray,
-    ): Boolean {
-        val candidates = runCatching { modelPaths() }.getOrDefault(emptyList())
-        synchronized(lock) {
-            if (candidates != failedFor) {
-                failedPaths.clear()
-                failedFor = candidates
-            }
-        }
-        for (path in candidates) {
-            synchronized(lock) { if (path in failedPaths) continue }
-            val active = session(path)
-            if (active != null && infer(active, spectrogram, beatLogits, downbeatLogits)) return true
-            AnalysisLog.warn("Beat model $path failed; trying the next downloaded model")
-            synchronized(lock) { failedPaths += path }
-            release()
-        }
-        return false
     }
 
     /**
@@ -284,7 +354,9 @@ class BeatTracker(
          * The same final0 checkpoint at full float precision, for listeners who
          * pick it in Settings. Identical input/output shapes to [MODEL_ASSET];
          * it additionally needs the ConstantOfShape, Equal and Where operators
-         * in the trimmed Android runtime (see native/onnxruntime).
+         * in the trimmed Android runtime (see native/onnxruntime). Until that
+         * runtime is rebuilt with them, opening it may fail and the Standard
+         * model stands in via the candidate fallback in [gridWithFallback].
          */
         const val PRO_MODEL_ASSET = "beat_this_final0.onnx"
 
@@ -303,6 +375,9 @@ class BeatTracker(
         /** A frame is a beat when it is the maximum of a seven-frame window and its logit positive. */
         private const val PEAK_WINDOW = 7
         private const val MIN_BEATS = 8
+
+        /** How long a model that would not open or infer is skipped before one retry. */
+        private const val FAILED_RETRY_MS = 10 * 60_000L
 
         /** Plausible musical tempo, used only to reject a grid the model clearly did not find. */
         private const val MIN_TEMPO = 40.0
