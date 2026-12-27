@@ -79,9 +79,9 @@ class TrackAnalyzer(
     // The weights are downloaded rather than shipped; see [AutomixModels]. Until
     // they arrive, these throw, and the trackers answer with no evidence.
     private val tracker = BeatTracker(
-        modelPath = {
+        modelPaths = {
             java.io.File(context.filesDir, BeatTracker.RETIRED_MODEL_ASSET).delete()
-            AutomixModels.path(AutomixModels.BEAT)
+            AutomixModels.beatPaths()
         },
         inferenceThreads = { AppSettings.automixPerformanceMode.value.inferenceThreads },
     )
@@ -362,6 +362,23 @@ class TrackAnalyzer(
         }
         val usableComplete = local || complete.isNotEmpty()
 
+        // Server analysis runs beside the on-phone pass, never ahead of it:
+        // a hit merges over whatever the phone measured, a miss or failure
+        // changes nothing. Audio is read only if the server has no cached
+        // analysis and an upload is allowed (see ServerAutomix).
+        ServerAutomix.maybeFetch(
+            trackId = trackId,
+            audio = { serverAudioBytes(analysisUri, local, complete.firstOrNull()) },
+            current = { results[trackId] },
+            onAnalysis = { merged ->
+                results[trackId] = merged
+                provisional.remove(trackId)
+                store.save(trackId, merged)
+                restoreAttempted.add(trackId)
+                Log.d(TAG, "Server analysis for $trackId: bpm=${merged.bpm} conf=${merged.beatConfidence}")
+            },
+        )
+
         val recorded = results[trackId]
         // Two things are worth superseding, and nothing else is. A provisional
         // head result, because replacing it with the whole-track pass is the
@@ -525,6 +542,47 @@ class TrackAnalyzer(
             }
         }
     }
+
+    /**
+     * The complete audio bytes for a server upload, or null when there is no
+     * complete copy worth sending. Capped by [ServerAutomix.MAX_UPLOAD_BYTES];
+     * a partial stream is never uploaded, because analysis of a truncated
+     * track would poison the server cache for everyone.
+     */
+    private fun serverAudioBytes(
+        uri: Uri,
+        local: Boolean,
+        rendition: AudioCache.Rendition?,
+    ): ByteArray? = runCatching {
+        if (local) {
+            resolver.openInputStream(uri)?.use { input ->
+                // Bounded: a huge local file must be refused, not read into
+                // memory first and measured afterwards.
+                val buffer = ByteArray(ServerAutomix.MAX_UPLOAD_BYTES + 1)
+                var offset = 0
+                while (offset < buffer.size) {
+                    val read = input.read(buffer, offset, buffer.size - offset)
+                    if (read <= 0) break
+                    offset += read
+                }
+                buffer.copyOf(offset).takeIf { it.size in 1..ServerAutomix.MAX_UPLOAD_BYTES }
+            }
+        } else if (rendition != null && rendition.contentLength in 1..ServerAutomix.MAX_UPLOAD_BYTES) {
+            val size = rendition.contentLength.toInt()
+            val bytes = ByteArray(size)
+            cache.renditionDataSource(uri, rendition).use { source ->
+                var offset = 0
+                while (offset < size) {
+                    val read = source.readAt(offset.toLong(), bytes, offset, size - offset)
+                    if (read <= 0) return@runCatching null
+                    offset += read
+                }
+            }
+            bytes
+        } else {
+            null
+        }
+    }.getOrNull()
 
     /**
      * Whether enough of [uri]'s head is on disk to be worth a decode, claiming

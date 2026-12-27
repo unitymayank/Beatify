@@ -6,6 +6,7 @@ import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AutomixBeatModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,22 +22,34 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /**
- * Automix's two ONNX models, fetched once from a GitHub release instead of
- * riding in every APK.
+ * Automix's ONNX models, fetched from a GitHub release instead of riding in
+ * every APK.
  *
- * They are 31 MB between them, and most installs never turn Automix on, so
- * shipping them made every download and every update a third larger for a
- * feature few use. They are fetched the first time Automix is switched on (or
- * at launch, if it already is) into the same `filesDir` paths the APK used to
- * unpack them to — so anyone who had Automix running before keeps their copies
- * and downloads nothing.
+ * The beat model comes in two precisions of the same Beat This! final0
+ * checkpoint — [BEAT_STANDARD] (int8, about 23 MB, the original) and
+ * [BEAT_PRO] (full float precision, about 83 MB) — and the listener picks one
+ * in Settings. The vocal model is shared. Most installs never turn Automix
+ * on, so shipping any of them made every download and every update larger
+ * for a feature few use. They are fetched into the same `filesDir` paths the
+ * APK used to unpack them to — so anyone who had Automix running before
+ * keeps their copies and downloads nothing.
  *
- * Until both are on disk the trackers simply find no model, and Automix falls
- * back to plain crossfades, exactly as it does for any other analysis failure.
+ * The selected beat model is preferred; while it is missing or failing, the
+ * other downloaded model stands in, and with neither on disk Automix falls
+ * back to plain crossfades, exactly as it does for any other analysis
+ * failure. Playback never waits on any of this.
  */
 object AutomixModels {
 
-    class Model(val fileName: String, val bytes: Long, val sha256: String)
+    class Model(val fileName: String, val bytes: Long, val sha256: String) {
+        /** A downloaded copy is kept only when size and hash both match the pinned values. */
+        fun matches(downloadedBytes: Long, downloadedSha256: String): Boolean =
+            downloadedBytes == bytes && downloadedSha256.equals(sha256, ignoreCase = true)
+    }
+
+    /** Download progress across every missing model, clamped for the settings row. */
+    internal fun downloadFraction(doneBytes: Long, totalBytes: Long): Float =
+        if (totalBytes <= 0) 0f else (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
 
     /**
      * Where the weights are fetched from, tried in order. They are the same
@@ -55,25 +68,62 @@ object AutomixModels {
     private const val RAW_BASE = "https://raw.githubusercontent.com/unitymayank/Beatify"
     private const val ASSET_DIR = "app/src/main/assets"
 
-    private fun sources(model: Model): List<String> = listOf(
-        "$RAW_BASE/v${BuildConfig.VERSION_NAME}/$ASSET_DIR/${model.fileName}",
-        "$RAW_BASE/main/$ASSET_DIR/${model.fileName}",
-    )
+    private fun sources(model: Model): List<String> = buildList {
+        add("$RAW_BASE/v${BuildConfig.VERSION_NAME}/$ASSET_DIR/${model.fileName}")
+        add("$RAW_BASE/main/$ASSET_DIR/${model.fileName}")
+        // The Pro weights are not kept in the repository (83 MB); their
+        // published ONNX conversion is fetched from its Hugging Face repo.
+        // Size + SHA-256 pinning below still decides what is kept.
+        if (model.fileName == BeatTracker.PRO_MODEL_ASSET) {
+            add("https://huggingface.co/Chokkov/beat-this-onnx/resolve/main/${model.fileName}")
+        }
+    }
 
-    val BEAT = Model(
+    /** The original model: final0 with int8-quantized MatMuls. */
+    val BEAT_STANDARD = Model(
         BeatTracker.MODEL_ASSET,
         23_138_816,
         "7801f9c1adfd5ff193f37ececa3320bf1fda1ddee2bf7de341cea4c25ffd0acd",
+    )
+
+    /**
+     * The same final0 checkpoint at full float precision. Same graph shape —
+     * `[1, frames, 128]` log-mel in, beat/downbeat logits out — so the tracker
+     * reads it unchanged; only the weights are unquantized. The size and hash
+     * are the published ONNX conversion's, verified against the file itself.
+     */
+    val BEAT_PRO = Model(
+        BeatTracker.PRO_MODEL_ASSET,
+        83_162_700,
+        "a7e2c68b27f9db6a73416017f784ea8551a01373f4955a98db018827760c4a14",
     )
     val VOCALS = Model(
         VocalTracker.MODEL_ASSET,
         9_054_206,
         "a2be987b55a29bc149d3a6ae99b08175d81f85ee292a8ea21f96c3a473bc94cb",
     )
-    private val ALL = listOf(BEAT, VOCALS)
 
-    /** Both models together, for the settings line that says what is being fetched. */
-    val totalBytes: Long = ALL.sumOf { it.bytes }
+    /** Kept for callers that only ever meant the original model. */
+    val BEAT: Model get() = BEAT_STANDARD
+
+    fun beatModel(choice: AutomixBeatModel): Model = when (choice) {
+        AutomixBeatModel.STANDARD -> BEAT_STANDARD
+        AutomixBeatModel.PRO -> BEAT_PRO
+    }
+
+    /**
+     * The beat models to try, best first: the selected one, then the other as
+     * fallback. Pure, so the order is testable without a disk.
+     */
+    internal fun beatCandidates(choice: AutomixBeatModel): List<Model> =
+        listOf(beatModel(choice), beatModel(choice.other))
+
+    /** The first candidate actually on disk, or null for plain crossfades. */
+    internal fun resolveBeatModel(choice: AutomixBeatModel, present: Set<Model>): Model? =
+        beatCandidates(choice).firstOrNull { it in present }
+
+    /** What one beat-model choice downloads: that model plus the shared vocals. */
+    fun totalBytes(choice: AutomixBeatModel): Long = beatModel(choice).bytes + VOCALS.bytes
 
     sealed interface State {
         data object Ready : State
@@ -83,8 +133,16 @@ object AutomixModels {
         data object Failed : State
     }
 
-    private val _state = MutableStateFlow<State>(State.Missing)
-    val state: StateFlow<State> = _state.asStateFlow()
+    private val _states = MutableStateFlow<Map<AutomixBeatModel, State>>(
+        AutomixBeatModel.entries.associateWith { State.Missing },
+    )
+
+    /** Download state per beat-model choice, for the two settings rows. */
+    val states: StateFlow<Map<AutomixBeatModel, State>> = _states.asStateFlow()
+
+    private fun setState(choice: AutomixBeatModel, state: State) {
+        _states.value = _states.value + (choice to state)
+    }
 
     private const val TAG = "AutomixModels"
 
@@ -95,6 +153,7 @@ object AutomixModels {
     private val lock = Any()
     @Volatile private var filesDir: File? = null
     private var job: Job? = null
+    private val queued = ArrayDeque<AutomixBeatModel>()
     private var failedAt = 0L
 
     /**
@@ -106,12 +165,19 @@ object AutomixModels {
             if (filesDir != null) return
             filesDir = context.applicationContext.filesDir
         }
-        if (ALL.all(::isPresent)) _state.value = State.Ready
+        refreshStates()
         scope.launch {
             AppSettings.smartFadeEnabled.collect { on ->
                 // Switching Automix on is the user asking for it now, so a
                 // recent failure does not hold this attempt back.
-                if (on) request(force = true)
+                if (on) request(AppSettings.automixBeatModel.value, force = true)
+            }
+        }
+        scope.launch {
+            AppSettings.automixBeatModel.collect { choice ->
+                // Picking a model while Automix is on is asking for it now;
+                // the other model covers analysis until it lands.
+                if (AppSettings.smartFadeEnabled.value) request(choice, force = true)
             }
         }
     }
@@ -126,32 +192,63 @@ object AutomixModels {
     fun path(model: Model): String {
         val file = fileFor(model) ?: throw FileNotFoundException("AutomixModels.install was never called")
         if (isPresent(model)) return file.absolutePath
-        request(force = false)
+        if (model == VOCALS) request(AppSettings.automixBeatModel.value, force = false)
         throw FileNotFoundException("${model.fileName} has not been downloaded yet")
     }
 
-    /** Settings' Download / Retry: fetch whatever is missing now, whether or not Automix is on. */
-    fun download() = request(force = true)
+    /**
+     * The beat-model paths to try, selected first: every downloaded model, in
+     * preference order. Empty means plain crossfades. Asking also makes sure
+     * the selected model is being fetched, so a later pass finds it.
+     */
+    fun beatPaths(): List<String> {
+        val choice = AppSettings.automixBeatModel.value
+        val present = beatCandidates(choice).filter(::isPresent)
+        if (!isPresent(beatModel(choice))) request(choice, force = false)
+        return present.mapNotNull { fileFor(it)?.absolutePath }
+    }
+
+    /** True while [choice]'s model is on disk, for the settings delete flow. */
+    fun isDownloaded(choice: AutomixBeatModel): Boolean = isPresent(beatModel(choice))
+
+    /** Settings' Download / Retry for one choice: fetch it (and vocals) now. */
+    fun download(choice: AutomixBeatModel) = request(choice, force = true)
 
     /**
-     * Settings' Delete: removes both models (and any half-finished download)
-     * to free the space. Refused while a download is running. The caller turns
-     * Automix off first, or the next analysis pass would fetch them straight back.
+     * Settings' Delete for one choice: removes that beat model (and any
+     * half-finished download) to free the space. The shared vocal model and
+     * the other beat model stay. Refused while that model is downloading.
+     * If the deleted model was the selected one and no fallback is on disk,
+     * the caller turns Automix off first, or the next analysis pass would
+     * fetch it straight back.
      */
-    fun delete(): Boolean {
+    fun delete(choice: AutomixBeatModel): Boolean {
         synchronized(lock) {
-            if (job?.isActive == true) return false
-            for (model in ALL) {
-                fileFor(model)?.let { file ->
-                    file.delete()
-                    File(file.parentFile, "${model.fileName}.part").delete()
-                }
+            if (_states.value[choice] is State.Downloading) return false
+            val model = beatModel(choice)
+            fileFor(model)?.let { file ->
+                file.delete()
+                File(file.parentFile, "${model.fileName}.part").delete()
             }
+            queued.remove(choice)
             failedAt = 0L
-            _state.value = State.Missing
         }
-        Log.i(TAG, "Automix models deleted")
+        refreshStates()
+        Log.i(TAG, "Automix ${choice.name} model deleted")
         return true
+    }
+
+    /** Re-reads the disk into [states], keeping any download in flight. */
+    private fun refreshStates() {
+        for (choice in AutomixBeatModel.entries) {
+            val current = _states.value[choice]
+            if (current is State.Downloading) continue
+            val ready = isPresent(beatModel(choice)) && isPresent(VOCALS)
+            // A failure stays visible until a retry succeeds; refreshing the
+            // other row must not quietly turn Retry back into Download.
+            if (current is State.Failed && !ready) continue
+            setState(choice, if (ready) State.Ready else State.Missing)
+        }
     }
 
     private fun fileFor(model: Model): File? = filesDir?.let { File(it, model.fileName) }
@@ -165,37 +262,50 @@ object AutomixModels {
      */
     private fun isPresent(model: Model): Boolean = fileFor(model)?.length() == model.bytes
 
-    private fun request(force: Boolean) {
+    private fun request(choice: AutomixBeatModel, force: Boolean) {
         synchronized(lock) {
-            if (filesDir == null || job?.isActive == true) return
-            if (ALL.all(::isPresent)) {
-                _state.value = State.Ready
+            if (filesDir == null) return
+            if (isPresent(beatModel(choice)) && isPresent(VOCALS)) {
+                setState(choice, State.Ready)
                 return
             }
             if (!force && failedAt != 0L && SystemClock.elapsedRealtime() - failedAt < RETRY_AFTER_MS) return
-            job = scope.launch { fetchMissing() }
+            if (job?.isActive == true) {
+                // One download at a time; the other choice queues behind it
+                // rather than being dropped.
+                if (choice !in queued && _states.value[choice] !is State.Downloading) queued.addLast(choice)
+                return
+            }
+            job = scope.launch { fetchChoice(choice) }
         }
     }
 
-    private fun fetchMissing() {
-        val missing = ALL.filterNot(::isPresent)
-        val total = missing.sumOf { it.bytes }.toFloat()
+    private fun fetchChoice(choice: AutomixBeatModel) {
+        val missing = listOf(beatModel(choice), VOCALS).filterNot(::isPresent)
+        val total = missing.sumOf { it.bytes }
         var done = 0L
-        _state.value = State.Downloading(0f)
+        setState(choice, State.Downloading(0f))
         try {
             for (model in missing) {
                 fetch(model) { read ->
-                    _state.value = State.Downloading(((done + read) / total).coerceIn(0f, 1f))
+                    setState(choice, State.Downloading(downloadFraction(done + read, total)))
                 }
                 done += model.bytes
             }
             synchronized(lock) { failedAt = 0L }
-            _state.value = State.Ready
-            Log.i(TAG, "Automix models ready")
+            setState(choice, State.Ready)
+            refreshStates()
+            Log.i(TAG, "Automix ${choice.name} model ready")
         } catch (e: Exception) {
             Log.w(TAG, "Automix model download failed", e)
             synchronized(lock) { failedAt = SystemClock.elapsedRealtime() }
-            _state.value = State.Failed
+            setState(choice, State.Failed)
+        } finally {
+            val next = synchronized(lock) {
+                job = null
+                queued.removeFirstOrNull()
+            }
+            if (next != null) request(next, force = true)
         }
     }
 
@@ -242,7 +352,7 @@ object AutomixModels {
                 }
             }
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
-            if (read != model.bytes || hash != model.sha256) {
+            if (!model.matches(read, hash)) {
                 part.delete()
                 throw IOException("${model.fileName} failed verification ($read bytes, sha256 $hash)")
             }
