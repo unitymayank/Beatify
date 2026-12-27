@@ -193,12 +193,12 @@ object ServerAutomix {
                         ?: Lookup.Failed
                 }
                 val server = (lookup as? Lookup.Hit)?.analysis
-                    ?: if (lookup == Lookup.Miss) {
+                    ?: (if (lookup == Lookup.Miss) {
                         runCatching { uploadIfAllowed(baseUrl, trackId, audio) }
                             .onFailure {
                                 Log.d(TAG, "Server upload for $trackId failed: ${it.message}")
                             }.getOrNull()
-                    } else null
+                    } else null)
                     ?: return@launch
                 val merged = merge(server, current())
                 if (merged.isUsable) onAnalysis(merged)
