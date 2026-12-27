@@ -89,10 +89,9 @@ private const val MIN_SMART_DURATION_SECONDS = 45.0
 /** Leave enough incoming material after a calibrated handoff to avoid landing in its outro. */
 private const val MIN_INCOMING_CLEARANCE_SECONDS = 5.0
 
-private val KEY_INDEX = mapOf(
-    "C" to 0, "C♯" to 1, "D♭" to 1, "D" to 2, "D♯" to 3, "E♭" to 3,
-    "E" to 4, "F" to 5, "F♯" to 6, "G♭" to 6, "G" to 7, "G♯" to 8,
-    "A♭" to 8, "A" to 9, "A♯" to 10, "B♭" to 10, "B" to 11,
+/** Pitch class of each natural note, C = 0. Accidentals shift from here. */
+private val NOTE_INDEX = mapOf(
+    "C" to 0, "D" to 2, "E" to 4, "F" to 5, "G" to 7, "A" to 9, "B" to 11,
 )
 
 /** Spoken word, in any of a track's title, artist or album: mixing it is never wanted. */
@@ -273,14 +272,14 @@ private fun itemText(track: TransitionTrackInfo?): String =
  * overlap of such a pair is two unsynced kicks under two clashing songs, so it
  * gets a plain crossfade at the content end rather than a mix.
  */
-private fun isUnmixablePair(analysis: TrackAnalysis, nextAnalysis: TrackAnalysis): Boolean {
+private fun isUnmixablePair(analysis: TrackAnalysis, nextAnalysis: TrackAnalysis, advanced: Boolean): Boolean {
     val currentBpm = analysis.bpm.orZero()
     val nextBpm = nextAnalysis.bpm.orZero()
     if (currentBpm <= 0 || nextBpm <= 0) return false
     if (stretchReachable(currentBpm, nextBpm)) return false
     val left = trustedKey(analysis)
     val right = trustedKey(nextAnalysis)
-    val keyClash = left.isNotEmpty() && right.isNotEmpty() && !harmonicallyCompatible(left, right)
+    val keyClash = left.isNotEmpty() && right.isNotEmpty() && !harmonicallyCompatible(left, right, advanced)
     val vocalConflict = analysis.vocalProbability >= VOCAL_CONFLICT_PROBABILITY &&
         nextAnalysis.vocalProbability >= VOCAL_CONFLICT_PROBABILITY
     return keyClash || vocalConflict
@@ -337,10 +336,59 @@ private fun normalizedTempoRatio(currentBpm: Double, nextBpm: Double): Double {
     return ratio
 }
 
-private fun splitKey(key: String): Pair<Int?, String?> {
-    val parts = key.trim().split(' ')
-    return KEY_INDEX[parts.firstOrNull()] to parts.getOrNull(1)
+/**
+ * A key as (pitch class 0..11, "major"/"minor"/null), normalized from
+ * whatever spelling the analyzer or the server produced: "C major",
+ * "c# minor", "Db major", "F♯m", "Am", "B♭", "C Maj", extra spaces, and
+ * Camelot codes ("8A" is A minor, "8B" is C major). Anything unrecognized
+ * is (null, null) — no key evidence, never a guessed one. Mode is returned
+ * normalized so callers can compare modes directly.
+ */
+internal fun splitKey(key: String): Pair<Int?, String?> {
+    val text = key.trim().replace(Regex("\\s+"), " ")
+    if (text.isEmpty()) return null to null
+
+    // Camelot code: number 1..12, A ring minor, B ring major. Invert
+    // [camelotKey]: fifths = number - 8 (mod 12), the relative major's pitch
+    // class is fifths * 7 (mod 12), and a minor key sits a minor third
+    // below its relative major.
+    CAMELOT_CODE.matchEntire(text)?.let { match ->
+        val number = match.groupValues[1].toInt()
+        val major = match.groupValues[2].equals("B", ignoreCase = true)
+        val fifths = (number - 8 + 12) % 12
+        val relativeMajor = (fifths * 7) % 12
+        val pitch = if (major) relativeMajor else (relativeMajor + 9) % 12
+        return pitch to if (major) "major" else "minor"
+    }
+
+    val match = NOTE_KEY.matchEntire(text) ?: return null to null
+    val base = NOTE_INDEX[match.groupValues[1].uppercase()] ?: return null to null
+    val accidental = when (match.groupValues[2]) {
+        "#", "♯" -> 1
+        "b", "B", "♭" -> -1
+        else -> 0
+    }
+    val mode = when (match.groupValues[3].lowercase()) {
+        "major", "maj" -> "major"
+        "minor", "min", "m" -> "minor"
+        else -> null
+    }
+    return (base + accidental + 12) % 12 to mode
 }
+
+private val CAMELOT_CODE = Regex("""(1[0-2]|[1-9])\s*([ABab])""")
+
+/**
+ * Note, optional accidental, optional mode, with spaces allowed between
+ * them ("C # major", "A minor", "Am", "Bb"). The mode alternatives are
+ * longest-first so "maj"/"min" win over the bare "m" of "Am", and the
+ * accidental is a single #/♯/b/♭ so "B major" cannot read its mode's first
+ * letter as a flat.
+ */
+private val NOTE_KEY = Regex(
+    """([A-Ga-g])\s*(#|♯|b|♭)?\s*(major|minor|maj|min|m)?""",
+    RegexOption.IGNORE_CASE,
+)
 
 /**
  * A key on the Camelot wheel: [number] 1..12 around the circle of fifths,
@@ -352,7 +400,7 @@ private data class CamelotKey(val number: Int, val major: Boolean)
 private fun camelotKey(key: String): CamelotKey? {
     val (index, mode) = splitKey(key)
     if (index == null) return null
-    val major = when (mode?.lowercase()) {
+    val major = when (mode) {
         "major" -> true
         "minor" -> false
         else -> return null
@@ -372,10 +420,17 @@ private fun camelotDistance(left: CamelotKey, right: CamelotKey): Int {
     return min(raw, 12 - raw)
 }
 
-private fun keyDistance(left: String, right: String): Int? {
-    val leftCamelot = camelotKey(left)
-    val rightCamelot = camelotKey(right)
-    if (leftCamelot != null && rightCamelot != null) return camelotDistance(leftCamelot, rightCamelot)
+/**
+ * Distance between two keys. Advanced Automix measures it on the Camelot
+ * wheel; classic Automix keeps the pitch-class distance it always used, so
+ * turning Advanced off leaves every classic plan exactly as it was.
+ */
+internal fun keyDistance(left: String, right: String, advanced: Boolean = false): Int? {
+    if (advanced) {
+        val leftCamelot = camelotKey(left)
+        val rightCamelot = camelotKey(right)
+        if (leftCamelot != null && rightCamelot != null) return camelotDistance(leftCamelot, rightCamelot)
+    }
     val (leftIndex, leftMode) = splitKey(left)
     val (rightIndex, rightMode) = splitKey(right)
     if (leftIndex == null || rightIndex == null) return null
@@ -384,14 +439,17 @@ private fun keyDistance(left: String, right: String): Int? {
 }
 
 /**
- * Harmonic mixing as DJs practise it, on the Camelot wheel: the same number
- * (relative major/minor), one step either way on the same ring (a fifth), or
- * two steps up the same ring (the whole-tone energy boost). Anything else is
- * a clash a long blend will make obvious.
+ * Whether two keys can be blended at length.
+ *
+ * Advanced Automix judges it as DJs practise it, on the Camelot wheel: the
+ * same number (relative major/minor), one step either way on the same ring
+ * (a fifth), or two steps up the same ring (the whole-tone energy boost).
+ * Classic Automix keeps its original pitch-class rule below, unchanged, so
+ * the Camelot reading cannot quietly rewrite classic plans.
  */
-private fun harmonicallyCompatible(left: String, right: String): Boolean {
-    val leftCamelot = camelotKey(left)
-    val rightCamelot = camelotKey(right)
+internal fun harmonicallyCompatible(left: String, right: String, advanced: Boolean = false): Boolean {
+    val leftCamelot = if (advanced) camelotKey(left) else null
+    val rightCamelot = if (advanced) camelotKey(right) else null
     if (leftCamelot != null && rightCamelot != null) {
         if (leftCamelot.number == rightCamelot.number) return true
         if (leftCamelot.major != rightCamelot.major) return false
@@ -403,6 +461,7 @@ private fun harmonicallyCompatible(left: String, right: String): Boolean {
     if (leftIndex == null || rightIndex == null) return false
     val distance = min((leftIndex - rightIndex + 12) % 12, (rightIndex - leftIndex + 12) % 12)
     if (leftMode != null && rightMode != null && leftMode != rightMode) return distance <= 1
+    // A fifth is as close as a second here: it is the move every DJ makes.
     return distance <= 2 || distance == 5
 }
 
@@ -621,7 +680,6 @@ private fun phraseBarPlan(
         if (nextBpm > 0 && !tempoFar) roundRate(1.0 / normalizedTempoRatio(outgoingBpm, nextBpm)) else 1.0
     val incomingPlaybackRate = incomingRateFor(mediaRatio, advanced)
     val outgoingPlaybackRate = outgoingRateFor(mediaRatio, advanced)
-    val incomingBeatSeconds = if (alignedIncomingBpm > 0) 60.0 / alignedIncomingBpm else beatSeconds
 
     val audibleStart = incomingStartPoint(nextAnalysis)
     val incomingDropTime = incomingCuePoint(nextAnalysis, latestIncomingCue(nextLength))
@@ -654,7 +712,7 @@ private fun phraseBarPlan(
         transitionStart = transitionStart,
         incomingCueTime = finalIncomingCueTime,
         outgoingBeatSeconds = beatSeconds,
-        incomingBeatSeconds = incomingBeatSeconds,
+        incomingPlaybackRate = incomingPlaybackRate,
         overlapSeconds = overlapSeconds,
         overlapBeats = overlapBeats,
     )
@@ -793,18 +851,34 @@ private fun lowEnergyChange(
         (before / reference).coerceIn(0.0, 1.5)
 }
 
-/** Chooses one shared-grid beat for the low-end handoff. */
+/**
+ * Chooses one shared-grid beat for the low-end handoff.
+ *
+ * [incomingPlaybackRate] is the rate the incoming deck actually plays at
+ * during the overlap, so beat `k` of the blend samples the incoming track
+ * at `incomingCueTime + k * outgoingBeatSeconds * rate` on its own
+ * timeline. Sampling by the incoming beat length instead assumed the rate
+ * exactly beat-matches the two tempi; whenever the rate is clamped, or the
+ * pair is not beat-matched at all, that read the low-end curve at moments
+ * the listener never hears.
+ *
+ * With [measured] false this is the classic fixed fraction, untouched by
+ * either track's low-end curve.
+ */
 private fun bassSwapFractionFor(
     analysis: TrackAnalysis,
     nextAnalysis: TrackAnalysis,
     transitionStart: Double,
     incomingCueTime: Double,
     outgoingBeatSeconds: Double,
-    incomingBeatSeconds: Double,
+    incomingPlaybackRate: Double,
     overlapSeconds: Double,
     overlapBeats: Int,
+    measured: Boolean = true,
 ): Double {
-    if (overlapSeconds <= 0) return DEFAULT_BASS_SWAP_FRACTION
+    if (!measured || overlapSeconds <= 0) return DEFAULT_BASS_SWAP_FRACTION
+    val rate = incomingPlaybackRate.takeIf { it.isFinite() && it > 0 } ?: 1.0
+    val incomingBeatSeconds = outgoingBeatSeconds * rate
 
     val latestFraction = min(MAX_BASS_SWAP_FRACTION, BASS_SWAP_MAX_SECONDS / overlapSeconds)
         .coerceIn(0.0, 1.0)
@@ -836,7 +910,7 @@ private fun bassSwapFractionFor(
     )
     val strongest = candidates.mapNotNull { beat ->
         val outgoingAt = transitionStart + beat * outgoingBeatSeconds
-        val incomingAt = incomingCueTime + beat * incomingBeatSeconds
+        val incomingAt = incomingCueTime + beat * incomingBeatSeconds // rate-scaled, see above
         val incomingChange = lowEnergyChange(
             nextAnalysis.lowEnergyCurve,
             incomingReference,
@@ -1004,6 +1078,21 @@ fun planWsolaTransition(
     )
     if (fadeBeats < MIN_FADE_BEATS) fadeBeats = MIN_FADE_BEATS
 
+    // Advanced energy/heavy-stretch cap, as [adaptiveOverlap] applies to the
+    // adaptive path: this phrase path sized its fade from the intro alone,
+    // so a key/vocal clash, a >12% stretch, or a peak meeting a calm passage
+    // still rode the full sixteen beats. Classic (advanced off) is uncapped,
+    // exactly as before. The fixed phrase-bar plan is not capped: its length
+    // is the listener's explicit choice.
+    if (advanced) {
+        val traits = PairTraits(analysis, nextAnalysis)
+        val heavyStretch = abs(stretchRatio - 1.0) > 0.12
+        val base = if (traits.keyClash || traits.vocalConflict || heavyStretch) 8 else 16
+        val energy = energyScale(analysis, nextAnalysis, traits, overlapEndTarget, outgoingBeatSeconds)
+        val capBeats = ((base * energy).roundToInt() / 4 * 4).coerceIn(MIN_FADE_BEATS, MAX_FADE_BEATS)
+        if (fadeBeats > capBeats) fadeBeats = capBeats
+    }
+
     fun clashOver(beats: Int): Boolean {
         val outStart = overlapEndTarget - beats * outgoingBeatSeconds
         val inStart = max(audibleStart, incomingDropTime - beats * incomingBeatSeconds)
@@ -1087,7 +1176,7 @@ fun planWsolaTransition(
             transitionStart = transitionStart,
             incomingCueTime = incomingCueTime,
             outgoingBeatSeconds = outgoingBeatSeconds,
-            incomingBeatSeconds = incomingBeatSeconds,
+            incomingPlaybackRate = clamp(stretchRatio, MIN_INCOMING_RATE, MAX_INCOMING_RATE),
             overlapSeconds = overlapSeconds,
             overlapBeats = overlapBeats,
         ),
@@ -1115,7 +1204,7 @@ private fun phraseSwitch(
     nextLength: Double,
     advanced: Boolean,
 ): TransitionPlan? {
-    if (!harmonicallyCompatible(trustedKey(analysis), trustedKey(nextAnalysis))) return null
+    if (!harmonicallyCompatible(trustedKey(analysis), trustedKey(nextAnalysis), advanced)) return null
 
     val planned = planWsolaTransition(
         analysis = analysis,
@@ -1247,7 +1336,7 @@ private class PairTraits(analysis: TrackAnalysis, nextAnalysis: TrackAnalysis) {
     val keyClash: Boolean = run {
         val left = trustedKey(analysis)
         val right = trustedKey(nextAnalysis)
-        left.isNotEmpty() && right.isNotEmpty() && !harmonicallyCompatible(left, right)
+        left.isNotEmpty() && right.isNotEmpty() && !harmonicallyCompatible(left, right, advanced = true)
     }
     val vocalConflict = analysis.vocalProbability >= VOCAL_CONFLICT_PROBABILITY &&
         nextAnalysis.vocalProbability >= VOCAL_CONFLICT_PROBABILITY
@@ -1349,7 +1438,7 @@ private fun adaptiveOverlap(
 
     val ratio = normalizedTempoRatio(currentBpm, nextBpm)
     val transitionBeats = if (traits == null) {
-        val distance = keyDistance(trustedKey(analysis), trustedKey(nextAnalysis))
+        val distance = keyDistance(trustedKey(analysis), trustedKey(nextAnalysis), advanced = false)
         val vocalConflict = analysis.vocalProbability >= VOCAL_CONFLICT_PROBABILITY &&
             nextAnalysis.vocalProbability >= VOCAL_CONFLICT_PROBABILITY
         if (!vocalConflict && (abs(1 - ratio) > 0.07 || (distance != null && distance > 4))) 16 else 8
@@ -1634,7 +1723,7 @@ private fun planTransitionInner(
     // unsynced songs on top of each other mid-arrangement. The listener's own
     // crossfade at the real end of the song, into the incoming intro, is what
     // sounds right for these.
-    if (isUnmixablePair(analysis, nextAnalysis)) {
+    if (isUnmixablePair(analysis, nextAnalysis, advanced)) {
         val transitionStart = max(0.0, finalMixAnchor - standardFade)
         val incomingCueTime = incomingStartPoint(nextAnalysis)
         val started = playbackTime >= transitionStart
@@ -1841,10 +1930,20 @@ private fun mixPlan(
 
     if (sameBeatBlend && beatSeconds > 0) {
         val introDropTime = incomingHandoffTime / max(0.8, incomingPlaybackRate)
-        val clamped = clamp(introDropTime, min(12.0, maximumOverlap), maximumOverlap)
-        val totalOverlap = if (traits != null) wholeBars(clamped, beatSeconds, maximumOverlap) else clamped
+        // Advanced: the same-beat path sized its overlap from the intro
+        // alone and ignored the energy/heavy-stretch length [adaptiveOverlap]
+        // already computed into [transitionBeats] — a clash, a heavy stretch
+        // or a peak-into-calm join rode as long as a perfect match. Cap by
+        // that length; classic keeps its intro-sized overlap unchanged.
+        val effectiveMaximum = if (traits != null) {
+            min(maximumOverlap, transitionBeats * beatSeconds)
+        } else {
+            maximumOverlap
+        }
+        val clamped = clamp(introDropTime, min(12.0, effectiveMaximum), effectiveMaximum)
+        val totalOverlap = if (traits != null) wholeBars(clamped, beatSeconds, effectiveMaximum) else clamped
         val targetStart = max(0.0, mixEnd - totalOverlap)
-        val earliestTransitionStart = max(0.0, mixEnd - maximumOverlap)
+        val earliestTransitionStart = max(0.0, mixEnd - effectiveMaximum)
         transitionStart = alignedTransitionStart(
             analysis,
             targetStart,
@@ -1892,19 +1991,20 @@ private fun mixPlan(
             (analysis.vocalActivityMask.isEmpty() || nextAnalysis.vocalActivityMask.isEmpty())
         ) VOCAL_MASK_MISSING_PROTECTION else 0.0,
     )
-    // The measured low-end handover point, as the phrase-bar plan already
-    // computes it. This plan used to leave the field at its 0.7 default, so
-    // the bass swap landed at the same fraction of every blend regardless of
-    // where either track's kick actually arrives or leaves.
+    // Advanced: the measured low-end handover point, as the phrase-bar plan
+    // already computes it, so the bass swap lands where either track's kick
+    // actually arrives or leaves. Classic keeps the fixed 0.7 fraction it
+    // always used — measuring it there would rewrite classic plans.
     val bassSwapFraction = bassSwapFractionFor(
         analysis = analysis,
         nextAnalysis = nextAnalysis,
         transitionStart = transitionStart,
         incomingCueTime = finalIncomingCueTime,
         outgoingBeatSeconds = beatSeconds,
-        incomingBeatSeconds = if (alignedIncomingBpm > 0) 60 / alignedIncomingBpm else beatSeconds,
+        incomingPlaybackRate = incomingRateFor(incomingPlaybackRate, traits != null),
         overlapSeconds = alignedOverlap,
         overlapBeats = if (beatSeconds > 0) round(alignedOverlap / beatSeconds).toInt() else 0,
+        measured = traits != null,
     )
     val vocalSafeFallback = !sameBeatBlend && vocalOverlap >= VOCAL_SAFE_FALLBACK_THRESHOLD
     // No echo out: the only plans that ever asked for one were these unmatched
