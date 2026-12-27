@@ -368,6 +368,22 @@ object AppSettings {
      */
     var automixPerformanceDefault: AutomixPerformanceMode = AutomixPerformanceMode.BALANCED
 
+    /**
+     * Which Beat This! weights Automix prefers. The other model, while it is
+     * downloaded, is the fallback; neither is in the APK. See AutomixModels.
+     */
+    val automixBeatModel = MutableStateFlow(AutomixBeatModel.STANDARD)
+
+    /**
+     * Optional server-side Automix analysis. Off by default (privacy): the
+     * Beatify analysis server URL is prefilled so enabling is one tap, but
+     * nothing is sent until the listener turns it on. Enabling sends track
+     * ids to that server, and audio only on an unmetered network. The URL
+     * can be changed to the listener's own server. See ServerAutomix.
+     */
+    val serverAutomixEnabled = MutableStateFlow(false)
+    val serverAutomixUrl = MutableStateFlow(DEFAULT_SERVER_AUTOMIX_URL)
+
     val skipSilence = MutableStateFlow(false)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
@@ -1188,6 +1204,14 @@ object AppSettings {
                 prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: automixPerformanceDefault.name,
             )
         }.getOrDefault(automixPerformanceDefault)
+        automixBeatModel.value = runCatching {
+            AutomixBeatModel.valueOf(
+                prefs.getString(KEY_AUTOMIX_BEAT_MODEL, null) ?: AutomixBeatModel.STANDARD.name,
+            )
+        }.getOrDefault(AutomixBeatModel.STANDARD)
+        serverAutomixEnabled.value = prefs.getBoolean(KEY_SERVER_AUTOMIX, false)
+        serverAutomixUrl.value = prefs.getString(KEY_SERVER_AUTOMIX_URL, DEFAULT_SERVER_AUTOMIX_URL)
+            ?: DEFAULT_SERVER_AUTOMIX_URL
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
@@ -1582,6 +1606,21 @@ object AppSettings {
     fun setAutomixPerformanceMode(value: AutomixPerformanceMode) {
         automixPerformanceMode.value = value
         prefs.edit().putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name).apply()
+    }
+
+    fun setAutomixBeatModel(value: AutomixBeatModel) {
+        automixBeatModel.value = value
+        prefs.edit().putString(KEY_AUTOMIX_BEAT_MODEL, value.name).apply()
+    }
+
+    fun setServerAutomixEnabled(value: Boolean) {
+        serverAutomixEnabled.value = value
+        prefs.edit().putBoolean(KEY_SERVER_AUTOMIX, value).apply()
+    }
+
+    fun setServerAutomixUrl(value: String) {
+        serverAutomixUrl.value = value.trim()
+        prefs.edit().putString(KEY_SERVER_AUTOMIX_URL, value.trim()).apply()
     }
 
     fun setSkipSilence(value: Boolean) {
@@ -2646,6 +2685,12 @@ object AppSettings {
     private const val KEY_AUTOMIX_MINI_ART_TRANSITION = "automix_mini_art_transition"
     private const val KEY_SLEEP_TIMER_FADE_OUT = "sleep_timer_fade_out"
     private const val KEY_AUTOMIX_PERFORMANCE_MODE = "automix_performance_mode"
+    private const val KEY_AUTOMIX_BEAT_MODEL = "automix_beat_model"
+    /** Prefilled analysis server; toggle stays off until the listener enables it. */
+    const val DEFAULT_SERVER_AUTOMIX_URL = "https://beatify-automix-server.onrender.com"
+
+    private const val KEY_SERVER_AUTOMIX = "server_automix_enabled"
+    private const val KEY_SERVER_AUTOMIX_URL = "server_automix_url"
     private const val KEY_SKIP_SILENCE = "skip_silence"
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
