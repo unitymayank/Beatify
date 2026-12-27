@@ -4426,10 +4426,26 @@ class PlaybackService : MediaLibraryService() {
         // one as soon as playback moves, so a sleeping free server wakes and
         // analyses during this song instead of at the transition. Cache-first
         // GET, upload only on unmetered, deduped per track (ServerAutomix).
-        if (AppSettings.serverAutomixEnabled.value) {
+        // Gated on Automix itself and on bit-perfect being off: with either
+        // the other way no transition will ever read the analysis, so no
+        // track id or audio should leave the phone for it. The next track
+        // is the player's own next index (repeat/shuffle aware), never
+        // simply current + 1.
+        if (AppSettings.serverAutomixEnabled.value &&
+            AppSettings.smartFadeEnabled.value &&
+            AppSettings.bitPerfectMode.value == BitPerfectMode.OFF
+        ) {
             val idx = exoPlayer.currentMediaItemIndex
-            for (i in idx..minOf(idx + 1, exoPlayer.mediaItemCount - 1)) {
-                if (i < 0) continue
+            val nextIdx = exoPlayer.nextMediaItemIndex
+            val indices = buildList {
+                if (idx != C.INDEX_UNSET && idx in 0 until exoPlayer.mediaItemCount) add(idx)
+                if (nextIdx != C.INDEX_UNSET && nextIdx != idx &&
+                    nextIdx in 0 until exoPlayer.mediaItemCount
+                ) {
+                    add(nextIdx)
+                }
+            }
+            for (i in indices) {
                 val item = exoPlayer.getMediaItemAt(i)
                 item.localConfiguration?.uri?.let { uri ->
                     val dur = if (i == idx && exoPlayer.duration > 0) {
