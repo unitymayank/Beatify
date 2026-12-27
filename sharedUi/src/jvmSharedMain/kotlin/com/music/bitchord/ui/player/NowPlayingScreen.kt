@@ -3037,18 +3037,24 @@ fun NowPlayingScreen(
                 )
                 // Light theme, hero art included: the artwork fills the top
                 // clear and feathers into its own blurred continuation below,
-                // lightened by a white wash with dark ink on it — the cover's
-                // colours carry the whole screen, plainly lighter than the
-                // dark theme's darkened blur. Readability is the wash's alphas
-                // plus the chrome's guards (no colour-dodge on dark ink,
-                // floored alphas in PlayerChrome).
+                // shaded with upstream BitChord's own scrim (see
+                // rememberLightBlurWash) under white ink — the dark player's
+                // full-blur look, in light mode too. Only a genuinely bright
+                // sleeve keeps a white wash under dark ink, where white text
+                // would vanish. The red pause disc stays either way; its
+                // white glyph reads on both.
+                // Dominant colour, not the palette average: a red sleeve
+                // with pale sand in it averages bright, but the blur the
+                // controls sit on is red, and white ink is right there.
+                val lightBrightCover = lightMainPlayer &&
+                    (blurPalette.colors.firstOrNull()?.luminance() ?: 0f) > 0.20f
                 val lightBlurWash = if (lightMainPlayer && !spotifyCanvasPresentation) {
-                    rememberLightBlurWash()
+                    rememberLightBlurWash(lightBrightCover)
                 } else {
                     null
                 }
                 PlayerInk.c = when {
-                    lightMainPlayer -> Color(0xFF111111)
+                    lightBrightCover -> Color(0xFF111111)
                     else -> Color.White
                 }
                 HeartPulse.playing = isPlaying
@@ -3122,24 +3128,31 @@ fun NowPlayingScreen(
                             .graphicsLayer { alpha = fullArtworkBackdropAlpha },
                     )
                     // Light theme over a full-screen canvas: the video stays,
-                    // lightened towards the controls the same way the blurred
-                    // cover is, because dark ink on an untouched video is
-                    // unreadable and white ink is exactly what made the light
-                    // theme look like the dark one.
+                    // shaded towards the controls the same way the blurred
+                    // cover is (upstream BitChord's scrim), under the same
+                    // ink choice. Bright sleeves keep the white wash.
                     if (lightMainPlayer && spotifyCanvasPresentation) {
                         Box(
                             Modifier.fillMaxSize().background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.12f),
-                                        Color.White.copy(alpha = 0.78f),
-                                    ),
-                                ),
+                                if (lightBrightCover) {
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.08f),
+                                            Color.White.copy(alpha = 0.58f),
+                                        ),
+                                    )
+                                } else {
+                                    Brush.verticalGradient(
+                                        0f to Color.Black.copy(alpha = 0.34f),
+                                        0.55f to Color.Black.copy(alpha = 0.48f),
+                                        1f to Color.Black.copy(alpha = 0.64f),
+                                    )
+                                },
                             ),
                         )
                     }
-                    // The wash over the blurred cover: this, not a pale panel,
-                    // is what makes the light player light.
+                    // The shade over the blurred cover: upstream's scrim for
+                    // a normal sleeve, a white wash only for a bright one.
                     lightBlurWash?.let { wash ->
                         Box(Modifier.fillMaxSize().background(wash))
                     }
